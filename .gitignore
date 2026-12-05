@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.blend
+*.blend1
+*.mp4
+*.wav
+*.tmp
+renders/
+stills/
