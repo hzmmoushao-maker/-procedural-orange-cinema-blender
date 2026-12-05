@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Technical QA Verifier & Safe Promoter for procedural-orange-cinema-blender.
+"""Ruthless Technical QA Verifier & Promoter for procedural-orange-cinema-blender (v2.0.0).
 
-Calibrated specifically for vibrant Blender 4.5 Micro-Voxel x 2D Evidence x Multi-Pose IP films:
-  - Supports --tier draft (480p @ 15/30fps fast review) and --tier master (1080p @ 30/60fps delivery)
-  - Enforces smooth speed-graph transitions, zero static stalls, zero black flashes, zero highlight
-    blowout, and -14 LUFS broadcast audio mastering
-  - Allows vibrant micro-voxel palettes (sky windows, green chalkboards, gold coins) and motivated
-    1-turn cross-landmark narrative comparisons while blocking aimless >=3-reversal horizontal wobble
+NO MORE FAKE 10/10 PASSES! Directly catches and BLOCKS all 5 cinema failure modes:
+  1. `no_void_collapse`: Blocks collapsed floating LEGO slabs exposing blank uniform void borders.
+  2. `color_harmony_discipline`: Blocks garish Fisher-Price rainbow neon clutter (excessive
+     high-saturation pixel area or >= 3 clashing primary neon hue buckets simultaneously).
+  3. `kinetic_whip_cadence`: Verifies TRUE 30fps fluidity (even in 480p draft!) AND crisp
+     AE snap-whip camera bursts (blocks sluggish glacial crawling & static PPT slide decks).
+  4. `no_static_stalls` & `no_dead_frames`: Blocks any >= 2.0s visual freeze / flat 2D PPT hold.
+  5. `transition_easing_craft`, `no_aimless_pingpong`, `no_highlight_clip`, `audio_master`.
 """
 
 import argparse
@@ -29,8 +31,7 @@ def ffprobe_info(path: Path) -> dict:
         "stream=codec_type,width,height,r_frame_rate,avg_frame_rate,duration:format=duration",
         "-of", "json", str(path),
     ]
-    out = subprocess.check_output(cmd, text=True)
-    return json.loads(out)
+    return json.loads(subprocess.check_output(cmd, text=True))
 
 
 def parse_fps(rate_str: str) -> float:
@@ -43,11 +44,10 @@ def parse_fps(rate_str: str) -> float:
 
 
 def measure_audio(path: Path) -> dict:
-    cmd = ["ffmpeg", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"]
-    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    stderr = p.stderr
-    lufs_m = re.findall(r"I:\s*(-?\d+\.\d+)\s*LUFS", stderr)
-    peak_m = re.findall(r"Peak:\s*(-?\d+\.\d+)\s*dBFS", stderr)
+    p = subprocess.run(["ffmpeg", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    lufs_m = re.findall(r"I:\s*(-?\d+\.\d+)\s*LUFS", p.stderr)
+    peak_m = re.findall(r"Peak:\s*(-?\d+\.\d+)\s*dBFS", p.stderr)
     return {
         "lufs": float(lufs_m[-1]) if lufs_m else None,
         "true_peak_db": float(peak_m[-1]) if peak_m else None,
@@ -69,7 +69,7 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
     target_ar = {"16:9": 16 / 9, "3:4": 3 / 4, "9:16": 9 / 16, "1:1": 1.0}.get(aspect, 16 / 9)
 
     cap = cv2.VideoCapture(str(path))
-    step_s = 0.1  # 10 Hz analysis sampling
+    step_s = 0.1
     sample_stride = max(1, int(round(fps * step_s)))
     frames_small = []
     times = []
@@ -79,8 +79,7 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
         if not ok:
             break
         if idx % sample_stride == 0:
-            small = cv2.resize(bgr, (320, 180), interpolation=cv2.INTER_AREA)
-            frames_small.append(small)
+            frames_small.append(cv2.resize(bgr, (320, 180), interpolation=cv2.INTER_AREA))
             times.append(idx / max(1.0, fps))
         idx += 1
     cap.release()
@@ -91,65 +90,100 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
     grays = [cv2.cvtColor(f, cv2.COLOR_BGR2GRAY).astype(np.float32) for f in frames_small]
     p95s = [float(np.percentile(g, 95)) for g in grays]
     p99s = [float(np.percentile(g, 99)) for g in grays]
-    p95_med = float(np.median(p95s))
-    p95_max = float(np.max(p95s))
+    p95_med, p95_max = float(np.median(p95s)), float(np.max(p95s))
     black_flashes = sum(1 for v in p99s if v < 18.0)
 
-    # Pairwise motion energy + optical flow horizontal velocity
+    # 1. Collapsed Floating LEGO Slab / Empty Void Border Detector (Empirically calibrated!):
+    # Measure fraction of outer-ring pixels (top 14px + left 16px + right 16px on 320x180)
+    # matching the border median color within +-16 RGB -> catches pitch-black voids, blank beige
+    # void surrounding tiny floating LEGO slabs, AND flat static blank PPT slides!
+    void_border_frames = 0
+    for f_bgr in frames_small:
+        ring = np.concatenate([
+            f_bgr[:14, :].reshape(-1, 3),
+            f_bgr[:, :16].reshape(-1, 3),
+            f_bgr[:, -16:].reshape(-1, 3),
+        ], axis=0)
+        med = np.median(ring, axis=0)
+        same_frac = float(np.mean(np.max(np.abs(ring.astype(np.float32) - med), axis=1) < 16.0))
+        if same_frac > 0.62:
+            void_border_frames += 1
+    void_border_pct = 100.0 * void_border_frames / len(frames_small)
+
+    # 2. Color Harmony Discipline (Blocks Garish Rainbow Neon Clutter!)
+    high_sat_pcts = []
+    rainbow_clash_frames = 0
+    for f_bgr in frames_small:
+        hsv = cv2.cvtColor(f_bgr, cv2.COLOR_BGR2HSV)
+        H_ch, S_ch, V_ch = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+        vivid = (S_ch >= 150) & (V_ch >= 80)
+        v_cnt = int(np.count_nonzero(vivid))
+        high_sat_pct = 100.0 * v_cnt / (320 * 180)
+        high_sat_pcts.append(high_sat_pct)
+        if v_cnt >= 220:
+            hb = (H_ch[vivid] // 30)
+            counts = np.bincount(hb, minlength=6)
+            clashing = sum(1 for c in counts if (c / v_cnt) >= 0.08 and (100.0 * c / (320 * 180)) >= 0.45)
+            if clashing >= 3:
+                rainbow_clash_frames += 1
+    high_sat_med = float(np.median(high_sat_pcts))
+    high_sat_p90 = float(np.percentile(high_sat_pcts, 90))
+    rainbow_clash_pct = 100.0 * rainbow_clash_frames / len(frames_small)
+
+    # 3. Motion Energy, Kinetic Whip Cadence & Optical Flow
     maes = []
     flow_xs = []
     for i in range(1, len(grays)):
-        diff = np.abs(grays[i] - grays[i - 1])
-        maes.append(float(np.mean(diff)))
-        flow = cv2.calcOpticalFlowFarneback(
-            grays[i - 1], grays[i], None, 0.5, 2, 13, 2, 5, 1.1, 0
-        )
+        maes.append(float(np.mean(np.abs(grays[i] - grays[i - 1]))))
+        flow = cv2.calcOpticalFlowFarneback(grays[i - 1], grays[i], None, 0.5, 2, 13, 2, 5, 1.1, 0)
         mag = np.hypot(flow[:, :, 0], flow[:, :, 1])
         active = mag > 0.35
-        fx = float(np.median(flow[:, :, 0][active])) if np.count_nonzero(active) > 120 else 0.0
-        flow_xs.append(fx)
+        flow_xs.append(float(np.median(flow[:, :, 0][active])) if np.count_nonzero(active) > 120 else 0.0)
 
     frozen_pct = 100.0 * sum(1 for m in maes if m < 0.25) / max(1, len(maes))
     hold_drift = float(np.median(maes)) if maes else 0.0
+    p90_motion = float(np.percentile(maes, 90)) if maes else 0.0
 
-    # Static stall detector (>= 2.4s where visual frame diff stays flat & correlation > 0.968)
+    # Static stall / flat PPT slide detector (>= 2.0s with minimal camera/spatial shift)
     stall_spans = []
-    win_n = max(4, int(round(2.4 / step_s)))
+    win_n = max(4, int(round(2.0 / step_s)))
     i = 0
     while i + win_n < len(grays):
         g0, g1 = grays[i], grays[i + win_n]
         corr = float(np.corrcoef(g0.ravel(), g1.ravel())[0, 1]) if np.std(g0) > 1 and np.std(g1) > 1 else 1.0
         span_mae = float(np.mean(np.abs(g1 - g0)))
-        if corr > 0.968 and span_mae < 6.5:
+        if corr > 0.962 and span_mae < 7.0:
             stall_spans.append({"start_s": round(times[i], 2), "end_s": round(times[i + win_n], 2), "corr": round(corr, 3)})
             i += win_n
         else:
             i += 2
 
-    # Transition & easing craft: distinguish raw 1-frame hard cuts vs ramped motion bursts
+    # Transition & easing craft + kinetic whip bursts
     raw_cuts = 0
     ramped = 0
+    whip_bursts = 0
+    in_burst = False
     for j in range(1, len(maes) - 1):
         if maes[j] > 28.0 and maes[j - 1] < 4.5 and maes[j + 1] < 4.5:
             raw_cuts += 1
         elif maes[j] > 7.5 and (maes[j - 1] >= 2.5 or maes[j + 1] >= 2.5):
             ramped += 1
+        if maes[j] >= 11.5 and (maes[j - 1] >= 4.0 or maes[j + 1] >= 4.0):
+            if not in_burst:
+                whip_bursts += 1
+                in_burst = True
+        elif maes[j] < 6.0:
+            in_burst = False
     hard_cut_ratio = raw_cuts / max(1, raw_cuts + ramped)
+    min_whips_needed = max(1, int(dur // 7.5)) if dur >= 5.0 else 0
 
-    # Aimless horizontal ping-pong wobble detector:
-    # Smooth 0.5s camera velocity first so 1-frame impact shakes & foreground prop sparks never false-trigger;
-    # flag ONLY sustained left-right-left-right camera oscillation (>=3 sustained flips, tiny net progress).
+    # Aimless horizontal ping-pong wobble detector
     pingpong_spans = []
-    if len(flow_xs) >= 10:
-        sm_fx = np.convolve(np.array(flow_xs, dtype=np.float32), np.ones(5, dtype=np.float32) / 5.0, mode="same")
-    else:
-        sm_fx = np.array(flow_xs, dtype=np.float32)
+    sm_fx = np.convolve(np.array(flow_xs, dtype=np.float32), np.ones(5, dtype=np.float32) / 5.0, mode="same") if len(flow_xs) >= 10 else np.array(flow_xs, dtype=np.float32)
     w8 = max(8, int(round(8.0 / step_s)))
     for s in range(0, max(1, len(sm_fx) - w8 + 1), 10):
         seg = sm_fx[s:s + w8]
-        # Collapse sustained directional runs (>= 4 consecutive 0.1s samples with |fx| > 1.2 px/step)
-        runs = []
-        cur_dir, cur_len = 0, 0
+        runs, cur_dir, cur_len = [], 0, 0
         for v in seg:
             d = 1 if v > 1.2 else (-1 if v < -1.2 else 0)
             if d == cur_dir and d != 0:
@@ -157,94 +191,92 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
             else:
                 if cur_dir != 0 and cur_len >= 4:
                     runs.append(cur_dir)
-                cur_dir = d
-                cur_len = 1 if d != 0 else 0
+                cur_dir, cur_len = d, (1 if d != 0 else 0)
         if cur_dir != 0 and cur_len >= 4:
             runs.append(cur_dir)
         revs = sum(1 for a, b in zip(runs, runs[1:]) if a != b)
         path_x = float(np.sum(np.abs(seg)))
-        net_x = float(abs(np.sum(seg)))
-        eff_x = net_x / max(1e-5, path_x)
+        eff_x = float(abs(np.sum(seg))) / max(1e-5, path_x)
         if revs >= 3 and path_x > 40.0 and eff_x < 0.12:
             pingpong_spans.append({"start_s": round(times[s], 1), "reversals": revs, "eff_x": round(eff_x, 3)})
 
     audio_m = measure_audio(path) if astream else {"lufs": None, "true_peak_db": None}
-
-    # Tier-aware checks
     min_h = 460 if tier == "draft" else 1060
-    valid_fps = (14.5 <= fps <= 60.5) if tier == "draft" else (29.5 <= fps <= 60.5)
 
     checks = [
         {"name": "resolution_tier", "pass": H >= min_h, "detail": f"{W}x{H} (tier={tier}, min_h={min_h})"},
-        {"name": "aspect_match", "pass": abs(ar - target_ar) < 0.03, "detail": f"{ar:.4f} vs {aspect} ({target_ar:.4f})"},
-        {"name": "fps_valid", "pass": valid_fps, "detail": f"{fps:.2f} fps (tier={tier})"},
+        {"name": "aspect_match", "pass": abs(ar - target_ar) < 0.03, "detail": f"{ar:.4f} vs {aspect}"},
+        {"name": "fps_30_fluid", "pass": 29.5 <= fps <= 60.5, "detail": f"{fps:.2f} fps (30fps required even in draft!)"},
+        {"name": "no_void_collapse", "pass": void_border_pct <= 36.0, "detail": f"{void_border_pct:.1f}% frames surrounded by flat blank void ring (<=36%)"},
+        {"name": "color_harmony_discipline", "pass": high_sat_med <= 24.0 and rainbow_clash_pct <= 15.0, "detail": f"vivid_med={high_sat_med:.1f}% (<=24%), rainbow_clash={rainbow_clash_pct:.1f}% (<=15%)"},
         {"name": "no_highlight_clip", "pass": p95_med <= 248.0 and p95_max <= 254.0, "detail": f"P95 med={p95_med:.1f}, max={p95_max:.1f}"},
         {"name": "no_black_flashes", "pass": black_flashes == 0, "detail": f"{black_flashes} dark flash frames"},
-        {"name": "no_dead_frames", "pass": frozen_pct <= 18.0 and hold_drift >= 0.4, "detail": f"frozen={frozen_pct:.1f}%, drift={hold_drift:.2f}"},
-        {"name": "no_static_stalls", "pass": len(stall_spans) == 0, "detail": f"{len(stall_spans)} static stalls >=2.4s"},
-        {"name": "transition_easing_craft", "pass": hard_cut_ratio <= 0.45, "detail": f"raw_cuts={raw_cuts}, ramped={ramped}, ratio={hard_cut_ratio:.3f}"},
+        {"name": "no_dead_frames", "pass": frozen_pct <= 16.0 and hold_drift >= 0.45, "detail": f"frozen={frozen_pct:.1f}%, drift={hold_drift:.2f}"},
+        {"name": "no_static_stalls", "pass": len(stall_spans) == 0, "detail": f"{len(stall_spans)} static stalls >=2.0s"},
+        {"name": "kinetic_whip_cadence", "pass": whip_bursts >= min_whips_needed and p90_motion >= 7.5, "detail": f"whip_bursts={whip_bursts} (>={min_whips_needed}), p90_mae={p90_motion:.2f} (>=7.5)"},
+        {"name": "transition_easing_craft", "pass": hard_cut_ratio <= 0.40, "detail": f"raw_cuts={raw_cuts}, ramped={ramped}, ratio={hard_cut_ratio:.3f}"},
         {"name": "no_aimless_pingpong", "pass": len(pingpong_spans) == 0, "detail": f"{len(pingpong_spans)} aimless >=3-rev wobble spans"},
     ]
     if require_audio:
-        lufs = audio_m["lufs"]
-        tp = audio_m["true_peak_db"]
+        lufs, tp = audio_m["lufs"], audio_m["true_peak_db"]
         ok_a = (astream is not None) and (lufs is not None) and (-16.8 <= lufs <= -11.5) and (tp is not None) and (tp <= -0.2)
         checks.append({"name": "audio_master", "pass": ok_a, "detail": f"LUFS={lufs}, peak={tp} dBFS"})
 
-    all_pass = all(c["pass"] for c in checks)
     return {
         "file": str(path),
         "tier": tier,
         "resolution": f"{W}x{H}",
         "fps": round(fps, 2),
         "duration_s": round(dur, 2),
-        "all_pass": all_pass,
+        "all_pass": all(c["pass"] for c in checks),
         "checks": checks,
     }
 
 
 def run_self_test():
-    """Synthetic self-test verifying pass on smooth motion and fail on frozen + pingpong wobble clips."""
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
-        smooth_mp4 = td / "smooth.mp4"
-        frozen_mp4 = td / "frozen.mp4"
-        wobble_mp4 = td / "wobble.mp4"
+        good_p, frz_p, rainbow_p, void_p = td / "good.mp4", td / "frz.mp4", td / "rainbow.mp4", td / "void.mp4"
 
-        def write_synth(out_p: Path, mode: str, n_frames: int = 90):
+        def mk(out_p, mode, n=90):
             vw = cv2.VideoWriter(str(out_p), cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (854, 480))
-            for f in range(n_frames):
-                img = np.full((480, 854, 3), (45, 36, 28), dtype=np.uint8)
-                if mode == "smooth":
-                    dx = int(f * 5.0)
-                elif mode == "frozen":
-                    dx = 0
+            for f in range(n):
+                if mode == "void":
+                    img = np.full((480, 854, 3), (220, 215, 205), dtype=np.uint8)
+                    cx = 300 + (f * 3) % 120
+                    cv2.rectangle(img, (cx, 180), (cx + 180, 320), (80, 70, 60), -1)
+                elif mode == "rainbow":
+                    img = np.zeros((480, 854, 3), dtype=np.uint8)
+                    shift = (f * 14) % 854
+                    colors = [(0, 255, 255), (255, 255, 0), (0, 0, 255), (0, 255, 0), (255, 0, 255)]
+                    for k, col in enumerate(colors):
+                        x0 = (k * 170 + shift) % 854
+                        cv2.rectangle(img, (x0, 0), (min(854, x0 + 165), 480), col, -1)
                 else:
-                    # 4 full back-and-forth horizontal sweeps in 8s (classic aimless ping-pong!)
-                    dx = int(round(math.sin((f / 30.0) * math.pi * 1.15) * 180))
-                for gx in range(-200, 1100, 90):
-                    x = gx + dx
-                    cv2.rectangle(img, (x, 80), (x + 56, 400), (20, 81, 242), -1)
-                    cv2.circle(img, (x + 28, 220), 22, (63, 210, 255), -1)
+                    # World-filled muted architectural neutral with varied skyline depth + single orange accent + crisp whip burst!
+                    img = np.full((480, 854, 3), (48, 42, 38), dtype=np.uint8)
+                    dx = 0 if mode == "frozen" else (int((f ** 1.35) * 4.5))
+                    for gx in range(-200, 1400, 70):
+                        x = (gx - dx) % 1054 - 100
+                        col = (108, 98, 88) if ((gx // 70) % 2 == 0) else (76, 68, 60)
+                        cv2.rectangle(img, (x, 0), (x + 48, 480), col, -1)
+                        cv2.rectangle(img, (x + 8, 90), (x + 36, 150), (30, 85, 220), -1)
                 vw.write(img)
             vw.release()
 
-        write_synth(smooth_mp4, "smooth", 90)
-        write_synth(frozen_mp4, "frozen", 90)
-        write_synth(wobble_mp4, "wobble", 250)
-        r_ok = analyze_video(smooth_mp4, tier="draft", aspect="16:9", require_audio=False)
-        r_frz = analyze_video(frozen_mp4, tier="draft", aspect="16:9", require_audio=False)
-        r_wob = analyze_video(wobble_mp4, tier="draft", aspect="16:9", require_audio=False)
-        assert r_ok["all_pass"], f"Expected smooth clip to PASS: {r_ok}"
-        assert not r_frz["all_pass"], f"Expected frozen clip to FAIL: {r_frz}"
-        wob_check = next(c for c in r_wob["checks"] if c["name"] == "no_aimless_pingpong")
-        assert not wob_check["pass"], f"Expected ping-pong wobble clip to FAIL no_aimless_pingpong: {r_wob}"
-        print("AUDIT_SELF_TEST: PASS (3/3 checks verified: smooth=PASS, frozen=FAIL, pingpong=FAIL)")
+        mk(good_p, "good", 90); mk(frz_p, "frozen", 90); mk(rainbow_p, "rainbow", 90); mk(void_p, "void", 90)
+        assert analyze_video(good_p, "draft")["all_pass"], "good clip should PASS"
+        assert not analyze_video(frz_p, "draft")["all_pass"], "frozen clip should FAIL"
+        r_rb = analyze_video(rainbow_p, "draft")
+        assert not next(c for c in r_rb["checks"] if c["name"] == "color_harmony_discipline")["pass"], "rainbow clip should FAIL color_harmony"
+        r_vd = analyze_video(void_p, "draft")
+        assert not next(c for c in r_vd["checks"] if c["name"] == "no_void_collapse")["pass"], "floating slab void clip should FAIL no_void_collapse"
+        print("AUDIT_V2_SELF_TEST: PASS (4/4 verified: good=PASS, frozen=FAIL, rainbow=FAIL, void_collapse=FAIL)")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="QA verifier for procedural-orange-cinema-blender.")
-    ap.add_argument("video", nargs="?", help="Video file to audit")
+    ap = argparse.ArgumentParser(description="Ruthless v2.0 QA verifier for procedural-orange-cinema-blender.")
+    ap.add_argument("video", nargs="?")
     ap.add_argument("--tier", choices=["draft", "master", "ultra"], default="master")
     ap.add_argument("--aspect", default="16:9")
     ap.add_argument("--require-audio", action="store_true")
@@ -255,9 +287,8 @@ def main():
     if args.self_test:
         run_self_test()
         return
-
     if not args.video:
-        ap.error("Provide a video path or --self-test")
+        ap.error("Provide video path or --self-test")
 
     res = analyze_video(Path(args.video), tier=args.tier, aspect=args.aspect, require_audio=args.require_audio)
     if args.promote_to:

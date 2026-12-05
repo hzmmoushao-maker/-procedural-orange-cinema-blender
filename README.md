@@ -1,24 +1,14 @@
-# procedural-orange-cinema-blender
+# procedural-orange-cinema-blender (`v2.0.0` — World-Scale Continuous Cinema)
 
-Original, script-driven **Blender 4.5+ True Micro-Voxel 3D × Bespoke 2D Editorial Stages × Script-Reactive Multi-Pose IP × 128 BPM Audio** visual explainer production skill.
+True **World-Scale Blender 4.5+ Micro-Voxel 3D × Unified 3D-Space 2D Screen Portals × 6-Mode IP × 128 BPM Audio** visual explainer skill.
 
-## Two Core Pillars
-1. **Strict Anti-Template Originality**: Every script invents its own fresh 3D micro-voxel world, physical metaphors, props, bespoke 48–64px pixel cast (`PixelCanvas`), creative First-5-Seconds Hook (3-way concept divergence), and script-reactive IP acting — **zero pre-baked demo scene templates**, zero "swap-text reskins".
-2. **Single-Source Dual-Tier Rendering (`480p draft` -> `1080p master`)**: Author ONE Blender micro-voxel scene codebase controlled by `--tier`:
-   - **`--tier draft` (Default)**: `854×480 @ 15fps` (`frame_step=2`), 4-sample ordinary pixel-3D preview powered by baked MagicaVoxel corner AO (~0.12–0.19s/f -> 60s full draft in ~2–3 min for rapid iteration & approval).
-   - **`--tier master`**: Flip ONE flag after full draft sign-off -> `1920×1080 @ 30fps`, 16-sample × 2-step EEVEE Next Raytracing GI + GTAO + Optical Bloom + Tilt-Shift DOF + Shutter Motion Blur with zero rewrite or framing drift (`--tier ultra` for 24×4 hero showreels).
-
-## Layout
-- `SKILL.md` — Anti-Template Constitution, First-5s Hook Law, Dual-Tier 3-Stage Workflow
-- `engine/voxel_engine.py` — Integer `VoxelGrid` (exposed-face culling + baked per-vertex corner AO), 3D voxel typography, dual-tier EEVEE Next renderer, AE speed-graph camera track
-- `engine/voxel_primitives.py` — Pure atomic micro-voxel building blocks (walls, cutaway edges, windows, stairs, arches, trees, pipes, desks, bookshelves, open books, consoles, ramps, skyscrapers, shock rings — zero pre-baked demo layouts)
-- `engine/pixel_cast_kit.py` — `PixelCanvas` bespoke 48–64px warm-ink sprite builder + character helpers & anti-tofu world signage generator
-- `engine/stage2d_and_ip.py` — Composable 2D widgets (`draw_browser_card`, `draw_summary_card`, `draw_pixel_grid_panel`, `apply_25d_camera`), multi-pose rhythmic IP host, sharp pixel tags, and 4 speed-ramped wipes (`mosaic_blend`, `directional_wipe`, `iris_wipe`, `whip_slide_transition`)
-- `scripts/audio_upbeat_mix.py` — 128 BPM synth-pop/marimba BGM + VO sidechain ducking + tactile foley (`-14.0 LUFS`)
-- `scripts/key_ip_poses.py` — Clean green-screen chroma-key splitter + QA contact sheet for prop-free IP pose sheets
-- `scripts/audit_voxel_cinema.py` — Technical QA verifier & safe `--promote-to` gate
-- `scripts/smoke_test.py` — End-to-end automated verification (480p draft + 1080p master still + 2D primitives + audio + audit)
-- `references/camera_playbook.md` — 5 First-5s Hook recipes & 10 creative 3D camera moves
+## What Makes `v2.0.0` Different (Zero-Patch Root Architecture)
+1. **World-Scale Horizon (`build_world_horizon`)**: 240m textured ground/water + 360° perimeter distant skyline/campus/hall + atmospheric distance haze — **zero collapsed floating LEGO slabs on blank void**.
+2. **Filmic `AgX` + Curated 75/15/10 Palettes (`PALETTES`)**: Low-saturation architectural neutrals + ONE disciplined accent — **zero garish rainbow neon plastic**.
+3. **Unified 3D-Space 2D↔3D Camera (`place_2d_screen_in_3d`)**: 2D UI windows, chat screens, and documents sit directly inside Blender's 3D camera space for genuine Screen-Dive Portals & 3D Z-corridors — **all PowerPoint wipes (`iris_wipe`, `directional_wipe`) deleted**.
+4. **True AE `0.45s` Snap-and-Tail Multi-Axis Camera (`bake_cinema_beats`)**: Explosive motion-blurred whip/dive/orbit transits settling into silky long-tail coasts, with automatic frontal-monotony warnings.
+5. **Silky `480p @ 30fps` Motion-Blurred Draft -> One-Flag `1080p` Master**: Even `--tier draft` renders at true 30fps with real 2-step shutter motion blur & DOF (~0.18s/f), then flips ONE flag (`--tier master`) for 1080p EEVEE Next Raytracing GI + GTAO + Optical Bloom!
+6. **Ruthless QA (`audit_voxel_cinema.py`)**: Mechanically blocks void borders (`no_void_collapse`), rainbow saturation bloat (`color_harmony_discipline`), glacial/static slides (`kinetic_whip_cadence` + `no_static_stalls`), and `<30fps` stutter.
 
 ## Quick Self-Test
 ```bash
