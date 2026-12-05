@@ -414,10 +414,13 @@ class VoxelGrid:
 # MANDATORY WORLD-SCALE HORIZON ENGINE (Eliminates Collapsed Floating LEGO Slabs!)
 # ---------------------------------------------------------------------------
 def build_world_horizon(palette_name: str = "editorial_daylight", kind: str = "city_horizon",
-                        z_ground: float = -0.02, seed: int = 777, fog_density: float = 0.0085):
+                        z_ground: float = -0.02, seed: int = 777, fog_density: float = 0.0085,
+                        clear_radius: float = 16.0, center_xy=(0.0, 8.0),
+                        clear_box=None):
     """Wrap the diorama in a vast 240m world-scale horizon + perimeter depth architecture +
-    atmospheric haze so the camera NEVER sees the edge of a tiny floating LEGO slab!
-    Kinds: 'city_horizon' | 'sunlit_campus' | 'interior_hall' | 'ocean_harbor'."""
+    crisp sky-to-horizon gradient so the camera NEVER sees the edge of a tiny floating LEGO slab!
+    Kinds: 'city_horizon' | 'sunlit_campus' | 'interior_hall' | 'ocean_harbor'.
+    Optional `clear_box=(x0, x1, y0, y1)` keeps a deep 3D UI Z-corridor or crane path 100% unobstructed."""
     pal = PALETTES.get(palette_name, PALETTES["editorial_daylight"])
     rng = random.Random(seed)
 
@@ -450,19 +453,29 @@ def build_world_horizon(palette_name: str = "editorial_daylight", kind: str = "c
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     gnd.data.materials.append(gmat)
 
-    # 2. Dense Perimeter 360-degree Distant Voxel Architecture (radius 14m..38m — fills EVERY frame edge!)
+    # 2. Dense Perimeter 360-degree Distant Voxel Architecture (fills EVERY frame edge while honoring clear_radius & clear_box!)
     mats = build_voxel_materials()
     bg_grid = VoxelGrid(voxel_size=1.0, seed=seed)
+    cx0, cy0 = float(center_xy[0]), float(center_xy[1])
+    min_r = max(14.0, float(clear_radius))
+    max_r = min_r + 26.0
+
+    def _blocked_by_clear_box(bx, by, bw, bd):
+        if not clear_box:
+            return False
+        qx0, qx1, qy0, qy1 = clear_box
+        return not (bx + bw < qx0 or bx > qx1 or by + bd < qy0 or by > qy1)
+
     if kind in ("city_horizon", "ocean_harbor"):
-        for i in range(68):
-            ang = (i / 68.0) * math.pi * 2.0 + rng.uniform(-0.03, 0.03)
-            dist = rng.uniform(15.0, 42.0)
-            bx = int(round(math.cos(ang) * dist))
-            by = int(round(math.sin(ang) * dist + 8.0))
-            if by < -4 and abs(bx) < 14:
-                continue
+        for i in range(72):
+            ang = (i / 72.0) * math.pi * 2.0 + rng.uniform(-0.03, 0.03)
+            dist = rng.uniform(min_r, max_r)
+            bx = int(round(cx0 + math.cos(ang) * dist))
+            by = int(round(cy0 + math.sin(ang) * dist))
             bw = rng.randint(3, 7)
             bd = rng.randint(3, 7)
+            if (by < -4 and abs(bx) < 14) or _blocked_by_clear_box(bx, by, bw, bd):
+                continue
             bh = rng.randint(12, 32)
             bcol = pal["slate_dark"] if rng.random() > 0.45 else pal["slate_main"]
             bg_grid.box(bx, by, 0, bx + bw, by + bd, bh, bcol, "matte", jitter=0.025)
@@ -472,12 +485,12 @@ def build_world_horizon(palette_name: str = "editorial_daylight", kind: str = "c
                         bg_grid.set(wx, by, wz, pal["accent_warm"], "emit_soft", jitter=0.015)
         bg_grid.compile_object("WorldHorizonSkyline", mats)
     elif kind == "sunlit_campus":
-        for i in range(64):
-            ang = (i / 64.0) * math.pi * 2.0 + rng.uniform(-0.03, 0.03)
-            dist = rng.uniform(14.0, 38.0)
-            bx = int(round(math.cos(ang) * dist))
-            by = int(round(math.sin(ang) * dist + 6.0))
-            if by < -4 and abs(bx) < 14:
+        for i in range(68):
+            ang = (i / 68.0) * math.pi * 2.0 + rng.uniform(-0.03, 0.03)
+            dist = rng.uniform(min_r, max_r)
+            bx = int(round(cx0 + math.cos(ang) * dist))
+            by = int(round(cy0 + math.sin(ang) * dist))
+            if (by < -4 and abs(bx) < 14) or _blocked_by_clear_box(bx - 2, by - 2, 10, 10):
                 continue
             if i % 3 == 0:
                 bg_grid.box(bx, by, 0, bx + 1, by + 1, 4, pal["wood_dark"], "matte")
