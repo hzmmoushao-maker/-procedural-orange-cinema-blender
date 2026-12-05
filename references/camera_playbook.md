@@ -1,26 +1,58 @@
-# World-Scale Cinema Camera & Unified 3D↔2D Playbook (`v2.0.0`)
+# True Film Cinematography Playbook (`v3.0.0` — `CinemaDirectorRig`)
 
-## The Golden Rhythm: `0.45s` Snap-Transit -> `1.6s` Silky Long-Tail Coast
-Stop crawling slowly over 4 seconds! Every beat in `bake_cinema_beats()` follows real motion-design speed graphs:
-- **88% of camera travel happens in `0.38–0.55s`** (`curve="snap_whip"`, `motion_blur=True` even in 480p@30fps draft!).
-- **Remaining 12% coasts smoothly** (`drift_pos`, `drift_tgt`) while the visual punchline plays.
+You are **shooting a real 3D cinema film**, NOT running an After Effects slide preset.
+**STRICTLY BANNED**:
+- Robotic left-right-left-right slalom twitching ("左移右移左移右移").
+- Repeating a single `0.4s` hyperactive whip-burst on every beat ("机械爆冲 → 急刹 → 爆冲").
+- Flat constant-velocity linear crawling with zero speed-graph emotion.
+- Rigid `TRACK_TO` roll-locked camera tracks that can never bank or Rack Focus.
 
-## Unified 3D-Space 2D↔3D Transitions (ZERO PPT Wipes!)
-1. **Screen-Dive Portal (`3D -> 2D`)**:
-   - Place a 3D monitor in the world with `place_2d_screen_in_3d(..., width=3.2, height=1.8)`.
-   - Snap camera (`transit_dur=0.45s`) straight into the monitor center (`lens: 36 -> 92mm`), then pass cleanly through into a **3D Z-corridor of floating tilted UI windows** (`y = +4, +8, +12, +16`, staggered X/Z/rot_z) where camera banks and racks DOF across each window!
-2. **Whip-Through / Shatter Emergence (`2D -> 3D`)**:
-   - From the 3D UI window cluster, execute a `0.42s` 90° orbital whip or Z-plunge straight past/through the exploding window planes directly into the next vast sunlit architectural world!
-3. **Foreground Pillar Parallax Wipe (In-Camera)**:
-   - Swing camera behind a close foreground architectural voxel column so the pillar sweeps across 100% of frame for 2 motion-blurred frames — swap world visibility cleanly behind the dark blur!
-4. **Optical Whip Bridge (`optical_whip_bridge`)**:
-   - When splicing two separate Blender `.mp4` renders, bridge across `0.24s` (7 frames) with heavy directional shutter streak blur — NEVER use circle wipes or flat wipe bars!
+Every shot MUST be built via **`CinemaDirectorRig`** (`engine/cinema_camera.py`) and answer two director questions BEFORE writing a single coordinate:
+1. **What emotion/story beat is this shot expressing?** (Curiosity / Intimacy / Scale Reveal / Mounting Dread / Psychological Overload / Relief & Clarity)
+2. **Which Film Shot Archetype + Cubic-Bezier Speed Graph expresses that emotion?**
 
-## Mandatory Multi-Axis Shot Diversity (Never Stay Frontal!)
-Alternate aggressively between these 6 distinct camera axes every 2–4 seconds:
-1. **High-Angle Aerial Banking Dive** (`pitch -38°`, `yaw -35°`, `lens 32–38mm`)
-2. **Low-Angle Heroic Up-Tilt** (`pitch +12°`, `yaw +28°`, `lens 48–60mm`)
-3. **70° Side-Profile Tracking Glide** (`yaw ±68°`, tracking beside moving props/actors)
-4. **45° Isometric Dollhouse Cutaway** (`lens 54–68mm`, stepped foreground cutaway framing)
-5. **78° Overhead Top-Down Pitch Flip** (`pitch -78°`, turning a 3D world into a crisp kinetic map)
-6. **Creamy Macro Bokeh Focus Rack** (`lens 68–85mm`, `fstop 1.6`, tiny hero in razor focus -> explosive pull-back crane `85mm -> 32mm`)
+---
+
+## 1. Exact Cubic-Bezier Speed-Graph Vocabulary (`SPEED_CURVES`)
+
+| Curve Name | Speed Profile (先慢后快 / 先快后慢) | When a Real Film Director Uses It |
+| :--- | :--- | :--- |
+| **`ease_in_out_cinema`** | **先慢 → 丝滑加速 → 温柔落定** `(0.44, 0, 0.56, 1)` | Golden default for 60% of cinema moves: crane reveals, graceful hero orbits, Rack-Focus Steadicam drifts |
+| **`slow_in_fast_out`** | **先慢后快（蓄力冲刺）** `(0.68, 0, 0.90, 0.28)` | Mounting suspense, Hitchcock Vertigo Dolly-Zoom dread, locking on and accelerating smoothly THROUGH a 3D screen/portal |
+| **`fast_in_slow_out`** | **先快后慢（破门长尾余韵）** `(0.12, 0.86, 0.22, 1.0)` | Emerging fast from a portal/transition and feathering into a silky 1.5–2.5s long-tail deceleration so the audience absorbs the architecture |
+| **`dramatic_s_surge`** | **极慢起步 → 中段爆发动态 → 极慢柔刹** `(0.80, 0, 0.18, 1.0)` | Expressive dramatic arc / whip-swing between two major story subjects (zero hard-brake click!) |
+| **`weighted_steadicam`** | **电影斯坦尼康稳重滑轨** `(0.26, 0.08, 0.28, 1.0)` | Continuous parallax gallery glides passing foreground pillars/windows |
+| **`overshoot_settle`** | **物理阻尼微过冲回正** (+4% soft head inertia) | Playful comedic beats or crisp mechanical lock-on |
+
+**MANDATORY RULE**: Every 15–30s film MUST mix **>= 3 distinct Speed-Graph Curves** (`ease_in_out_cinema`, `slow_in_fast_out`, `fast_in_slow_out`, etc.) so the film BREATHES — calm deliberate holds contrasting against smooth builds and lush long-tail reveals!
+
+---
+
+## 2. Seven Real Film Shot Archetypes (`CinemaDirectorRig`)
+
+Every 15–30s film MUST deploy **>= 4 distinct Shot Archetypes** chained seamlessly (each shot inherits the exact ending position/rotation/lens/roll of the previous shot):
+
+1. **`add_rack_focus_drift(...)` — Optical Rack Focus (`真电影拉焦`)**:
+   - Decouples `dof.focus_distance` from the target distance!
+   - Opens tight (`48–56mm`, `f/1.8`) on a foreground prop/character while the background melts in creamy bokeh, then smoothly shifts optical focus (`focus_dist0 -> focus_dist1`) onto the mid/background hero during a gentle weighted glide.
+2. **`add_orbit_arc(...)` — True Spherical Polar Orbit (`大弧度圆弧环绕`)**:
+   - Moves along exact polar coordinates `(radius, az_deg, el_deg)` around the hero with subtle crane banking roll (`bank_deg = -3°..-5°`). Smooth, noble, monumental — NEVER a straight chord line!
+3. **`add_dolly_zoom(...)` — Real Hitchcock Vertigo Dolly-Zoom (`希区柯克变焦`)**:
+   - Physically dollies backward/forward while scaling focal length by exact optical perspective:
+     $$\text{lens}(t) = \text{base\_lens} \times \frac{\text{dist}(t)}{\text{dist}_0}$$
+   - Optionally pairs with subtle psychological Dutch Roll (`dutch_roll_deg = +5°..+7°`) on a `slow_in_fast_out` dread curve — the subject stays locked at exact frame scale while the entire 3D environment warps/compresses violently around them!
+4. **`add_crane_reveal(...)` — 3D Bezier Technocrane Sweep (`电影大摇臂升拉`)**:
+   - Sweeps smoothly upward and outward along a curved 3D Bezier arc (`ctrl_pos`), rising from intimate low-angle detail into grand architectural scale.
+5. **`add_steadicam_parallax(...)` — Curved Parallax Gallery Flight (`前景遮挡视差穿行`)**:
+   - Glides along a 3-point curved 3D Bezier trajectory past foreground pillars/screens/props so near, mid, and far layers shear cleanly past one another in real depth parallax (ZERO left-right twitching!).
+6. **`add_portal_plunge(...)` — Slow-In Fast-Out Portal Plunge (`先慢后快穿屏/破门`)**:
+   - Calmly locks onto a 3D monitor glass or archway (`slow_in_fast_out`) and accelerates smoothly straight THROUGH the physical opening — zero PPT cut!
+7. **`add_match_emergence(...)` — Fast-In Slow-Out Match Emergence (`先快后慢破门展镜`)**:
+   - Exits the destination portal at matching forward velocity and coasts into a breathtaking long-tail wide reveal (`fast_in_slow_out`).
+
+---
+
+## 3. Expressive Optical Grammar
+- **Camera Roll (`bank_deg` / `dutch_roll_deg`)**: Use subtle `±3°–4.5°` crane banking during curved orbits/sweeps to give physical weight, and `+5°–7°` Dutch angle ONLY for motivated tension/chaos/overload — always return cleanly to `0°` on resolution.
+- **Foreground Framing & Depth Layers**: Compose shots with **Foreground (soft bokeh)** + **Midground (razor-sharp hero)** + **Background (architectural horizon)**.
+- **Steadicam Micro-Breath**: `breath_amp=0.015–0.022` adds organic 0.4 Hz human-operator float without ever introducing distracting jitter.

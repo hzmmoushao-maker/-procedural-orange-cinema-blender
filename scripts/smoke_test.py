@@ -69,9 +69,9 @@ from pathlib import Path
 sys.path.insert(0, {str(SKILL_ROOT / "engine")!r})
 import bpy
 from voxel_engine import (
-    PALETTES, VoxelGrid, add_area_light, add_sun_light, animate_3d_ip_hop,
-    bake_cinema_beats, build_voxel_materials, build_world_horizon,
-    create_cinema_camera, place_2d_screen_in_3d, place_ip_in_3d_world,
+    CinemaDirectorRig, PALETTES, VoxelGrid, add_area_light, add_sun_light, animate_3d_ip_hop,
+    build_voxel_materials, build_world_horizon,
+    place_2d_screen_in_3d, place_ip_in_3d_world,
     render_scene_output, setup_eevee_tier, stamp_3d_voxel_text,
 )
 from voxel_primitives import vox_desk, vox_open_book, vox_pedestal, vox_skyscraper, vox_tree
@@ -97,8 +97,8 @@ vox_desk(g, -14, 10, 1, wood_hex=pal['wood_main'], leg_hex=pal['wood_dark'])
 vox_open_book(g, -14, 10, 6)
 vox_skyscraper(g, 14, 14, 1, 9, 9, 26, body_hex=pal['slate_dark'], accent_hex=pal['accent'], win_pal=(pal['accent_warm'], pal['wall_a']), seed=5)
 vox_tree(g, -22, 16, 1)
-stamp_3d_voxel_text(g, 'V2', ox=-5, oy=8, oz=5, color_hex=pal['accent'], depth=2, mat='emit_soft')
-g.compile_object('SmokeWorldV2', mats)
+stamp_3d_voxel_text(g, 'V3', ox=-5, oy=8, oz=5, color_hex=pal['accent'], depth=2, mat='emit_soft')
+g.compile_object('SmokeWorldV3', mats)
 
 # 2D UI Screen mounted INSIDE Blender 3D space (Screen-Dive Portal!)
 place_2d_screen_in_3d('PortalScreen', {str(tex_dir / "screen3d.png")!r}, width=3.8, height=2.14, location=(0.0, 5.5, 2.6), emit=0.55)
@@ -106,22 +106,24 @@ place_2d_screen_in_3d('PortalScreen', {str(tex_dir / "screen3d.png")!r}, width=3
 add_sun_light('Sun', 2.5, pal['sun'], (46, 22, -35))
 add_area_light('Fill', (0.0, -6.0, 7.0), 200, pal['fill'], 6.0, (42, 0, 0))
 
-cam, tgt = create_cinema_camera('V2Cam', dof_fstop=2.2)
-ip3d, _ = place_ip_in_3d_world('IP3D', {str(tex_dir / "actor.png")!r}, height_m=1.8, location=(-2.4, 2.0, 0.25), face_camera=cam)
+# TRUE FILM CINEMATOGRAPHY RIG (v3.0.0: Rack Focus -> Polar Orbit -> Vertigo Dolly-Zoom!)
+rig = CinemaDirectorRig('V3CinemaCam', dof_fstop=2.0, use_dof=True)
+ip3d, _ = place_ip_in_3d_world('IP3D', {str(tex_dir / "actor.png")!r}, height_m=1.8, location=(-2.4, 2.0, 0.25), face_camera=rig.cam_obj)
 animate_3d_ip_hop(ip3d, (-2.4, 2.0, 0.25), 1, 90)
 
-# True AE 0.45s Snap-and-Tail Multi-Axis Beats (High Dive -> Low Orbit -> Screen Dive!)
-bake_cinema_beats(cam, tgt, [
-    {{'t_arrive': 0.55, 'start_pos': (-11.0, -14.0, 9.5), 'start_tgt': (0.0, 2.5, 2.0), 'start_lens': 34.0,
-      'pos': (-4.2, -7.2, 3.8), 'tgt': (-1.0, 2.5, 2.0), 'drift_pos': (0.8, 0.6, -0.2),
-      'arc': (1.8, -1.2, -0.5), 'lens': 42.0, 'fstop': 2.2}},
-    {{'t_arrive': 1.75, 'transit_dur': 0.45,
-      'pos': (5.5, -5.2, 2.1), 'tgt': (0.0, 4.5, 2.6), 'drift_pos': (0.4, 0.4, 0.1),
-      'arc': (1.0, -2.4, -0.4), 'lens': 50.0, 'fstop': 2.0}},
-    {{'t_arrive': 2.55, 'transit_dur': 0.44,
-      'pos': (0.0, 1.4, 2.6), 'tgt': (0.0, 5.5, 2.6), 'drift_pos': (0.0, 0.4, 0.0),
-      'arc': (-0.6, -0.8, 0.2), 'lens': 68.0, 'fstop': 2.4}},
-], fps=30, total_frames=90)
+rig.add_rack_focus_drift(
+    0.0, 1.0, pos0=(-5.2, -4.8, 2.2), pos1=(-3.4, -4.2, 2.8),
+    tgt0=(-1.2, 3.0, 2.0), tgt1=(0.0, 5.0, 2.5),
+    focus_dist0=3.2, focus_dist1=7.8, lens0=46.0, lens1=40.0, fstop=1.8, curve='ease_in_out_cinema'
+).add_orbit_arc(
+    1.0, 2.0, center=(0.0, 5.2, 2.6), r0=8.2, r1=5.2,
+    az0_deg=-26.0, az1_deg=18.0, el0_deg=16.0, el1_deg=8.0,
+    lens0=40.0, lens1=32.0, bank_deg=-3.5, curve='fast_in_slow_out'
+).add_dolly_zoom(
+    2.0, 3.0, hero_target=(0.0, 5.5, 2.6), start_dir_vec=(0.18, -0.98, 0.04),
+    dist0=4.6, dist1=8.6, base_lens=28.0, dutch_roll_deg=5.0, curve='slow_in_fast_out'
+)
+rig.bake(fps=30, total_frames=90)
 
 render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
 """)

@@ -1,25 +1,24 @@
-"""Blender 4.5+ World-Scale Micro-Voxel Cinema Engine (v2.0.0 — Zero-PPT Continuous 3D Camera).
+"""Blender 4.5+ World-Scale Micro-Voxel Cinema Engine (v3.0.0 — True Film Cinematography Edition).
 
-Architectural Guarantees Solving All 5 Root Failure Modes:
+Architectural Guarantees Solving ALL Cinema & Visual Quality Failures:
   1. NO COLLAPSED FLOATING LEGO PLATES:
-     `build_world_horizon()` builds a continuous 240m world ground/water plane + atmospheric
-     distance haze + perimeter background skyline/architecture so ZERO empty void edge can
-     ever enter frame from any angle.
+     `build_world_horizon()` builds a continuous 240m ground/water plane + 360-deg perimeter
+     distant skyline/campus + crisp sky gradient + `clear_box` corridor guard.
   2. NO GARISH RAINBOW NEON PLASTIC:
      Uses Blender 4.5 `AgX` + `AgX - Medium High Contrast` filmic color management + curated
-     75/15/10 cinema palettes (`PALETTES`) + controlled emission (`emit_soft=1.4`, `emit_hot=2.8`).
+     75/15/10 cinema palettes (`PALETTES`) + controlled emission (`emit_soft=1.55`, `emit_hot=3.10`).
   3. NO PPT 2D-TO-3D WIPES:
      `place_2d_screen_in_3d()` mounts 2D UI screens, chat windows, documents & charts directly
-     as physical planes inside Blender's 3D camera space — enabling continuous in-camera
-     Screen-Dive Portals, 3D UI Z-Corridors, and Whip-Through transitions with ZERO PPT wipes!
-  4. NO GLACIAL FRONTAL CRAWLING:
-     `bake_cinema_beats()` enforces True AE Snap-and-Tail Physics: explosive 0.38-0.55s
-     motion-blurred whip/dive/orbit transits (88% travel, power=5.2) settling into a silky
-     long-tail micro-drift (12% travel), plus multi-axis angle contrast validation!
+     as physical planes inside Blender's 3D camera space — enabling genuine in-camera
+     Screen-Dive Portals, 3D UI Z-Corridors, and Match-Velocity Emergence with ZERO PPT wipes!
+  4. TRUE FILM CINEMATOGRAPHY (`CinemaDirectorRig` in `cinema_camera.py` — ZERO Left-Right Whip Spam!):
+     Exact Cubic-Bezier Speed Graphs (`ease_in_out_cinema` 先慢后快再慢, `slow_in_fast_out` 先慢后快,
+     `fast_in_slow_out` 先快后慢, `dramatic_s_surge`, `weighted_steadicam`, `overshoot_settle`),
+     decoupled Optical Rack Focus, Polar Crane Orbits, Hitchcock Vertigo Dolly-Zoom,
+     3-Point Steadicam Parallax Glides, and true Orthonormal Camera Roll / Banking!
   5. TRUE 30fps MOTION-BLURRED 480p DRAFT -> ONE-FLAG 1080p MASTER:
-     `--tier draft` renders `854x480 @ 30fps` WITH real 2-step motion blur & DOF (~0.18s/f),
-     so whip-pans and screen dives feel silky even in draft; `--tier master` upgrades ONE flag
-     to `1920x1080 @ 30fps` with full EEVEE Next Raytracing GI + GTAO + Optical BLOOM!
+     `--tier draft` renders `854x480 @ 30fps` WITH real 2-step motion blur & DOF (~0.16s/f);
+     `--tier master` upgrades ONE flag to `1920x1080 @ 30fps` EEVEE Next Raytracing GI + GTAO + BLOOM!
 """
 
 import math
@@ -29,6 +28,19 @@ from pathlib import Path
 import bpy
 import bmesh
 from mathutils import Vector
+
+from cinema_camera import (
+    CinemaDirectorRig,
+    SPEED_CURVES,
+    cubic_bezier_ease,
+    dramatic_s_surge,
+    ease_in_out_cinema,
+    fast_in_slow_out,
+    look_at_matrix_with_roll,
+    overshoot_settle,
+    slow_in_fast_out,
+    weighted_steadicam,
+)
 
 # ---------------------------------------------------------------------------
 # Curated 75/15/10 Cinema Color Palettes (LOW-SAT Architectural Neutrals + 1 Accent!)

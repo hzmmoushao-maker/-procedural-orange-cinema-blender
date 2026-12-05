@@ -142,7 +142,9 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
 
     frozen_pct = 100.0 * sum(1 for m in maes if m < 0.25) / max(1, len(maes))
     hold_drift = float(np.median(maes)) if maes else 0.0
+    p25_motion = float(np.percentile(maes, 25)) if maes else 0.0
     p90_motion = float(np.percentile(maes, 90)) if maes else 0.0
+    speed_dynamic_ratio = p90_motion / max(0.5, p25_motion)
 
     # Static stall / flat PPT slide detector (>= 2.0s with minimal camera/spatial shift)
     stall_spans = []
@@ -217,7 +219,7 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
         {"name": "no_black_flashes", "pass": black_flashes == 0, "detail": f"{black_flashes} dark flash frames"},
         {"name": "no_dead_frames", "pass": frozen_pct <= 16.0 and hold_drift >= 0.45, "detail": f"frozen={frozen_pct:.1f}%, drift={hold_drift:.2f}"},
         {"name": "no_static_stalls", "pass": len(stall_spans) == 0, "detail": f"{len(stall_spans)} static stalls >=2.0s"},
-        {"name": "kinetic_whip_cadence", "pass": whip_bursts >= min_whips_needed and p90_motion >= 7.5, "detail": f"whip_bursts={whip_bursts} (>={min_whips_needed}), p90_mae={p90_motion:.2f} (>=7.5)"},
+        {"name": "cinema_easing_dynamics", "pass": p90_motion >= 4.5 and speed_dynamic_ratio >= 1.45, "detail": f"p25_mae={p25_motion:.2f}, p90_mae={p90_motion:.2f} (>=4.5), speed_ratio={speed_dynamic_ratio:.2f}x (>=1.45x)"},
         {"name": "transition_easing_craft", "pass": hard_cut_ratio <= 0.40, "detail": f"raw_cuts={raw_cuts}, ramped={ramped}, ratio={hard_cut_ratio:.3f}"},
         {"name": "no_aimless_pingpong", "pass": len(pingpong_spans) == 0, "detail": f"{len(pingpong_spans)} aimless >=3-rev wobble spans"},
     ]
@@ -257,9 +259,11 @@ def run_self_test():
                         x0 = (k * 170 + shift) % 854
                         cv2.rectangle(img, (x0, 0), (min(854, x0 + 165), 480), col, -1)
                 else:
-                    # World-filled muted architectural neutral with varied skyline depth + single orange accent + crisp whip burst!
+                    # World-filled muted architectural neutral + true S-curve film acceleration (slow-in -> fast -> slow-out)
                     img = np.full((480, 854, 3), (48, 42, 38), dtype=np.uint8)
-                    dx = 0 if mode == "frozen" else (int((f ** 1.35) * 4.5))
+                    u = f / float(max(1, n - 1))
+                    s_curve = (u ** 3) / (u ** 3 + (1.0 - u) ** 3 + 1e-6)
+                    dx = 0 if mode == "frozen" else int(round(s_curve * 1450))
                     for gx in range(-200, 1400, 70):
                         x = (gx - dx) % 1054 - 100
                         col = (108, 98, 88) if ((gx // 70) % 2 == 0) else (76, 68, 60)
