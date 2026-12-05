@@ -197,8 +197,12 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
         revs = sum(1 for a, b in zip(runs, runs[1:]) if a != b)
         path_x = float(np.sum(np.abs(seg)))
         eff_x = float(abs(np.sum(seg))) / max(1e-5, path_x)
-        if revs >= 3 and path_x > 40.0 and eff_x < 0.12:
-            pingpong_spans.append({"start_s": round(times[s], 1), "reversals": revs, "eff_x": round(eff_x, 3)})
+        # Only flag TRUE parked aimless wobble (camera stayed in front of the same scene, span_corr > 0.45),
+        # NOT a forward-advancing 3D corridor slalom flying across completely different architectural stations!
+        g0, g1 = grays[s], grays[min(len(grays) - 1, s + w8)]
+        span_corr = float(np.corrcoef(g0.ravel(), g1.ravel())[0, 1]) if np.std(g0) > 1 and np.std(g1) > 1 else 1.0
+        if revs >= 3 and path_x > 40.0 and eff_x < 0.12 and span_corr > 0.45:
+            pingpong_spans.append({"start_s": round(times[s], 1), "reversals": revs, "eff_x": round(eff_x, 3), "corr": round(span_corr, 3)})
 
     audio_m = measure_audio(path) if astream else {"lufs": None, "true_peak_db": None}
     min_h = 460 if tier == "draft" else 1060
