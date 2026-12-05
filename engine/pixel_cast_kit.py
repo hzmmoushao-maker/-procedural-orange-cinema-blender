@@ -46,6 +46,38 @@ def _save_pixel(img: Image.Image, out_path: Path, scale: int = 8):
     return out_path
 
 
+class PixelCanvas:
+    """Bespoke 48-64px Warm-Ink Pixel Sprite Builder.
+    Use this to draw NEW topic-specific characters, mascots, vehicles, or animated props
+    for every script (auto warm-ink #221816 outer contour + directional shading!)."""
+
+    def __init__(self, width: int = 56, height: int = 64):
+        self.w = width
+        self.h = height
+        self.img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        self.draw = ImageDraw.Draw(self.img)
+
+    def rect(self, x: int, y: int, w: int, h: int, col):
+        if isinstance(col, str):
+            col = hex_rgba(col)
+        _rect(self.draw, x, y, w, h, col)
+
+    def outline(self, ink_col=INK):
+        """Automatically wrap all non-transparent pixels in a crisp 1px warm-ink outline."""
+        px = self.img.load()
+        src = self.img.copy().load()
+        for y in range(1, self.h - 1):
+            for x in range(1, self.w - 1):
+                if src[x, y][3] == 0:
+                    if (src[x - 1, y][3] > 0 or src[x + 1, y][3] > 0 or
+                            src[x, y - 1][3] > 0 or src[x, y + 1][3] > 0):
+                        px[x, y] = ink_col
+        return self
+
+    def save(self, out_path: Path, scale: int = 8) -> Path:
+        return _save_pixel(self.img, Path(out_path), scale=scale)
+
+
 # ---------------------------------------------------------------------------
 # Portable Anti-Tofu Font Loaders
 # ---------------------------------------------------------------------------

@@ -1,8 +1,10 @@
-"""2D Compositor, Warm Halftone Evidence Board, 2D Pixel Conveyor Stage, Multi-Pose IP & Wipes.
+"""Composable 2D Craft Primitives, Multi-Pose Rhythmic IP Compositor & Speed-Ramped Wipes.
 
-Works seamlessly in BOTH render tiers without changing choreography code:
-  - 'draft'  (854x480 @ 15fps fast review — scales all 1920x1080 logical coordinates proportionally!)
-  - 'master' (1920x1080 @ 30fps full cinema delivery)
+ANTI-TEMPLATE RULE:
+Every helper here is an independent, composable 2D building block (browser frame, animated
+highlighter, summary card, pixel mini-stage canvas, 2.5D camera transform, rhythmic IP host,
+sharp pixel tags, and transitions). Compose FRESH 2D layouts tailored to each script's own
+story rather than stamping the same 3-panel board onto every video!
 """
 
 import math
@@ -13,7 +15,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from pixel_cast_kit import hex_rgba, load_cn_font, load_mono_font
+from pixel_cast_kit import load_cn_font, load_mono_font
 
 
 def clamp01(x: float) -> float:
@@ -44,7 +46,7 @@ def ease_wave(u: float, overshoot: float = 0.075, freq: float = 1.9, decay: floa
 
 
 # ---------------------------------------------------------------------------
-# Timestamp-Locked Video Reader (Reads 15fps 480p Draft OR 30fps 1080p Master!)
+# Timestamp-Locked Video Reader (Seamlessly Reads 480p@15fps Draft OR 1080p@30fps Master!)
 # ---------------------------------------------------------------------------
 class VideoTimelineReader:
     """Loads a Blender-rendered clip and returns exact frame at local time `lt` resized to (W, H)."""
@@ -77,7 +79,7 @@ class VideoTimelineReader:
 # Multi-Pose Prop-Free IP Host Loader & 128 BPM Animator
 # ---------------------------------------------------------------------------
 class MultiPoseIPHost:
-    """Preloads a folder of keyed PNG poses and renders rhythmic 128 BPM beat swaps."""
+    """Preloads keyed PNG poses and animates script-driven emotional pose swaps on beat."""
 
     def __init__(self, ip_dir: Path, target_height_1080: int = 560, bpm: float = 128.0):
         self.ip_dir = Path(ip_dir)
@@ -85,9 +87,10 @@ class MultiPoseIPHost:
         self.bpm = bpm
         self.cache: Dict[str, Image.Image] = {}
 
-    def get_pose(self, pose_name: str) -> Optional[Image.Image]:
-        if pose_name in self.cache:
-            return self.cache[pose_name]
+    def get_pose(self, pose_name: str, flip: bool = False) -> Optional[Image.Image]:
+        key = f"{pose_name}_{'f' if flip else 'n'}"
+        if key in self.cache:
+            return self.cache[key]
         fp = self.ip_dir / f"{pose_name}.png"
         if not fp.exists():
             return None
@@ -97,17 +100,20 @@ class MultiPoseIPHost:
             im = im.crop(bbox)
         sc = self.target_h / float(max(1, im.height))
         im = im.resize((max(4, int(round(im.width * sc))), self.target_h), Image.Resampling.LANCZOS)
-        self.cache[pose_name] = im
+        if flip:
+            im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        self.cache[key] = im
         return im
 
-    def composite(self, canvas_1080: Image.Image, schedule: List[Tuple[float, str, int, str]], t: float) -> str:
-        """Schedule entry: (start_t, pose_name, x_pos_1080, caption_text). Returns active caption."""
+    def composite(self, canvas_1080: Image.Image, schedule: List[tuple], t: float) -> str:
+        """Schedule tuple: (start_t, pose_name, x_pos_1080, caption_text[, flip_bool])."""
         cur = schedule[0]
         for row in schedule:
             if t >= row[0]:
                 cur = row
-        t0, pose, base_x, caption = cur
-        im = self.get_pose(pose)
+        t0, pose, base_x, caption = cur[0], cur[1], cur[2], cur[3]
+        flip = bool(cur[4]) if len(cur) > 4 else False
+        im = self.get_pose(pose, flip=flip)
         if im is None:
             return caption
 
@@ -129,39 +135,29 @@ class MultiPoseIPHost:
 
 
 # ---------------------------------------------------------------------------
-# Unified Sharp Dark-Bordered Pixel Floating Tags & Bottom Caption Bar
-# (ZERO rounded modern SaaS pills — matches micro-voxel pixel language!)
+# Font Cache
 # ---------------------------------------------------------------------------
 _FONTS = {}
 
 
 def _f(key: str):
     if key not in _FONTS:
-        if key == "tag":
-            _FONTS[key] = load_cn_font(36)
-        elif key == "cap":
-            _FONTS[key] = load_cn_font(34)
-        elif key == "cnt_k":
-            _FONTS[key] = load_mono_font(18)
-        elif key == "cnt_v":
-            _FONTS[key] = load_mono_font(62)
-        elif key == "cnt_u":
-            _FONTS[key] = load_cn_font(34)
-        elif key == "card_k":
-            _FONTS[key] = load_mono_font(16)
-        elif key == "card_t":
-            _FONTS[key] = load_cn_font(42)
-        elif key == "card_s":
-            _FONTS[key] = load_cn_font(22)
-        elif key == "card_m":
-            _FONTS[key] = load_mono_font(20)
-        elif key == "stamp":
-            _FONTS[key] = load_cn_font(38)
-        elif key == "pix_sm":
-            _FONTS[key] = load_mono_font(18)
+        sizes = {
+            "tag": (load_cn_font, 36), "cap": (load_cn_font, 34),
+            "cnt_k": (load_mono_font, 18), "cnt_v": (load_mono_font, 62), "cnt_u": (load_cn_font, 34),
+            "card_k": (load_mono_font, 16), "card_t": (load_cn_font, 42),
+            "card_s": (load_cn_font, 22), "card_m": (load_mono_font, 20),
+            "pix_sm": (load_mono_font, 18),
+        }
+        fn, sz = sizes[key]
+        _FONTS[key] = fn(sz)
     return _FONTS[key]
 
 
+# ---------------------------------------------------------------------------
+# Sharp Pixel Floating Callouts, Metric Counter & Bottom Subtitle Bar
+# (ZERO rounded modern SaaS pills — unified pixel-diorama visual grammar!)
+# ---------------------------------------------------------------------------
 def draw_pixel_tag(canvas: Image.Image, text: str, x: int, y: int, t: float, t0: float, t1: float,
                    accent=(242, 81, 20), text_col=(255, 224, 118), check_icon=False, cross_icon=False):
     if not (t0 <= t <= t1):
@@ -247,211 +243,108 @@ def draw_bottom_caption(canvas: Image.Image, text: str, accent=(242, 81, 20)):
 
 
 # ---------------------------------------------------------------------------
-# 2D Warm Halftone Paper Board + 2D Side-View Pixel Verifier Stage (Native Python!)
+# Composable 2D Editorial & Pixel-Stage Building Blocks (Compose Freely Per Script!)
 # ---------------------------------------------------------------------------
-_HALFTONE_BG_CACHE: Optional[Image.Image] = None
+_BG_CACHE: Dict[tuple, Image.Image] = {}
 
 
-def get_halftone_paper_bg() -> Image.Image:
-    """Cached warm editorial halftone dot paper background (luma <= 245, zero clipping!)."""
-    global _HALFTONE_BG_CACHE
-    if _HALFTONE_BG_CACHE is not None:
-        return _HALFTONE_BG_CACHE.copy()
-    arr = np.full((1080, 1920, 3), (239, 234, 224), dtype=np.uint8)
-    # Subtle warm dot grid every 18px
-    arr[9::18, 9::18] = (218, 212, 200)
-    arr[9::18, 10::18] = (224, 218, 206)
-    arr[10::18, 9::18] = (224, 218, 206)
-    _HALFTONE_BG_CACHE = Image.fromarray(arr).convert("RGBA")
-    return _HALFTONE_BG_CACHE.copy()
+def get_halftone_paper_bg(size=(1920, 1080), base_rgb=(239, 234, 224), dot_rgb=(218, 212, 200), spacing=18) -> Image.Image:
+    """Warm editorial halftone dot paper backdrop (glare-safe luma <= 245)."""
+    key = (size, base_rgb, dot_rgb, spacing)
+    if key not in _BG_CACHE:
+        w, h = size
+        arr = np.full((h, w, 3), base_rgb, dtype=np.uint8)
+        arr[spacing // 2::spacing, spacing // 2::spacing] = dot_rgb
+        _BG_CACHE[key] = Image.fromarray(arr).convert("RGBA")
+    return _BG_CACHE[key].copy()
 
 
-def draw_pixel_conveyor_stage(local_t: float, reject_local_t: float = 3.2, pass_local_t: float = 6.0,
-                              scanner_label: str = "VERIFIER", accent=(242, 81, 20)) -> Image.Image:
-    """Render a crisp 2D side-view pixel-art conveyor belt & verifier machine (1210x454)."""
-    W, H = 605, 227
-    im = Image.new("RGBA", (W, H), (24, 27, 40, 255))
-    d = ImageDraw.Draw(im)
-
-    # Pixel grid backdrop
-    for x in range(0, W, 24):
-        d.rectangle([x, 0, x + 1, H], fill=(32, 36, 54, 255))
-    for y in range(0, H, 24):
-        d.rectangle([0, y, W, y + 1], fill=(32, 36, 54, 255))
-
-    rej_dt = local_t - reject_local_t
-    pass_dt = local_t - pass_local_t
-    is_rej = 0.0 <= rej_dt < 1.15
-    is_pass = pass_dt >= 0.0
-
-    # Conveyor belt base + rolling rollers
-    d.rectangle([0, 166, W, 204], fill=(45, 50, 72, 255))
-    d.rectangle([0, 162, W, 167], fill=(17, 19, 30, 255))
-    d.rectangle([0, 202, W, 207], fill=(17, 19, 30, 255))
-    shift = (local_t * 145.0) % 28.0
-    for x in range(-28, W + 28, 28):
-        rx = int(round(x + shift))
-        d.rectangle([rx, 174, rx + 12, 196], fill=(83, 91, 122, 255))
-        d.rectangle([rx + 3, 182, rx + 9, 188], fill=(*accent, 255))
-
-    # Evenly spaced packets (136px gap — ZERO overlap!)
-    f_sm = _f("pix_sm")
-    for i in range(6):
-        px = ((local_t * 145.0 + i * 136.0) % 816.0) - 96.0
-        is_err = (i == 3 and (reject_local_t - 0.9) <= local_t < (reject_local_t + 1.4))
-        dx, dy = px, 124.0
-        if is_err and rej_dt >= 0.0:
-            ru = clamp01(rej_dt / 0.65)
-            dx = 248.0 - ru * 185.0
-            dy = 124.0 - math.sin(ru * math.pi) * 95.0 - ru * 28.0
-        passed = (dx > 296.0) and not is_err
-        ix, iy = int(round(dx)), int(round(dy))
-        d.rectangle([ix - 3, iy - 3, ix + 59, iy + 39], fill=(15, 17, 26, 255))
-        fill_c = (225, 45, 57, 255) if is_err else ((*accent, 255) if (passed or is_pass) else (60, 68, 97, 255))
-        d.rectangle([ix, iy, ix + 56, iy + 36], fill=fill_c)
-        if is_err:
-            d.text((ix + 28, iy + 18), "BUG!", fill=(255, 255, 255, 255), font=f_sm, anchor="mm")
-        elif passed or is_pass:
-            d.text((ix + 28, iy + 18), "OK", fill=(255, 255, 255, 255), font=f_sm, anchor="mm")
-        else:
-            d.rectangle([ix + 8, iy + 9, ix + 42, iy + 13], fill=(245, 245, 245, 255))
-            d.rectangle([ix + 8, iy + 18, ix + 32, iy + 22], fill=(245, 245, 245, 255))
-            d.rectangle([ix + 8, iy + 26, ix + 46, iy + 30], fill=(245, 245, 245, 255))
-
-    # Central scanner gantry
-    d.rectangle([240, 22, 354, 166], fill=(17, 20, 32, 255))
-    d.rectangle([246, 28, 348, 82], fill=(42, 48, 69, 255))
-    led_c = (225, 45, 57, 255) if is_rej else ((31, 168, 85, 255) if is_pass else (18, 22, 36, 255))
-    d.rectangle([256, 36, 338, 72], fill=led_c)
-    lbl = "REJECT!" if is_rej else ("0 ERR" if is_pass else scanner_label)
-    d.text((297, 54), lbl, fill=(255, 255, 255, 255), font=f_sm, anchor="mm")
-
-    # Laser beam
-    lc = (225, 45, 57, 195) if is_rej else ((31, 168, 85, 185) if is_pass else (*accent, 185))
-    d.rectangle([292, 82, 302, 164], fill=lc)
-    d.rectangle([296, 82, 298, 164], fill=(255, 255, 255, 255))
-
-    # Mechanical punch arm
-    if 0.0 <= rej_dt < 0.75:
-        ext = math.sin(clamp01(rej_dt / 0.35) * math.pi)
-        arm_w = int(round(ext * 56))
-        d.rectangle([242 - arm_w, 132, 242, 144], fill=(255, 210, 63, 255))
-        d.rectangle([228 - arm_w, 122, 246 - arm_w, 154], fill=(225, 45, 57, 255))
-
-    # Celebratory pixel confetti
-    if is_pass:
-        pu = clamp01(pass_dt / 1.2)
-        for s in range(16):
-            ang = (s / 16.0) * math.pi * 2.0
-            rad = pu * (70.0 + (s % 3) * 35.0)
-            sx = int(round(297 + math.cos(ang) * rad))
-            sy = int(round(95 + math.sin(ang) * rad - pu * 22))
-            scol = (*accent, 220) if (s % 2 == 0) else (255, 210, 63, 220)
-            d.rectangle([sx, sy, sx + 8, sy + 8], fill=scol)
-
-    return im.resize((1210, 454), Image.Resampling.NEAREST)
-
-
-def render_evidence_board_frame(
-    local_t: float,
-    dur: float,
-    doc_img: Optional[Image.Image],
-    url_label: str = "primary-source.org · Verification Log",
-    card_kicker: str = "VERIFICATION CHECK",
-    card_title: str = "形式化核心校验",
-    card_sub: str = "逐行验证 · 零容错",
-    reject_local_t: float = 3.2,
-    pass_local_t: float = 6.0,
-    accent=(242, 81, 20),
-) -> Image.Image:
-    """Render a complete 1920x1080 2.5D animated warm halftone evidence board frame with
-    unclipped foreground summary card + 3-stage push/crane/pullback camera choreography."""
-    bg = get_halftone_paper_bg()
-    stage = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
-
-    # 1. Upper-Right Primary Source Browser Card (610, 56, 1210x470)
-    card_w, card_h = 1210, 470
-    bcard = Image.new("RGBA", (card_w + 16, card_h + 16), (0, 0, 0, 0))
-    bd = ImageDraw.Draw(bcard)
-    bd.rectangle([10, 12, card_w + 10, card_h + 12], fill=(22, 22, 22, 38))
-    bd.rectangle([0, 0, card_w, card_h], fill=(244, 241, 234, 255), outline=(30, 32, 42, 255), width=3)
-    bd.rectangle([0, 0, card_w, 44], fill=(29, 31, 40, 255))
+def draw_browser_card(width: int, height: int, url_label: str, doc_img: Optional[Image.Image] = None,
+                      highlights: Optional[List[dict]] = None, accent=(242, 81, 20)) -> Image.Image:
+    """Composable primary-source browser evidence window with optional animated highlighter strips.
+    Each highlight dict: {x, y, w, h, progress_0_1, color_rgba, underline_rgb}."""
+    card = Image.new("RGBA", (width + 16, height + 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(card)
+    d.rectangle([10, 12, width + 10, height + 12], fill=(22, 22, 22, 38))
+    d.rectangle([0, 0, width, height], fill=(244, 241, 234, 255), outline=(30, 32, 42, 255), width=3)
+    d.rectangle([0, 0, width, 44], fill=(29, 31, 40, 255))
     for idx, c in enumerate([(242, 81, 20), (255, 210, 63), (46, 204, 113)]):
-        bd.ellipse([18 + idx * 22, 16, 30 + idx * 22, 28], fill=(*c, 255))
-    bd.text((98, 22), url_label, fill=(220, 224, 234, 255), font=_f("card_k"), anchor="lm")
+        d.ellipse([18 + idx * 22, 16, 30 + idx * 22, 28], fill=(*c, 255))
+    d.text((98, 22), url_label, fill=(220, 224, 234, 255), font=_f("card_k"), anchor="lm")
 
     if doc_img is not None:
         inner = doc_img.convert("RGBA")
-        sc = (card_w - 6) / float(max(1, inner.width))
-        inner = inner.resize((card_w - 6, max(4, int(round(inner.height * sc)))), Image.Resampling.LANCZOS)
-        crop_inner = inner.crop((0, 0, card_w - 6, min(inner.height, card_h - 47)))
-        bcard.paste(crop_inner, (3, 44))
-    # Animated Blaze-Orange & Gold dual highlighter sweep!
-    hl1 = ease_expo(clamp01((local_t - 0.8) / 0.85))
-    if hl1 > 0.01:
-        ow = int(round(650 * hl1))
-        hl = Image.new("RGBA", (ow, 38), (*accent, 78))
+        sc = (width - 6) / float(max(1, inner.width))
+        inner = inner.resize((width - 6, max(4, int(round(inner.height * sc)))), Image.Resampling.LANCZOS)
+        crop = inner.crop((0, 0, width - 6, min(inner.height, height - 47)))
+        card.paste(crop, (3, 44))
+
+    for h in (highlights or []):
+        prog = clamp01(float(h.get("progress", 0.0)))
+        if prog <= 0.01:
+            continue
+        ow = max(2, int(round(h["w"] * prog)))
+        oh = int(h.get("h", 36))
+        hl = Image.new("RGBA", (ow, oh), h.get("color_rgba", (*accent, 78)))
         hd = ImageDraw.Draw(hl)
-        hd.rectangle([0, 33, ow, 38], fill=(*accent, 255))
-        bcard.alpha_composite(hl, (96, 174))
-    hl2 = ease_expo(clamp01((local_t - (pass_local_t - 1.3)) / 0.75))
-    if hl2 > 0.01:
-        ow2 = int(round(480 * hl2))
-        hl = Image.new("RGBA", (ow2, 32), (255, 210, 63, 108))
-        hd = ImageDraw.Draw(hl)
-        hd.rectangle([0, 28, ow2, 32], fill=(*accent, 255))
-        bcard.alpha_composite(hl, (148, 360))
-    stage.alpha_composite(bcard, (610, 56))
+        hd.rectangle([0, oh - 5, ow, oh], fill=(*h.get("underline_rgb", accent), 255))
+        card.alpha_composite(hl, (int(h["x"]), int(h["y"])))
+    return card
 
-    # 2. Lower-Right 2D Side-View Pixel Verifier Machine (610, 558, 1210x454)
-    pv = draw_pixel_conveyor_stage(local_t, reject_local_t, pass_local_t, accent=accent)
-    stage.alpha_composite(pv, (610, 558))
 
-    # Apply 3-stage motivated 2.5D camera transform onto `stage` (origin 68% x 50% -> ZERO static stall!)
-    if local_t < 2.0:
-        e = ease_sfs(clamp01(local_t / 2.0))
-        cam_sc, cam_tx, cam_ty = lerp(0.96, 1.14, e), lerp(20, -18, e), lerp(16, 86, e)
-    elif local_t < 4.25:
-        e = ease_sfs(clamp01((local_t - 2.0) / 2.25))
-        cam_sc, cam_tx, cam_ty = lerp(1.14, 1.21, e), lerp(-18, -24, e), lerp(86, -116, e)
-    else:
-        e = ease_expo(clamp01((local_t - 4.25) / max(0.5, dur - 4.25)), 2.4)
-        cam_sc, cam_tx, cam_ty = lerp(1.21, 1.00, e), lerp(-24, 0, e), lerp(-116, 0, e)
+def draw_summary_card(width: int, height: int, kicker: str, title: str, subtitle: str,
+                      progress: Optional[float] = None, status_left: str = "", status_right: str = "",
+                      bar_color=(242, 81, 20)) -> Image.Image:
+    """Composable crisp paper editorial card (mount in foreground parallax so it NEVER clips)."""
+    card = Image.new("RGBA", (width + 12, height + 12), (0, 0, 0, 0))
+    d = ImageDraw.Draw(card)
+    d.rectangle([8, 10, width + 8, height + 10], fill=(22, 22, 22, 42))
+    d.rectangle([0, 0, width, height], fill=(244, 240, 232, 255), outline=(30, 32, 43, 255), width=3)
+    d.rectangle([26, 24, 246, 54], fill=(30, 32, 43, 255))
+    d.text((38, 39), kicker, fill=(255, 210, 63, 255), font=_f("card_k"), anchor="lm")
+    d.text((26, 94), title, fill=(24, 26, 36, 255), font=_f("card_t"), anchor="lm")
+    d.text((26, 142), subtitle, fill=(74, 79, 96, 255), font=_f("card_s"), anchor="lm")
+    if progress is not None:
+        p = clamp01(progress)
+        d.rectangle([26, height - 70, width - 26, height - 50], fill=(228, 223, 210, 255), outline=(30, 32, 43, 255), width=2)
+        d.rectangle([28, height - 68, 28 + int((width - 56) * p), height - 52], fill=(*bar_color, 255))
+    if status_left:
+        d.text((26, height - 28), status_left, fill=(30, 32, 43, 255), font=_f("card_m"), anchor="lm")
+    if status_right:
+        d.text((width - 26, height - 28), status_right, fill=(*bar_color, 255), font=_f("card_m"), anchor="rm")
+    return card
 
-    # Transform right-side stage smoothly around (1305, 540)
-    nw, nh = int(round(1920 * cam_sc)), int(round(1080 * cam_sc))
-    scaled = stage.resize((nw, nh), Image.Resampling.BILINEAR)
-    ox = int(round(1305 - 1305 * cam_sc + cam_tx))
-    oy = int(round(540 - 540 * cam_sc + cam_ty))
+
+def draw_pixel_grid_panel(w_px: int = 605, h_px: int = 227, bg_rgb=(24, 27, 40),
+                          grid_rgb=(32, 36, 54), step: int = 24) -> Tuple[Image.Image, ImageDraw.ImageDraw]:
+    """Blank dark blueprint pixel-art mini-stage canvas — draw bespoke 2D mechanical/diagram scenes per script!"""
+    im = Image.new("RGBA", (w_px, h_px), (*bg_rgb, 255))
+    d = ImageDraw.Draw(im)
+    for x in range(0, w_px, step):
+        d.rectangle([x, 0, x + 1, h_px], fill=(*grid_rgb, 255))
+    for y in range(0, h_px, step):
+        d.rectangle([0, y, w_px, y + 1], fill=(*grid_rgb, 255))
+    return im, d
+
+
+def apply_25d_camera(bg: Image.Image, layer: Image.Image, scale: float, tx: float, ty: float,
+                     pivot: Tuple[float, float] = (1280.0, 540.0)) -> Image.Image:
+    """Apply smooth 2.5D scale/pan transform around `pivot` onto a 1920x1080 background."""
+    nw = max(4, int(round(layer.width * scale)))
+    nh = max(4, int(round(layer.height * scale)))
+    scaled = layer.resize((nw, nh), Image.Resampling.BILINEAR)
+    ox = int(round(pivot[0] - pivot[0] * scale + tx))
+    oy = int(round(pivot[1] - pivot[1] * scale + ty))
     bg.alpha_composite(scaled, (ox, oy))
-
-    # 3. Unclipped Foreground Parallax Summary Card (left=66, top=56 — NEVER clips during zoom!)
-    lcard = Image.new("RGBA", (508, 256), (0, 0, 0, 0))
-    ld = ImageDraw.Draw(lcard)
-    ld.rectangle([8, 10, 504, 252], fill=(22, 22, 22, 42))
-    ld.rectangle([0, 0, 496, 242], fill=(244, 240, 232, 255), outline=(30, 32, 43, 255), width=3)
-    ld.rectangle([26, 24, 246, 54], fill=(30, 32, 43, 255))
-    ld.text((38, 39), card_kicker, fill=(255, 210, 63, 255), font=_f("card_k"), anchor="lm")
-    ld.text((26, 94), card_title, fill=(24, 26, 36, 255), font=_f("card_t"), anchor="lm")
-    ld.text((26, 142), card_sub, fill=(74, 79, 96, 255), font=_f("card_s"), anchor="lm")
-    # Live progress bar
-    prog = 1.0 if local_t >= pass_local_t else (0.48 if reject_local_t <= local_t < reject_local_t + 1.25 else clamp01(local_t / max(0.5, pass_local_t)))
-    bar_c = (225, 45, 57, 255) if (reject_local_t <= local_t < reject_local_t + 1.25) else ((31, 168, 85, 255) if local_t >= pass_local_t else (*accent, 255))
-    ld.rectangle([26, 172, 468, 192], fill=(228, 223, 210, 255), outline=(30, 32, 43, 255), width=2)
-    ld.rectangle([28, 174, 28 + int(438 * prog), 190], fill=bar_c)
-    status_txt = "0 ERR · PASSED" if local_t >= pass_local_t else ("STRICT REJECT" if (reject_local_t <= local_t < reject_local_t + 1.25) else f"{int(prog * 100)}% SCANNING...")
-    ld.text((26, 214), "STATUS", fill=(30, 32, 43, 255), font=_f("card_m"), anchor="lm")
-    ld.text((468, 214), status_txt, fill=bar_c, font=_f("card_m"), anchor="rm")
-    bg.alpha_composite(lcard, (66, 56))
     return bg
 
 
 # ---------------------------------------------------------------------------
-# Speed-Ramped Visual Transitions (ZERO Raw Hard Cuts!)
+# Diverse Speed-Ramped Visual Transitions (ZERO Raw Hard Cuts!)
 # ---------------------------------------------------------------------------
 def mosaic_blend(img_a: np.ndarray, img_b: np.ndarray, u: float,
                  cols: int = 16, rows: int = 9, accent_bgr=(20, 81, 242)) -> np.ndarray:
-    """Signature diagonal chunky pixel-block reveal wipe."""
+    """Diagonal chunky pixel-block reveal wipe."""
     H, W = img_a.shape[:2]
     out = img_a.copy()
     cw, ch = W / cols, H / rows
@@ -486,4 +379,47 @@ def directional_wipe(img_a: np.ndarray, img_b: np.ndarray, u: float,
     bl, br = max(0, cut - bar_w), min(W, cut + bar_w)
     if br > bl and 0.02 < u < 0.98:
         out[:, bl:br] = accent_bgr
+    return out
+
+
+def iris_wipe(img_a: np.ndarray, img_b: np.ndarray, u: float,
+              center_norm=(0.5, 0.5), accent_bgr=(20, 81, 242)) -> np.ndarray:
+    """Expanding circular spotlight / portal iris reveal with orange halo ring."""
+    H, W = img_a.shape[:2]
+    e = ease_sfs(u, 2.8)
+    cx, cy = int(W * center_norm[0]), int(H * center_norm[1])
+    max_r = math.hypot(max(cx, W - cx), max(cy, H - cy))
+    r_cur = int(round(max_r * e))
+    yy, xx = np.ogrid[:H, :W]
+    dist = np.hypot(xx - cx, yy - cy)
+    out = img_a.copy()
+    out[dist <= r_cur] = img_b[dist <= r_cur]
+    ring = (dist > max(0, r_cur - 12)) & (dist <= r_cur + 4)
+    if 0.02 < u < 0.98:
+        out[ring] = accent_bgr
+    return out
+
+
+def whip_slide_transition(img_a: np.ndarray, img_b: np.ndarray, u: float, direction: str = "left") -> np.ndarray:
+    """High-speed horizontal whip-pan slide with directional motion blur."""
+    H, W = img_a.shape[:2]
+    e = ease_sfs(u, 3.0)
+    shift = int(round(W * e))
+    out = np.zeros_like(img_a)
+    if direction == "left":
+        if shift < W:
+            out[:, :W - shift] = img_a[:, shift:]
+        if shift > 0:
+            out[:, W - shift:] = img_b[:, :shift]
+    else:
+        if shift < W:
+            out[:, shift:] = img_a[:, :W - shift]
+        if shift > 0:
+            out[:, :shift] = img_b[:, W - shift:]
+    # Directional horizontal blur peaking mid-whip!
+    k = int(round(math.sin(u * math.pi) * 28)) | 1
+    if k >= 5:
+        kernel = np.zeros((1, k), dtype=np.float32)
+        kernel[0, :] = 1.0 / k
+        out = cv2.filter2D(out, -1, kernel)
     return out
