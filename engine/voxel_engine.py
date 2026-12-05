@@ -472,6 +472,72 @@ def make_pixel_sprite_plane(name: str, img_path, width: float, height: float,
     return obj, tex
 
 
+def place_ip_in_3d_world(name: str, pose_png_path, height_m: float = 2.6,
+                         location=(0.0, 0.0, 0.0), rotation_euler=(0.0, 0.0, 0.0),
+                         emit: float = 0.08, face_camera=None):
+    """Place a keyed 2D IP character PNG directly INSIDE the 3D Blender micro-voxel world
+    with real 3D lighting, shadows, Tilt-Shift DOF, and optional smooth Z-axis camera tracking
+    so orbital camera moves never turn the 2D IP paper-thin!"""
+    img = bpy.data.images.load(str(pose_png_path), check_existing=True)
+    img.colorspace_settings.name = "sRGB"
+    iw, ih = img.size[0] or 1, img.size[1] or 1
+    width_m = height_m * (iw / float(ih))
+
+    mat = bpy.data.materials.new(name=f"IP3D_{name}")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.88
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.05
+
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.interpolation = "Linear"  # Smooth crisp HD line-art IP inside 3D voxel world!
+
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+    if emit > 0.0:
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = emit
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    mesh = bpy.data.meshes.new(f"MeshIP3D_{name}")
+    hw = width_m * 0.5
+    verts = [(-hw, 0, 0), (hw, 0, 0), (hw, 0, height_m), (-hw, 0, height_m)]
+    mesh.from_pydata(verts, [], [(0, 1, 2, 3)])
+    uv_layer = mesh.uv_layers.new(name="UVMap")
+    for i, uv in enumerate([(0, 0), (1, 0), (1, 1), (0, 1)]):
+        uv_layer.data[i].uv = uv
+    mesh.materials.append(mat)
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = location
+    obj.rotation_euler = rotation_euler
+    bpy.context.collection.objects.link(obj)
+
+    if face_camera is not None:
+        cns = obj.constraints.new(type="LOCKED_TRACK")
+        cns.target = face_camera
+        cns.track_axis = "TRACK_NEGATIVE_Y"
+        cns.lock_axis = "LOCK_Z"
+    return obj, tex
+
+
+def animate_3d_ip_hop(obj, base_loc, f_start: int, f_end: int, fps: int = 30,
+                      bpm: float = 128.0, hop_amp: float = 0.09, phase: float = 0.0):
+    """Subtle rhythmic 128 BPM vertical groove for an IP actor standing inside a 3D diorama."""
+    bx, by, bz = base_loc
+    for f in range(f_start, f_end + 1):
+        t = (f - 1) / float(fps)
+        hop = abs(math.sin(t * (bpm / 60.0) * math.pi + phase)) * hop_amp
+        obj.location = (bx, by, bz + hop)
+        obj.keyframe_insert("location", frame=f)
+
+
 # ---------------------------------------------------------------------------
 # Lighting & Reflective Surface Helpers
 # ---------------------------------------------------------------------------

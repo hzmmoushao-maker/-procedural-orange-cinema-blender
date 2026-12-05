@@ -25,9 +25,12 @@ sys.path.insert(0, str(SKILL_ROOT / "engine"))
 
 from pixel_cast_kit import PixelCanvas, make_chalkboard, make_monument_board
 from stage2d_and_ip import (
+    MultiPoseIPHost,
     apply_25d_camera,
+    composite_depth_sandwich,
     directional_wipe,
     draw_browser_card,
+    draw_ip_emotion_vfx,
     draw_pixel_grid_panel,
     draw_summary_card,
     get_halftone_paper_bg,
@@ -77,9 +80,9 @@ from pathlib import Path
 sys.path.insert(0, {str(SKILL_ROOT / "engine")!r})
 import bpy
 from voxel_engine import (
-    VoxelGrid, add_area_light, add_sun_light, bake_camera_shots,
+    VoxelGrid, add_area_light, add_sun_light, animate_3d_ip_hop, bake_camera_shots,
     build_voxel_materials, create_cinema_camera, make_pixel_sprite_plane,
-    render_scene_output, setup_eevee_tier, stamp_3d_voxel_text,
+    place_ip_in_3d_world, render_scene_output, setup_eevee_tier, stamp_3d_voxel_text,
 )
 from voxel_primitives import (
     vox_arch, vox_desk, vox_open_book, vox_pedestal, vox_ring_3d,
@@ -114,6 +117,8 @@ add_sun_light('Sun', 2.5, '#FFF5E0', (46, 22, -35))
 add_area_light('Fill', (0.0, -4.0, 6.0), 200, '#FFF2DC', 5.0, (42, 0, 0))
 
 cam, tgt = create_cinema_camera('SmokeCam', dof_fstop=2.0)
+ip3d, _ = place_ip_in_3d_world('IPActor3D', {str(tex_dir / "bespoke_actor.png")!r}, height_m=1.8, location=(-2.0, 1.8, 0.25), face_camera=cam)
+animate_3d_ip_hop(ip3d, (-2.0, 1.8, 0.25), 1, 36)
 bake_camera_shots(cam, tgt, [{{
     't0': 0.0, 't1': 1.2, 'curve': 'expo_long_tail', 'power': 2.6,
     'pos0': (-5.8, -6.4, 5.2), 'pos1': (3.6, -5.8, 3.4),
@@ -140,13 +145,24 @@ render_scene_output(scene, out_dir, 'smoke', mode=mode, frames=[18])
         assert master_png.exists() and master_png.stat().st_size > 50_000
         print(f"[3/5] Dual-tier Blender render verified: 480p draft ({draft_mp4.stat().st_size // 1024} KB) + 1080p master still ({master_png.stat().st_size // 1024} KB)")
 
-        # Step 3: Composable 2D widgets + all 4 transitions + 128 BPM audio
+        # Step 3: Composable 2D widgets + Rich 6-Mode IP Integration + all 4 transitions + 128 BPM audio
         bg = get_halftone_paper_bg()
         bcard = draw_browser_card(1000, 420, "source.org/report", highlights=[{"x": 40, "y": 100, "w": 320, "progress": 0.8}])
         scard = draw_summary_card(480, 230, "TEST", "独立组件", "零模板拼装", progress=0.75, status_left="A", status_right="75%")
         pgrid, _ = draw_pixel_grid_panel()
         assert bcard.size[0] >= 1000 and scard.size[0] >= 480 and pgrid.size == (605, 227)
         apply_25d_camera(bg, bg.copy(), 1.08, -10, 12)
+
+        ip_host = MultiPoseIPHost(tex_dir)
+        for m_name in ("corner", "center_stage", "slide_track", "scale_push", "peek_edge", "recoil_dodge"):
+            ip_host.composite_rich(bg, [{
+                "t0": 0.0, "pose": "bespoke_actor", "mode": m_name, "caption": "Rich IP Test",
+                "x": 200, "x0": 100, "x1": 900, "impact_t": 0.1,
+                "vfx": {"kind": "shock" if m_name == "recoil_dodge" else "idea"},
+            }], t=0.25)
+        draw_ip_emotion_vfx(bg, "speech", (600, 300), t=0.3, t0=0.0, text="真有趣!")
+        sand = composite_depth_sandwich(bg, lambda c: None, scard.resize((1920, 1080)))
+        assert sand.size == (1920, 1080)
 
         a = np.zeros((480, 854, 3), dtype=np.uint8)
         b = np.full((480, 854, 3), 200, dtype=np.uint8)

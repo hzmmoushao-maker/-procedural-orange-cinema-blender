@@ -36,9 +36,15 @@ The opening `0.00–5.00s` decides whether viewers stay or swipe away. **Before 
 - **Never rewrite the user's voiceover copy.** Extract exact sentence/word timestamps from the supplied VO first.
 - Every `1.5–3.0s` spoken clause MUST map to a **literal physical prop action, transformation, counter, or character gag** (The **Mute Test**: watching the film on mute should still communicate the core story!).
 - **Bespoke 48–64px Pixel Cast (`PixelCanvas`)**: Draw topic-specific warm-ink pixel characters and animated props for THAT script — never blindly reuse the same cast across unrelated topics.
-- **Script-Reactive IP Host Choreography (ZERO Station-Keeping / ZERO Copy-Paste Pose Loops)**:
+- **Script-Reactive IP Host Choreography — RICH 6-MODE IP × SCENE INTEGRATION (ZERO Static Corner-Sticker Loops!)**:
   - Ensure the IP host has **8–12 prop-free expressive poses** (keyed cleanly with `scripts/key_ip_poses.py --qa-out ...` and inspected for zero green fringe). If a script needs a signature emotion/reaction missing from existing poses, generate a fresh prop-free pose!
-  - Choreograph **every IP pose swap, screen side (left/right), flip direction, and 220ms bounce** to react physically to the exact event happening beside them in the 3D/2D frame (dodging an impact, pointing directly at the hero prop, shrinking back in awe as a giant object erupts, shrugging at an irony, peeking beside an evidence card).
+  - **MANDATORY VARIETY**: Every film MUST combine **at least 3 distinct IP × Scene Integration modes** (NEVER leave the IP pinned at fixed scale in the bottom corner for 100% of the video!):
+    1. **`in_world_3d` (`place_ip_in_3d_world` + `animate_3d_ip_hop` in Blender)**: Place the IP **directly inside the 3D micro-voxel diorama** (standing on a voxel balcony/rooftop/desk, riding a platform, peeking around a 3D pillar, receiving real 3D shadows & Tilt-Shift DOF bokeh with `face_camera=cam_obj`!).
+    2. **`depth_sandwich` (`composite_depth_sandwich`)**: Sandwich the IP **behind** a foreground desk, cutaway wall, or evidence card so they lean elbows on a table or peek playfully over the top/side of a document!
+    3. **`center_stage` (`composite_rich` mode `"center_stage"`)**: Pop the IP full-frame center-stage (`1.12x` scale) for an unforgettable opening hook or punchline reveal!
+    4. **`slide_track` & `scale_push` (`composite_rich` modes `"slide_track"`, `"scale_push"`)**: Glide the IP horizontally across frame tracking the camera whip, or push close-up (`1.24x`) for a whispered secret / shrink back (`0.78x`) when a giant 3D structure erupts!
+    5. **`peek_edge` & `recoil_dodge` (`composite_rich` modes `"peek_edge"`, `"recoil_dodge"`)**: Tilt-peek (`±14°`) from the edge of a card/scene, or physically jolt/recoil backward on a 3D slam `impact_t`!
+    6. **`ip_vfx` (`draw_ip_emotion_vfx`)**: Attach crisp pixel/manga reaction VFX beside the IP's head (`shock !?`, `idea 💡`, `sweat 💧`, `anger 💢`, `sparkle ✦`, or sharp pixel `speech` bubble) synced to exact narration beats!
 
 ### LAW 4 — SINGLE-SOURCE DUAL-TIER RENDERING (`480p draft` -> `1080p master`)
 **NEVER** prototype in Three.js and rewrite in Blender. Author **ONE** Blender micro-voxel scene script per 3D act accepting `--tier {draft,master,ultra}` via `setup_eevee_tier()`:

@@ -133,6 +133,186 @@ class MultiPoseIPHost:
         canvas_1080.alpha_composite(spr, (px, py))
         return caption
 
+    def composite_rich(self, canvas_1080: Image.Image, cues: List[dict], t: float) -> Tuple[str, Tuple[int, int]]:
+        """Rich 6-Mode IP x Scene Integration Engine!
+        Each cue dict supports:
+          - t0, pose, caption (required)
+          - mode: 'corner' | 'center_stage' | 'slide_track' | 'scale_push' | 'peek_edge' | 'recoil_dodge'
+          - x (or x0, x1 for slide_track), y_offset (default 14), scale (or scale0, scale1), flip (bool)
+          - dur (for slide_track / scale_push transitions), rotate_deg (e.g. +-18 for peek_edge!)
+          - impact_t (for recoil_dodge shock jolt!), recoil_dx (-90 left / +90 right)
+          - vfx: optional dict {'kind': 'shock'|'idea'|'sweat'|'anger'|'sparkle'|'speech', 'text': ..., 'dt': 0.0}
+        Returns (active_caption, head_anchor_xy_1080)."""
+        cur = cues[0]
+        for c in cues:
+            if t >= float(c["t0"]):
+                cur = c
+
+        t0 = float(cur["t0"])
+        mode = cur.get("mode", "corner")
+        pose = cur["pose"]
+        caption = cur.get("caption", "")
+        flip = bool(cur.get("flip", False))
+        im = self.get_pose(pose, flip=flip)
+        if im is None:
+            return caption, (960, 540)
+
+        since = max(0.0, t - t0)
+        su = clamp01(since / 0.22)
+        pe = ease_wave(su, overshoot=0.075, freq=1.9, decay=6.2)
+        sx = lerp(1.11, 1.0, pe)
+        sy = lerp(0.89, 1.0, pe)
+        enter_y = lerp(38.0, 0.0, ease_expo(su, 3.0))
+        bpm_bob = math.sin(t * (self.bpm / 60.0) * math.pi * 2.0) * 5.0
+
+        dur = max(0.15, float(cur.get("dur", 1.2)))
+        mu = clamp01(since / dur)
+        base_scale = float(cur.get("scale", 1.0))
+        rot_deg = float(cur.get("rotate_deg", 0.0))
+        y_off = float(cur.get("y_offset", 14.0))
+
+        if mode == "center_stage":
+            cx = float(cur.get("x", 960.0))
+            base_x = cx - im.width * 0.5 * base_scale
+            base_scale = float(cur.get("scale", 1.12))
+            enter_y = lerp(85.0, 0.0, ease_wave(su, overshoot=0.09, freq=1.8, decay=5.8))
+        elif mode == "slide_track":
+            x0 = float(cur.get("x0", 80.0))
+            x1 = float(cur.get("x1", 1320.0))
+            base_x = lerp(x0, x1, ease_sfs(mu, 2.8))
+            enter_y = 0.0
+        elif mode == "scale_push":
+            s0 = float(cur.get("scale0", 0.96))
+            s1 = float(cur.get("scale1", 1.22))
+            base_scale = lerp(s0, s1, ease_expo(mu, 2.8))
+            base_x = float(cur.get("x", 80.0))
+        elif mode == "peek_edge":
+            base_x = float(cur.get("x", 540.0))
+            enter_y = lerp(110.0, 0.0, ease_wave(su, overshoot=0.08, freq=1.7, decay=6.0))
+            rot_deg = float(cur.get("rotate_deg", -14.0))
+        elif mode == "recoil_dodge":
+            base_x = float(cur.get("x", 80.0))
+            imp_t = float(cur.get("impact_t", t0 + 0.15))
+            dt = t - imp_t
+            if 0.0 <= dt < 0.75:
+                k = math.sin(clamp01(dt / 0.16) * math.pi * 0.5) * math.exp(-max(0.0, dt - 0.14) * 5.2)
+                base_x += float(cur.get("recoil_dx", -95.0)) * k
+                rot_deg += float(cur.get("recoil_rot", -11.0)) * k
+                base_scale *= (1.0 - 0.10 * k)
+        else:  # 'corner'
+            base_x = float(cur.get("x", 64.0))
+
+        nw = max(4, int(round(im.width * sx * base_scale)))
+        nh = max(4, int(round(im.height * sy * base_scale)))
+        spr = im.resize((nw, nh), Image.Resampling.BILINEAR)
+        if abs(rot_deg) > 0.25:
+            spr = spr.rotate(rot_deg, expand=True, resample=Image.Resampling.BICUBIC)
+
+        px = int(round(base_x + (im.width * base_scale - spr.width) * 0.5))
+        if "top_y" in cur:
+            py = int(round(float(cur["top_y"]) + enter_y + bpm_bob * 0.6))
+        else:
+            py = int(round(1080 - spr.height + y_off + enter_y + bpm_bob))
+
+        # Clamp gently so alpha_composite stays inside 1920x1080 safely even when peeking off-edge!
+        tmp = Image.new("RGBA", canvas_1080.size, (0, 0, 0, 0))
+        tmp.paste(spr, (px, py))
+        canvas_1080.alpha_composite(tmp)
+
+        head_xy = (int(px + spr.width * 0.5), int(max(90, py + spr.height * 0.14)))
+        vfx = cur.get("vfx")
+        if vfx:
+            draw_ip_emotion_vfx(
+                canvas_1080,
+                fx_kind=vfx.get("kind", "shock"),
+                anchor_xy=(head_xy[0] + int(vfx.get("dx", 120)), head_xy[1] + int(vfx.get("dy", -20))),
+                t=t,
+                t0=t0 + float(vfx.get("dt", 0.05)),
+                dur=float(vfx.get("dur", 1.2)),
+                text=vfx.get("text", ""),
+            )
+        return caption, head_xy
+
+
+def draw_ip_emotion_vfx(canvas: Image.Image, fx_kind: str, anchor_xy: Tuple[int, int],
+                        t: float, t0: float, dur: float = 1.2, text: str = ""):
+    """Crisp manga/pixel reaction VFX anchored beside the IP host ('shock'|'idea'|'sweat'|'anger'|'sparkle'|'speech')."""
+    if not (t0 <= t <= t0 + dur):
+        return
+    u = clamp01((t - t0) / 0.20)
+    fade = clamp01((t0 + dur - t) / 0.18)
+    alpha = min(clamp01(u * 4.0), fade)
+    if alpha <= 0.02:
+        return
+
+    ax, ay = anchor_xy
+    sc = lerp(0.55, 1.0, ease_wave(u, overshoot=0.14, freq=1.8, decay=5.5))
+    bx, by = 180, 120
+    im = Image.new("RGBA", (bx, by), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+
+    if fx_kind == "shock":
+        # Crisp bold orange/gold '!?' pixel burst
+        d.polygon([(36, 18), (64, 18), (58, 72), (42, 72)], fill=(242, 81, 20, 255), outline=(22, 18, 18, 255))
+        d.rectangle([41, 82, 59, 100], fill=(242, 81, 20, 255), outline=(22, 18, 18, 255), width=3)
+        d.text((112, 58), "?", fill=(255, 214, 64, 255), font=_f("cnt_v"), anchor="mm", stroke_width=5, stroke_fill=(22, 18, 18, 255))
+    elif fx_kind == "idea":
+        # Glowing yellow pixel lightbulb + 5 crisp rays
+        cx, cy = 90, 62
+        for ang in (-140, -105, -75, -40, 0, 180):
+            r1, r2 = 34, 48
+            rad = math.radians(ang)
+            d.line([(cx + math.cos(rad) * r1, cy + math.sin(rad) * r1),
+                    (cx + math.cos(rad) * r2, cy + math.sin(rad) * r2)], fill=(255, 214, 64, 255), width=6)
+        d.ellipse([cx - 24, cy - 26, cx + 24, cy + 20], fill=(255, 224, 92, 255), outline=(28, 22, 20, 255), width=5)
+        d.rectangle([cx - 12, cy + 18, cx + 12, cy + 32], fill=(168, 178, 198, 255), outline=(28, 22, 20, 255), width=4)
+    elif fx_kind == "sweat":
+        drop_y = int((t - t0) * 38.0) % 28
+        cx, cy = 90, 42 + drop_y
+        d.polygon([(cx, cy - 26), (cx + 18, cy + 6), (cx, cy + 24), (cx - 18, cy + 6)],
+                  fill=(110, 215, 255, 255), outline=(26, 32, 48, 255))
+        d.rectangle([cx - 6, cy - 4, cx - 1, cy + 6], fill=(255, 255, 255, 255))
+    elif fx_kind == "anger":
+        cx, cy = 90, 60
+        for dx, dy in [(-14, -14), (14, -14), (-14, 14), (14, 14)]:
+            d.line([(cx + dx, cy + dy // 2), (cx + dx // 2, cy + dy // 2), (cx + dx // 2, cy + dy)],
+                   fill=(235, 42, 54, 255), width=7)
+    elif fx_kind == "sparkle":
+        for (sx, sy, sr) in [(60, 56, 22), (118, 36, 15), (126, 82, 12)]:
+            pulse = sr * (0.85 + 0.25 * math.sin(t * 14.0 + sx))
+            d.polygon([(sx, sy - pulse), (sx + pulse * 0.28, sy - pulse * 0.28),
+                       (sx + pulse, sy), (sx + pulse * 0.28, sy + pulse * 0.28),
+                       (sx, sy + pulse), (sx - pulse * 0.28, sy + pulse * 0.28),
+                       (sx - pulse, sy), (sx - pulse * 0.28, sy - pulse * 0.28)],
+                      fill=(255, 218, 72, 255), outline=(28, 22, 20, 255))
+    elif fx_kind == "speech" and text:
+        tb = d.textbbox((0, 0), text, font=_f("card_s"))
+        tw, th = tb[2] - tb[0], tb[3] - tb[1]
+        bw, bh = max(120, tw + 38), th + 28
+        im = Image.new("RGBA", (bw + 14, bh + 22), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle([6, 6, bw + 6, bh + 6], fill=(16, 18, 26, 120))
+        d.rectangle([0, 0, bw, bh], fill=(252, 248, 240, 255), outline=(24, 22, 24, 255), width=4)
+        d.polygon([(22, bh - 2), (38, bh - 2), (18, bh + 18)], fill=(252, 248, 240, 255), outline=(24, 22, 24, 255))
+        d.text((bw // 2, bh // 2), text, fill=(24, 26, 36, 255), font=_f("card_s"), anchor="mm")
+
+    if abs(sc - 1.0) > 0.01:
+        im = im.resize((max(4, int(im.width * sc)), max(4, int(im.height * sc))), Image.Resampling.BILINEAR)
+    if alpha < 0.99:
+        im.putalpha(im.split()[3].point(lambda p: int(p * alpha)))
+    tmp = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    tmp.paste(im, (int(ax - im.width // 2), int(ay - im.height // 2)))
+    canvas.alpha_composite(tmp)
+
+
+def composite_depth_sandwich(bg_layer: Image.Image, ip_draw_fn, fg_occluder: Image.Image) -> Image.Image:
+    """Sandwich the IP host BETWEEN a background world and a foreground desk/cutaway/card occluder
+    so the IP physically leans over tables, peeks over evidence cards, or ducks behind 3D/2D ledges!"""
+    out = bg_layer.convert("RGBA").copy()
+    ip_draw_fn(out)
+    out.alpha_composite(fg_occluder.convert("RGBA"))
+    return out
+
 
 # ---------------------------------------------------------------------------
 # Font Cache
