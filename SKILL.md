@@ -3,18 +3,24 @@ name: procedural-orange-cinema-blender
 description: Direct, invent, build, and render world-scale, film-grade micro-voxel explainer movies in Blender 4.5+ powered by CinemaDirectorRig (true Cubic-Bezier Speed-Graph easing: ease_in_out_cinema 先慢后快再慢, slow_in_fast_out 先慢后快, fast_in_slow_out 先快后慢, dramatic_s_surge; decoupled Optical Rack Focus, Polar Crane Orbits, Hitchcock Vertigo Dolly-Zoom, 3D Bezier Parallax Glides, and Camera Roll/Banking — zero robotic left-right whip spam), AgX 75/15/10 cinema color harmony, continuous 240m world horizon with zero floating LEGO slabs, unified 3D-space 2D-in-3D screen portals with zero PPT wipes, 30fps motion-blurred 480p drafts upgrading one-flag to 1080p EEVEE Next raytraced masters, bespoke 48-64px pixel cast, 6-mode IP integration, and 128 BPM upbeat audio.
 ---
 
-# Procedural Orange Cinema — Blender True Film Cinematography Engine (`v3.0.0`)
+# Procedural Orange Cinema — Blender True Film Cinematography Engine (`v3.1.0`)
 
-You are **directing a real 3D cinema short film**, NOT running an After Effects slide preset — NEVER collapsed floating LEGO slabs, NEVER garish rainbow neon toys, NEVER PowerPoint 2D↔3D slide wipes, and NEVER robotic left-right twitching or monotonous `0.4s` whip-spam!
+You are **directing a real 3D/2.5D visual explainer film**, NOT running an After Effects slide preset — NEVER unreadable on mute, NEVER collapsed floating LEGO slabs, NEVER crude chunky Duplo blocks, NEVER disembodied 3D floating anime heads blocking the scene, and NEVER robotic left-right twitching!
 
 ---
 
-## THE 5 IRONCLAD ARCHITECTURAL LAWS (Engine-Enforced + QA-Blocked!)
+## THE 6 IRONCLAD ARCHITECTURAL LAWS (Engine-Enforced + Silent-Watch Verified!)
 
-### LAW 1 — FULL WORLD-SCALE HORIZON (禁止“坍缩的小乐高舞台”!)
-- **EVERY 3D scene MUST call `build_world_horizon(palette_name=..., kind=..., clear_box=...)`** (`city_horizon` | `sunlit_campus` | `interior_hall` | `ocean_harbor`).
-- Never leave a tiny `10m` voxel plate floating on a blank beige or pitch-black void! Build **foreground silhouettes + midground hero zone + expansive 240m horizon ground/water + 360° distant perimeter architecture + crisp vertical sky gradient** so every frame feels like **an entire real world stretching to the horizon**.
-- Pass `clear_box=(x0, x1, y0, y1)` whenever building a deep 3D Z-corridor or wide crane sweep so distant skyline buildings never intrude into the sightline.
+### LAW 0 — SILENT-WATCH STORYBOARD IRON LAW (静音可读性铁律 — 最高优先级!)
+- **Before rendering ANY animation AND after rendering the final MP4**, inspect a 12–16 frame contact sheet **WITH SOUND OFF (静音审片)**:
+  - Every `2–3s` beat MUST express its spoken sentence through an **unmistakable physical visual metaphor / icon / mechanical action** (e.g., rising IQ bar vs draining red 12% battery, robot intern stamping once then `Zzz`, oversized cursor dragging `Ctrl+C→V` across 6 icon-led windows, redlining pressure gauge, giant crimson `❌` slamming old model, 5 parallel conveyor rails flipping emerald `✓`, physical glowing split divider).
+  - **STRICTLY BANNED**: Text-only billboards tilted 6°, abstract floating cubes with no clear meaning, or props/characters covering text or hero subjects!
+- **NEVER cram 2D browser/software chaos into a dark cramped 3D tunnel**: For dense multi-window software/editorial beats, render a **clean, sunlit 1920×1080 2.5D HTML5/SVG + CSS3-3D editorial desktop stage** (matching warm architectural linen `#F2EDE3` + crisp icons + real Cubic-Bezier camera pan/zoom/tilt) and bridge seamlessly into/out of Blender 3D worlds!
+
+### LAW 1 — ULTRA-FINE ARCHITECTURAL CUTAWAYS & WORLD-SCALE HORIZONS (禁止“坍缩浮岛”与“粗糙积木凉亭”!)
+- **Interior Architectural Cutaways (preferred for studio/office/lab/hall scenes)**: Build enclosed ultra-fine **`voxel_size = 0.20` (5 voxels/m)** architectural rooms (`90–115 × 54–60 × 62–72` voxels) with striped cream vertical-ribbed walls, oak wainscoting & cornice moldings, sunlit cross-mullion windows, speckled sandy-cream tile floors, carved-railing oak mezzanines, and telephoto **`44–62mm`** miniature framing!
+- **Exterior Worlds**: MUST call `build_world_horizon(palette_name=..., kind=..., clear_box=...)` (`city_horizon` | `sunlit_campus` | `interior_hall` | `ocean_harbor`) so ZERO floating LEGO slab edge or blank void can ever enter frame.
+- **STRICTLY BANNED**: Wide-angle `22mm` chunky Duplo black-pillar gazebos or tiny 10m slabs floating in black/beige void!
 
 ### LAW 2 — CURATED 75/15/10 CINEMA COLOR HARMONY (`AgX` — 禁止花里胡哨彩虹塑料感!)
 - `setup_eevee_tier()` enforces **`AgX` + `AgX - Medium High Contrast`** and ships curated low-saturation palettes in `PALETTES` (`editorial_daylight`, `twilight_harbor`, `slate_atelier`, `golden_campus`).
@@ -45,9 +51,11 @@ You are **directing a real 3D cinema short film**, NOT running an After Effects 
     7. `add_match_emergence(...)` — **Fast-In Slow-Out Match Emergence (`先快后慢破门展镜`)**.
 - **No top chapter progress bar** unless the user explicitly asks for one.
 
-### LAW 5 — ANTI-TEMPLATE ORIGINALITY + FIRST-5s HOOK + 6-MODE IP + 30fps 480p DRAFT -> 1080p MASTER
-- **Anti-Template Originality**: Never reskin a previous demo's layout or props. Pitch **3 divergent First-5s Hook concepts** in Stage 1 and make Frame 1 (`t=0.0s`) an unforgettable cinematic image!
-- **Rich 6-Mode IP × Scene Integration**: Combine at least **3 distinct modes** per film (`place_ip_in_3d_world`, `composite_depth_sandwich`, `center_stage`, `slide_track`, `scale_push`, `peek_edge`, `recoil_dodge`, plus `draw_ip_emotion_vfx`).
+### LAW 5 — ANTI-TEMPLATE ORIGINALITY + CLEAN 2D FOREGROUND IP DISCIPLINE + DUAL-TIER RENDER
+- **Anti-Template Originality**: Never reskin a previous demo's layout or props. Pitch **3 divergent First-5s Hook concepts** in Stage 1 and make Frame 1 (`t=0.0s`) an unforgettable, mute-readable visual hook!
+- **Clean 1080p Foreground 2D IP Discipline (禁止浮空大头挡画面 & 禁止半身 PNG 插入地板穿模!)**:
+  - Default to crisp 1080p foreground 2D IP acting (`MultiPoseIPHost`: expressive pose swaps every `2–3s`, `corner`, `recoil_dodge`, `scale_push`, `peek_edge`, `draw_ip_emotion_vfx`) alternating cleanly in the **bottom-left / bottom-right safe corners OPPOSITE the hero prop** — NEVER covering text, boards, or characters!
+  - Only use `place_ip_in_3d_world()` if the sprite is a **full head-to-toe standing figure** placed cleanly ON TOP of solid open ground with zero clipping and zero occlusion of any background subject. **NEVER** place a disembodied peeking head floating mid-air in the center of a 3D corridor!
 - **Dual-Tier Single-Source Pipeline**:
   - **`--tier draft` (DEFAULT)**: **`854×480 @ 30fps`** WITH **real 2-step shutter motion blur & shallow optical DOF** (`samples=4`, ~0.16s/f) so Rack Focus, Dolly-Zoom, and curved cranes look 100% silky even in draft!
   - **`--tier master` (FINAL)**: Flip ONE flag after approval -> **`1920×1080 @ 30fps`**, `16×2` EEVEE Next Raytracing GI + GTAO + Optical Bloom + AgX!
