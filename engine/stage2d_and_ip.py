@@ -18,7 +18,25 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from pixel_cast_kit import load_cn_font, load_mono_font
+from design_tokens import (
+    ACCENTS,
+    EMERGENCY_CRIMSON,
+    SAFE_16X9,
+    SURFACES,
+    assert_glyphs_covered,
+    hex_rgb,
+    resolve_accent_rgb,
+)
+from pixel_cast_kit import (
+    load_cn_font,
+    load_en_font,
+    load_hero_font,
+    load_index_font,
+    load_metric_font,
+    load_mono_font,
+    load_pill_font,
+    load_prose_font,
+)
 
 
 def clamp01(x: float) -> float:
@@ -81,11 +99,19 @@ _FONTS = {}
 def _f(key: str):
     if key not in _FONTS:
         sizes = {
-            "tag": (load_cn_font, 36), "cap": (load_cn_font, 34),
-            "cnt_k": (load_mono_font, 18), "cnt_v": (load_mono_font, 62), "cnt_u": (load_cn_font, 34),
-            "card_k": (load_mono_font, 16), "card_t": (load_cn_font, 42),
-            "card_s": (load_cn_font, 22), "card_m": (load_mono_font, 20),
-            "pix_sm": (load_mono_font, 18),
+            "tag_idx": (load_index_font, 40),
+            "tag_hero": (load_hero_font, 36),
+            "tag": (load_pill_font, 34),
+            "cap": (load_pill_font, 38),
+            "cap_en": (load_en_font, 20),
+            "cnt_k": (load_mono_font, 15),
+            "cnt_v": (load_metric_font, 72),
+            "cnt_u": (load_hero_font, 30),
+            "card_k": (load_mono_font, 15),
+            "card_t": (load_hero_font, 38),
+            "card_s": (load_prose_font, 22),
+            "card_m": (load_mono_font, 18),
+            "pix_sm": (load_mono_font, 16),
         }
         fn, sz = sizes[key]
         _FONTS[key] = fn(sz)
@@ -267,131 +293,242 @@ def composite_depth_sandwich(bg_layer: Image.Image, ip_draw_fn, fg_occluder: Ima
 
 
 # ---------------------------------------------------------------------------
-# Sharp Pixel Callouts, Metric Counter & Bottom Caption Bar
+# Editorial Monochrome Overlays: Frameless Section Tag, Metric Counter & Cinema Subtitle
+# (ZERO clunky thick black boxes, ZERO yellow/gold, switchable orange/klein accent!)
 # ---------------------------------------------------------------------------
-def draw_pixel_tag(canvas: Image.Image, text: str, x: int, y: int, t: float, t0: float, t1: float,
-                   accent=(232, 85, 30), text_col=(246, 224, 152), check_icon=False, cross_icon=False):
+def draw_frameless_tag(
+    canvas: Image.Image,
+    text: str,
+    x: int = 72,
+    y: int = 44,
+    t: float = 0.0,
+    t0: float = 0.0,
+    t1: float = 999.0,
+    index_str: str = "01.",
+    surface: str = "noir",
+    accent="orange",
+    align: str = "left",
+):
+    """Sculpted frameless editorial section marker: Cochin Italic `01.` + HouZunSongTi label.
+    Replaces clunky dark pixel boxes. Uses smooth AE strong-brake deceleration + soft shadow."""
     if not (t0 <= t <= t1):
         return
-    u = clamp01((t - t0) / 0.22)
-    sc = lerp(0.76, 1.0, ease_wave(u, overshoot=0.07, freq=1.7, decay=6.0))
-    alpha = min(clamp01(u * 4.5), clamp01((t1 - t) / 0.16))
+    u = clamp01((t - t0) / 0.28)
+    alpha = min(clamp01(u * 3.8), clamp01((t1 - t) / 0.20))
     if alpha <= 0.02:
         return
+
+    acc_rgb = resolve_accent_rgb(accent)
+    ink_rgb = (255, 255, 255) if surface == "noir" else (12, 13, 16)
+    f_idx = _f("tag_idx")
+    f_lbl = _f("tag_hero")
     tmp = ImageDraw.Draw(canvas)
-    tb = tmp.textbbox((0, 0), text, font=_f("tag"))
-    extra_w = 42 if (check_icon or cross_icon) else 0
-    bw, bh = tb[2] - tb[0] + 54 + extra_w, tb[3] - tb[1] + 30
+    ib = tmp.textbbox((0, 0), index_str, font=f_idx) if index_str else (0, 0, 0, 0)
+    lb = tmp.textbbox((0, 0), text, font=f_lbl)
+    gap = 14 if index_str else 0
+    iw = max(0, ib[2] - ib[0])
+    lw = max(0, lb[2] - lb[0])
+    tw = iw + gap + lw + 24
+    th = max(ib[3] - ib[1], lb[3] - lb[1]) + 24
 
-    tag = Image.new("RGBA", (bw + 10, bh + 10), (0, 0, 0, 0))
+    tag = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
     d = ImageDraw.Draw(tag)
-    d.rectangle([8, 8, bw + 7, bh + 7], fill=(12, 14, 22, 150))
-    d.rectangle([0, 0, bw - 1, bh - 1], fill=(24, 28, 38, 236), outline=(12, 14, 20, 255), width=3)
-    d.rectangle([3, 3, 12, bh - 4], fill=(*accent, 255))
-    d.text((28, bh // 2), text, fill=(*text_col, 255), font=_f("tag"), anchor="lm")
-    if check_icon:
-        cx, cy = bw - 36, bh // 2
-        d.line([(cx - 12, cy + 2), (cx - 3, cy + 11), (cx + 15, cy - 10)], fill=(78, 224, 142, 255), width=6)
-    elif cross_icon:
-        cx, cy = bw - 34, bh // 2
-        d.line([(cx - 10, cy - 10), (cx + 10, cy + 10)], fill=(235, 76, 76, 255), width=6)
-        d.line([(cx + 10, cy - 10), (cx - 10, cy + 10)], fill=(235, 76, 76, 255), width=6)
+    base_y = th // 2 + 2
+    if surface == "noir":
+        # Subtle soft drop shadow for legibility over varied 3D highlights
+        if index_str:
+            d.text((10 + 2, base_y + 2), index_str, fill=(0, 0, 0, 180), font=f_idx, anchor="lm")
+        d.text((10 + iw + gap + 2, base_y + 2), text, fill=(0, 0, 0, 195), font=f_lbl, anchor="lm")
+    if index_str:
+        d.text((10, base_y), index_str, fill=(*acc_rgb, 255), font=f_idx, anchor="lm")
+    d.text((10 + iw + gap, base_y), text, fill=(*ink_rgb, 255), font=f_lbl, anchor="lm")
 
-    if abs(sc - 1.0) > 0.005:
-        tag = tag.resize((max(4, int(tag.width * sc)), max(4, int(tag.height * sc))), Image.Resampling.BILINEAR)
+    dy = int(round(lerp(14.0, 0.0, ease_expo(u, 3.8))))
     if alpha < 0.99:
         tag.putalpha(tag.split()[3].point(lambda p: int(p * alpha)))
-    canvas.alpha_composite(tag, (int(x - tag.width // 2), int(y - tag.height // 2)))
+    px = x if align == "left" else (x - tw)
+    canvas.alpha_composite(tag, (int(px), int(y + dy)))
+
+
+def draw_pixel_tag(canvas: Image.Image, text: str, x: int, y: int, t: float, t0: float, t1: float,
+                   accent="orange", text_col=None, check_icon=False, cross_icon=False, surface: str = "noir"):
+    """Sleek 1px hairline monochrome editorial pill (backward-compatible signature; zero chunky box/yellow!)."""
+    if not (t0 <= t <= t1):
+        return
+    u = clamp01((t - t0) / 0.24)
+    alpha = min(clamp01(u * 4.0), clamp01((t1 - t) / 0.18))
+    if alpha <= 0.02:
+        return
+    acc_rgb = resolve_accent_rgb(accent)
+    if cross_icon:
+        acc_rgb = hex_rgb(EMERGENCY_CRIMSON)
+    is_dark = (surface == "noir")
+    bg_rgba = (17, 19, 24, 218) if is_dark else (255, 255, 255, 238)
+    border_rgba = (255, 255, 255, 42) if is_dark else (12, 13, 16, 46)
+    fg_rgb = text_col if text_col is not None else ((255, 255, 255) if is_dark else (12, 13, 16))
+
+    tmp = ImageDraw.Draw(canvas)
+    tb = tmp.textbbox((0, 0), text, font=_f("tag"))
+    extra_w = 34 if (check_icon or cross_icon) else 0
+    bw, bh = tb[2] - tb[0] + 54 + extra_w, tb[3] - tb[1] + 24
+
+    tag = Image.new("RGBA", (bw + 4, bh + 4), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tag)
+    d.rounded_rectangle([0, 0, bw - 1, bh - 1], radius=6, fill=bg_rgba, outline=border_rgba, width=1)
+    d.rounded_rectangle([14, bh // 2 - 5, 24, bh // 2 + 5], radius=5, fill=(*acc_rgb, 255))
+    d.text((34, bh // 2), text, fill=(*fg_rgb, 255), font=_f("tag"), anchor="lm")
+    if check_icon:
+        cx, cy = bw - 26, bh // 2
+        d.line([(cx - 9, cy + 1), (cx - 2, cy + 8), (cx + 11, cy - 7)], fill=(*acc_rgb, 255), width=4)
+    elif cross_icon:
+        cx, cy = bw - 26, bh // 2
+        d.line([(cx - 8, cy - 8), (cx + 8, cy + 8)], fill=(*acc_rgb, 255), width=4)
+        d.line([(cx + 8, cy - 8), (cx - 8, cy + 8)], fill=(*acc_rgb, 255), width=4)
+
+    dy = int(round(lerp(12.0, 0.0, ease_expo(u, 3.6))))
+    if alpha < 0.99:
+        tag.putalpha(tag.split()[3].point(lambda p: int(p * alpha)))
+    canvas.alpha_composite(tag, (int(x - tag.width // 2), int(y - tag.height // 2 + dy)))
 
 
 def draw_metric_counter(canvas: Image.Image, t: float, t0: float, t1: float,
                         kicker: str, target_val: int, unit_text: str,
-                        ramp_dur: float = 1.65, accent=(232, 85, 30), right_x: int = 1840, top_y: int = 64):
+                        ramp_dur: float = 1.65, accent="orange", right_x: int = 1848, top_y: int = 56,
+                        surface: str = "noir"):
+    """Editorial DIN Condensed Bold metric readout (1px hairline card, ZERO yellow/4px border!)."""
     if not (t0 <= t <= t1):
         return
-    u = clamp01((t - t0) / 0.26)
-    sc = lerp(0.76, 1.0, ease_wave(u, overshoot=0.07, freq=1.6, decay=5.8))
+    u = clamp01((t - t0) / 0.28)
+    alpha = min(clamp01(u * 4.0), clamp01((t1 - t) / 0.18))
+    if alpha <= 0.02:
+        return
+    acc_rgb = resolve_accent_rgb(accent)
+    is_dark = (surface == "noir")
+    bg_rgba = (17, 19, 24, 226) if is_dark else (255, 255, 255, 242)
+    border_rgba = (255, 255, 255, 42) if is_dark else (12, 13, 16, 42)
+    text_rgb = (255, 255, 255) if is_dark else (12, 13, 16)
+    sub_rgb = (152, 158, 169) if is_dark else (82, 87, 99)
+
     val = int(round(target_val * ease_expo(clamp01((t - t0) / max(0.1, ramp_dur)), 3.4)))
     num_s = f"{val:,}"
-    bw, bh = 560, 124
-    card = Image.new("RGBA", (bw + 10, bh + 10), (0, 0, 0, 0))
+    bw, bh = 460, 128
+    card = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
     d = ImageDraw.Draw(card)
-    d.rectangle([8, 8, bw + 7, bh + 7], fill=(12, 14, 22, 160))
-    d.rectangle([0, 0, bw - 1, bh - 1], fill=(22, 26, 36, 240), outline=(*accent, 255), width=4)
-    d.rectangle([4, 4, 14, bh - 5], fill=(*accent, 255))
-    d.text((32, 26), kicker, fill=(235, 198, 92, 255), font=_f("cnt_k"), anchor="lm")
-    d.text((32, 78), num_s, fill=(*accent, 255), font=_f("cnt_v"), anchor="lm")
-    nb = d.textbbox((32, 78), num_s, font=_f("cnt_v"), anchor="lm")
-    d.text((nb[2] + 14, 84), unit_text, fill=(242, 238, 230, 255), font=_f("cnt_u"), anchor="lm")
-    if abs(sc - 1.0) > 0.005:
-        card = card.resize((max(4, int(card.width * sc)), max(4, int(card.height * sc))), Image.Resampling.BILINEAR)
-    canvas.alpha_composite(card, (right_x - card.width, top_y))
+    d.rounded_rectangle([0, 0, bw - 1, bh - 1], radius=10, fill=bg_rgba, outline=border_rgba, width=1)
+    d.rectangle([0, 16, 3, bh - 16], fill=(*acc_rgb, 255))
+    d.text((28, 26), kicker.upper(), fill=(*sub_rgb, 255), font=_f("cnt_k"), anchor="lm")
+    d.text((28, 82), num_s, fill=(*text_rgb, 255), font=_f("cnt_v"), anchor="lm")
+    nb = d.textbbox((28, 82), num_s, font=_f("cnt_v"), anchor="lm")
+    d.text((nb[2] + 14, 86), unit_text, fill=(*acc_rgb, 255), font=_f("cnt_u"), anchor="lm")
+    if alpha < 0.99:
+        card.putalpha(card.split()[3].point(lambda p: int(p * alpha)))
+    dy = int(round(lerp(14.0, 0.0, ease_expo(u, 3.6))))
+    canvas.alpha_composite(card, (right_x - card.width, top_y + dy))
 
 
-def draw_bottom_caption(canvas: Image.Image, text: str, accent=(232, 85, 30)):
+def draw_bottom_caption(canvas: Image.Image, text: str, accent="orange", en_text: str = "", surface: str = "noir"):
+    """Restrained translucent cinema subtitle locked inside SAFE_16X9['subtitle_zone'].
+    Pure white Smiley Sans + soft drop shadow + translucent veil (ZERO thick box borders or triangles!)."""
     if not text:
         return
     W, H = canvas.size
+    f_zh = _f("cap")
+    f_en = _f("cap_en")
     tmp = ImageDraw.Draw(canvas)
-    tb = tmp.textbbox((0, 0), text, font=_f("cap"))
-    bw, bh = tb[2] - tb[0] + 78, tb[3] - tb[1] + 24
-    x0, y0 = (W - bw) // 2, H - bh - 26
-    bar = Image.new("RGBA", (bw + 6, bh + 6), (0, 0, 0, 0))
+    tb = tmp.textbbox((0, 0), text, font=f_zh)
+    zw, zh = tb[2] - tb[0], tb[3] - tb[1]
+    en_clean = en_text.strip()
+    ew, eh = (0, 0)
+    if en_clean:
+        eb = tmp.textbbox((0, 0), en_clean, font=f_en)
+        ew, eh = eb[2] - eb[0], eb[3] - eb[1]
+
+    pad_x = 28
+    pad_y = 12
+    gap_y = 6 if en_clean else 0
+    bw = min(SAFE_16X9["subtitle_zone"].w, max(zw, ew) + pad_x * 2)
+    bh = zh + eh + gap_y + pad_y * 2 + 4
+    x0 = (W - bw) // 2
+    y0 = H - bh - 26
+
+    veil_alpha = 152 if surface == "noir" else 196
+    bar = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
     d = ImageDraw.Draw(bar)
-    d.rectangle([4, 4, bw + 3, bh + 3], fill=(8, 10, 16, 150))
-    d.rectangle([0, 0, bw - 1, bh - 1], fill=(20, 24, 34, 234), outline=(48, 56, 76, 255), width=2)
-    cy = bh // 2
-    d.polygon([(22, cy - 10), (36, cy), (22, cy + 10)], fill=(*accent, 255))
-    d.text((52, cy), text, fill=(246, 243, 236, 255), font=_f("cap"), anchor="lm")
+    d.rounded_rectangle([0, 0, bw - 1, bh - 1], radius=5, fill=(10, 11, 15, veil_alpha))
+
+    zh_y = pad_y + zh // 2 + 2
+    d.text((bw // 2 + 2, zh_y + 2), text, fill=(0, 0, 0, 215), font=f_zh, anchor="mm")
+    d.text((bw // 2, zh_y), text, fill=(255, 255, 255, 255), font=f_zh, anchor="mm")
+    if en_clean:
+        en_y = pad_y + zh + gap_y + eh // 2 + 4
+        d.text((bw // 2 + 1, en_y + 1), en_clean, fill=(0, 0, 0, 190), font=f_en, anchor="mm")
+        d.text((bw // 2, en_y), en_clean, fill=(235, 236, 240, 210), font=f_en, anchor="mm")
     canvas.alpha_composite(bar, (x0, y0))
 
 
 # ---------------------------------------------------------------------------
 # High-Res 2D Screen / Document Texture Builders (Mount INSIDE Blender 3D!)
+# Pure 1px Hairline Editorial Surfaces — ZERO macOS Traffic-Light Dots!
 # ---------------------------------------------------------------------------
 def draw_browser_card(width: int, height: int, url_label: str, doc_img: Optional[Image.Image] = None,
-                      highlights: Optional[List[dict]] = None, accent=(232, 85, 30)) -> Image.Image:
-    card = Image.new("RGBA", (width, height), (242, 238, 230, 255))
+                      highlights: Optional[List[dict]] = None, accent="orange", surface: str = "paper") -> Image.Image:
+    acc_rgb = resolve_accent_rgb(accent)
+    is_dark = (surface == "noir")
+    bg_rgb = (17, 19, 24) if is_dark else (255, 255, 255)
+    hdr_rgb = (12, 13, 16) if is_dark else (244, 244, 243)
+    bdr_rgb = (48, 52, 62) if is_dark else (216, 218, 222)
+    url_rgb = (176, 182, 194) if is_dark else (82, 87, 99)
+
+    card = Image.new("RGBA", (width, height), (*bg_rgb, 255))
     d = ImageDraw.Draw(card)
-    d.rectangle([0, 0, width - 1, height - 1], fill=(242, 238, 230, 255), outline=(34, 38, 48, 255), width=4)
-    d.rectangle([0, 0, width, 46], fill=(30, 34, 44, 255))
-    for idx, c in enumerate([(232, 85, 30), (235, 190, 74), (66, 188, 114)]):
-        d.ellipse([18 + idx * 22, 16, 30 + idx * 22, 28], fill=(*c, 255))
-    d.text((98, 23), url_label, fill=(220, 224, 234, 255), font=_f("card_k"), anchor="lm")
+    d.rectangle([0, 0, width - 1, height - 1], fill=(*bg_rgb, 255), outline=(*bdr_rgb, 255), width=2)
+    d.rectangle([1, 1, width - 2, 46], fill=(*hdr_rgb, 255))
+    d.line([(1, 46), (width - 2, 46)], fill=(*bdr_rgb, 255), width=1)
+    # Minimalist PT Mono coordinate header — ZERO macOS red/yellow/green dots!
+    d.rectangle([18, 19, 26, 27], fill=(*acc_rgb, 255))
+    d.text((38, 23), f"SOURCE // {url_label}", fill=(*url_rgb, 255), font=_f("card_k"), anchor="lm")
     if doc_img is not None:
         inner = doc_img.convert("RGBA")
-        sc = (width - 8) / float(max(1, inner.width))
-        inner = inner.resize((width - 8, max(4, int(round(inner.height * sc)))), Image.Resampling.LANCZOS)
-        card.paste(inner.crop((0, 0, width - 8, min(inner.height, height - 50))), (4, 46))
+        sc = (width - 4) / float(max(1, inner.width))
+        inner = inner.resize((width - 4, max(4, int(round(inner.height * sc)))), Image.Resampling.LANCZOS)
+        card.paste(inner.crop((0, 0, width - 4, min(inner.height, height - 48))), (2, 47))
     for h in (highlights or []):
         prog = clamp01(float(h.get("progress", 0.0)))
         if prog <= 0.01:
             continue
         ow, oh = max(2, int(round(h["w"] * prog))), int(h.get("h", 36))
-        hl = Image.new("RGBA", (ow, oh), h.get("color_rgba", (*accent, 74)))
-        ImageDraw.Draw(hl).rectangle([0, oh - 5, ow, oh], fill=(*h.get("underline_rgb", accent), 255))
+        hl = Image.new("RGBA", (ow, oh), h.get("color_rgba", (*acc_rgb, 56)))
+        ImageDraw.Draw(hl).rectangle([0, oh - 4, ow, oh], fill=(*h.get("underline_rgb", acc_rgb), 255))
         card.alpha_composite(hl, (int(h["x"]), int(h["y"])))
     return card
 
 
 def draw_summary_card(width: int, height: int, kicker: str, title: str, subtitle: str,
                       progress: Optional[float] = None, status_left: str = "", status_right: str = "",
-                      bar_color=(232, 85, 30)) -> Image.Image:
-    card = Image.new("RGBA", (width, height), (242, 238, 230, 255))
+                      bar_color="orange", surface: str = "paper") -> Image.Image:
+    acc_rgb = resolve_accent_rgb(bar_color)
+    is_dark = (surface == "noir")
+    bg_rgb = (17, 19, 24) if is_dark else (255, 255, 255)
+    bdr_rgb = (52, 56, 66) if is_dark else (212, 214, 218)
+    ink_rgb = (255, 255, 255) if is_dark else (12, 13, 16)
+    sub_rgb = (152, 158, 169) if is_dark else (82, 87, 99)
+    track_rgb = (36, 40, 50) if is_dark else (228, 229, 231)
+
+    card = Image.new("RGBA", (width, height), (*bg_rgb, 255))
     d = ImageDraw.Draw(card)
-    d.rectangle([0, 0, width - 1, height - 1], fill=(242, 238, 230, 255), outline=(32, 36, 46, 255), width=4)
-    d.rectangle([26, 24, 246, 54], fill=(32, 36, 46, 255))
-    d.text((38, 39), kicker, fill=(235, 196, 84, 255), font=_f("card_k"), anchor="lm")
-    d.text((26, 94), title, fill=(24, 28, 38, 255), font=_f("card_t"), anchor="lm")
-    d.text((26, 142), subtitle, fill=(74, 79, 94, 255), font=_f("card_s"), anchor="lm")
+    d.rounded_rectangle([0, 0, width - 1, height - 1], radius=12, fill=(*bg_rgb, 255), outline=(*bdr_rgb, 255), width=2)
+    d.text((28, 30), kicker.upper(), fill=(*acc_rgb, 255), font=_f("card_k"), anchor="lm")
+    d.text((28, 86), title, fill=(*ink_rgb, 255), font=_f("card_t"), anchor="lm")
+    d.text((28, 136), subtitle, fill=(*sub_rgb, 255), font=_f("card_s"), anchor="lm")
     if progress is not None:
         p = clamp01(progress)
-        d.rectangle([26, height - 70, width - 26, height - 50], fill=(224, 218, 206, 255), outline=(32, 36, 46, 255), width=2)
-        d.rectangle([28, height - 68, 28 + int((width - 56) * p), height - 52], fill=(*bar_color, 255))
+        d.rounded_rectangle([28, height - 62, width - 28, height - 52], radius=5, fill=(*track_rgb, 255))
+        fill_w = max(8, int((width - 56) * p))
+        d.rounded_rectangle([28, height - 62, 28 + fill_w, height - 52], radius=5, fill=(*acc_rgb, 255))
     if status_left:
-        d.text((26, height - 28), status_left, fill=(32, 36, 46, 255), font=_f("card_m"), anchor="lm")
+        d.text((28, height - 26), status_left, fill=(*sub_rgb, 255), font=_f("card_m"), anchor="lm")
     if status_right:
-        d.text((width - 26, height - 28), status_right, fill=(*bar_color, 255), font=_f("card_m"), anchor="rm")
+        d.text((width - 28, height - 26), status_right, fill=(*acc_rgb, 255), font=_f("card_m"), anchor="rm")
     return card
 
 

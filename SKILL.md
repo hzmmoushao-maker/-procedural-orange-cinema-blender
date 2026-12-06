@@ -1,21 +1,21 @@
 ---
 name: procedural-orange-cinema-blender
-description: Direct, invent, build, and render world-scale, film-grade micro-voxel explainer movies in Blender 4.5+ powered by CinemaDirectorRig (true Cubic-Bezier Speed-Graph easing: ease_in_out_cinema 先慢后快再慢, slow_in_fast_out 先慢后快, fast_in_slow_out 先快后慢, dramatic_s_surge; decoupled Optical Rack Focus, Polar Crane Orbits, Hitchcock Vertigo Dolly-Zoom, 3D Bezier Parallax Glides, and Camera Roll/Banking — zero robotic left-right whip spam), AgX 75/15/10 cinema color harmony, continuous 240m world horizon with zero floating LEGO slabs, unified 3D-space 2D-in-3D screen portals with zero PPT wipes, 30fps motion-blurred 480p drafts upgrading one-flag to 1080p EEVEE Next raytraced masters, bespoke 48-64px pixel cast, 6-mode IP integration, and 128 BPM upbeat audio.
+description: Direct, invent, build, and render world-scale, film-grade 16:9 micro-voxel explainer movies in Blender 4.5+ × 2.5D Editorial Monochrome UI powered by CinemaDirectorRig (exact Cubic-Bezier Speed-Graph easing: ease_in_out_cinema 先慢后快再慢, slow_in_fast_out 先慢后快, fast_in_slow_out 先快后慢, dramatic_s_surge; decoupled Optical Rack Focus, Polar Crane Orbits, Hitchcock Vertigo Dolly-Zoom, 3D Bezier Parallax Glides, and Camera Roll/Banking), AgX 75/15/10 harmony, continuous 240m horizons & ultra-fine vs=0.20 architectural cutaways, unified 2x2 Editorial Monochrome UI System (paper #ECECEB / noir #08090C × switchable Blaze Orange #F25114 or Klein Blue #0038FF, ZERO yellow/gold/beige, ZERO macOS dots, ZERO OS emojis, 6-Role Typography HouZunSongTi + Smiley Sans + Glow Sans SC + Cochin Italic + DIN Condensed Bold + Baskerville + PT Mono, fontTools glyph preflight, 16:9 Safe Zones, makeFocus depth dimming & Shot clip-path spotlight), 30fps motion-blurred 480p drafts upgrading one-flag to 1080p EEVEE Next raytraced masters, bespoke 48-64px pixel cast, clean 2D foreground IP bays, and 128 BPM upbeat audio.
 ---
 
-# Procedural Orange Cinema — Blender True Film Cinematography Engine (`v3.1.0`)
+# Procedural Orange Cinema — Blender True Film Cinematography & Editorial Monochrome UI Engine (`v3.2.0`)
 
-You are **directing a real 3D/2.5D visual explainer film**, NOT running an After Effects slide preset — NEVER unreadable on mute, NEVER collapsed floating LEGO slabs, NEVER crude chunky Duplo blocks, NEVER disembodied 3D floating anime heads blocking the scene, and NEVER robotic left-right twitching!
+You are **directing a real 3D/2.5D visual explainer film**, NOT running an After Effects slide preset — NEVER unreadable on mute, NEVER collapsed floating LEGO slabs, NEVER crude chunky Duplo blocks, NEVER disembodied 3D floating anime heads blocking the scene, NEVER cluttered random UI boxes/emojis/yellow tints, and NEVER robotic left-right twitching!
 
 ---
 
-## THE 6 IRONCLAD ARCHITECTURAL LAWS (Engine-Enforced + Silent-Watch Verified!)
+## THE 7 IRONCLAD ARCHITECTURAL LAWS (Engine-Enforced + Silent-Watch Verified!)
 
 ### LAW 0 — SILENT-WATCH STORYBOARD IRON LAW (静音可读性铁律 — 最高优先级!)
 - **Before rendering ANY animation AND after rendering the final MP4**, inspect a 12–16 frame contact sheet **WITH SOUND OFF (静音审片)**:
-  - Every `2–3s` beat MUST express its spoken sentence through an **unmistakable physical visual metaphor / icon / mechanical action** (e.g., rising IQ bar vs draining red 12% battery, robot intern stamping once then `Zzz`, oversized cursor dragging `Ctrl+C→V` across 6 icon-led windows, redlining pressure gauge, giant crimson `❌` slamming old model, 5 parallel conveyor rails flipping emerald `✓`, physical glowing split divider).
+  - Every `2–3s` beat MUST express its spoken sentence through an **unmistakable physical visual metaphor / icon / mechanical action** invented fresh for that script.
   - **STRICTLY BANNED**: Text-only billboards tilted 6°, abstract floating cubes with no clear meaning, or props/characters covering text or hero subjects!
-- **NEVER cram 2D browser/software chaos into a dark cramped 3D tunnel**: For dense multi-window software/editorial beats, render a **clean, sunlit 1920×1080 2.5D HTML5/SVG + CSS3-3D editorial desktop stage** (matching warm architectural linen `#F2EDE3` + crisp icons + real Cubic-Bezier camera pan/zoom/tilt) and bridge seamlessly into/out of Blender 3D worlds!
+- **NEVER cram 2D browser/software chaos into a dark cramped 3D tunnel**: For dense software/editorial/document beats, render a **clean `1920×1080` 2.5D HTML5/SVG editorial stage** styled strictly by **`engine/design_tokens.py`** (`paper #ECECEB` 48px silver-grey grid or `noir #08090C` matte black × switchable `orange #F25114` / `klein #0038FF`) with real Cubic-Bezier motion and optical focus dimming, and bridge seamlessly into/out of Blender 3D worlds!
 
 ### LAW 1 — ULTRA-FINE ARCHITECTURAL CUTAWAYS & WORLD-SCALE HORIZONS (禁止“坍缩浮岛”与“粗糙积木凉亭”!)
 - **Interior Architectural Cutaways (preferred for studio/office/lab/hall scenes)**: Build enclosed ultra-fine **`voxel_size = 0.20` (5 voxels/m)** architectural rooms (`90–115 × 54–60 × 62–72` voxels) with striped cream vertical-ribbed walls, oak wainscoting & cornice moldings, sunlit cross-mullion windows, speckled sandy-cream tile floors, carved-railing oak mezzanines, and telephoto **`44–62mm`** miniature framing!
@@ -60,9 +60,24 @@ You are **directing a real 3D/2.5D visual explainer film**, NOT running an After
   - **`--tier draft` (DEFAULT)**: **`854×480 @ 30fps`** WITH **real 2-step shutter motion blur & shallow optical DOF** (`samples=4`, ~0.16s/f) so Rack Focus, Dolly-Zoom, and curved cranes look 100% silky even in draft!
   - **`--tier master` (FINAL)**: Flip ONE flag after approval -> **`1920×1080 @ 30fps`**, `16×2` EEVEE Next Raytracing GI + GTAO + Optical Bloom + AgX!
 
+### LAW 6 — 16:9 EDITORIAL MONOCHROME UI, 6-ROLE TYPOGRAPHY & ZERO-TEMPLATE HYGIENE (`engine/design_tokens.py`)
+- **Read `references/ui_system_16x9.md` before building ANY 2D card, 3D wall board, overlay tag, or subtitle!**
+- **2 × 2 Orthogonal Monochrome Palette (`ZERO Yellow / ZERO Gold / ZERO Warm Beige` in 2D UI)**:
+  - Surfaces (`data-surface`): **`paper` (`#ECECEB` 48px matte silver-grey fine grid + `#FFFFFF` cards + `#0C0D10` ink)** or **`noir` (`#08090C` full-bleed matte charcoal + pure `#FFFFFF` display text + ambient accent aura)**.
+  - Switchable Single Accent (`data-accent`): **`orange` (`#F25114` Blaze Orange, default)** or **`klein` (`#0038FF` Klein Electric Blue)** — max ONE focal accent per beat; emergency crimson `#E61E2A` strictly for rejection stamps / critical system-crash beats.
+- **Locked 6-Role Typography + Mandatory Glyph Preflight**:
+  - `hero_title` (`HouZunSongTi` 猴尊宋体 + `+12%` optical scale + `0.35–0.45px` optical stroke) · `body_cn` (`Smiley Sans` 得意黑 pills/subtitles) · `ui_prose` (`Glow Sans SC` 未来荧黑 card body) · `index_num` (`Cochin Italic` `01.`) · `metric_num` (`DIN Condensed Bold` tall numbers) · `inline_en` (`Baskerville` + `480–520px` `6%`-ink BG bleed words) · `tag_mono` (`PT Mono` coordinate headers).
+  - **ALWAYS call `design_tokens.assert_glyphs_covered({...})`** before rendering so `□` tofu glyphs fail fast!
+- **Pure Hairline Discipline & Zero Visual Clutter**:
+  - **1px architectural borders** (`1.5px` active focus), **ZERO 3–4px black cartoon outlines**, **ZERO macOS traffic-light dots** (use `PT Mono` headers), **ZERO raw OS emojis** (use `ICON_SVG` `1.75px` monochrome vectors or `0%` B&W archival photos in `10px` pure white square mats).
+  - Use **`draw_frameless_tag()`** (Cochin Italic `01.` + HouZunSongTi) instead of bulky black header boxes, and **`draw_bottom_caption()`** (restrained translucent Smiley Sans subtitle in `SAFE_16X9["subtitle_zone"]` — zero border/triangle).
+- **Atomic 2.5D Focus & Micro-Motion Grammar (NOT Rigid Page Templates!)**:
+  - Apply **AE strong-brake `cubic-bezier(0.22,0.9,0.28,1)` + `blur(14→0px)` optical focus entry**, **settle dead-still on reading cards (never wobble)**, **`ed-focus-dim` multi-element depth dimming** (only the active spoken window/node stays 100% sharp!), **`Shot` `clip-path` full-page document spotlight**, **`Ticker` single-word replacement**, **`0%` B&W `FallAway` + paper-multiply crimson `Stamp` rejection**, and **solid-color `markerUnits="userSpaceOnUse"` diagram arrows**.
+  - **Deterministic 16:9 Safe Zones (`SAFE_16X9`)**: Foreground IP stays strictly inside `ip_bay_left` (`x:24..340`) or `ip_bay_right` (`x:1580..1896`), hero content stays inside `stage_ip_right` / `stage_ip_left`, and subtitles stay centered in `subtitle_zone` (`x:340..1580, y:954..1052`) — guaranteed `0px` overlap!
+
 ---
 
 ## 3-Stage Production Workflow
-1. **Stage 1 — Verbatim Timing & Film Cinematography Blueprint**: Transcribe exact VO timestamps (never alter copy), pitch 3 divergent `0–5s` hooks, choose ONE cohesive `PALETTES` preset per world, design a unified world-scale layout (including 3D-mounted 2D screen zones), and write a **Shot-by-Shot Film Camera Script** specifying exact `CinemaDirectorRig` archetypes, Cubic-Bezier speed curves, focal lengths, optical focus distances, and camera roll for every emotional beat.
-2. **Stage 2 — Look-Dev Stills + Full `480p @ 30fps` Motion-Blurred Draft**: Render 6–8 Look-Dev stills first (inspect via `read_file` for ZERO void edges, ZERO rainbow clash, ZERO tofu `□` glyphs, ZERO obstructed sightlines). Render full `480p @ 30fps` draft, composite IP/captions + 128 BPM `-14 LUFS` audio, pass `scripts/audit_voxel_cinema.py --tier draft --require-audio`, watch end-to-end via `read_file`, and present to user!
+1. **Stage 1 — Verbatim Timing, Original Visual Concept & Cinematography Blueprint**: Transcribe exact VO timestamps (never alter copy), pitch **3 genuinely divergent `0–5s` hooks & topic-native visual worlds** (zero recycling of past layouts!), choose the surface (`paper`/`noir` + matching 3D `PALETTES`) and single accent (`orange` `#F25114` or `klein` `#0038FF`), run `assert_glyphs_covered()` on all planned on-screen copy, and author a **Shot-by-Shot Film Camera Script** (`CinemaDirectorRig` archetypes, Cubic-Bezier speed curves, focal lengths, optical focus distances, camera roll).
+2. **Stage 2 — Look-Dev Stills + Full `480p @ 30fps` Motion-Blurred Draft**: Render 6–8 Look-Dev stills first (inspect via `read_file` for ZERO void edges, ZERO rainbow clash, ZERO yellow/beige leak in 2D UI, ZERO macOS dots/OS emojis, ZERO tofu `□` glyphs, ZERO obstructed sightlines). Render full `480p @ 30fps` draft, composite clean 16:9 safe-bay IP + frameless tags + restrained translucent subtitles + 128 BPM `-14 LUFS` audio, pass `scripts/audit_voxel_cinema.py --tier draft --require-audio`, inspect 16-frame silent contact sheet AND watch end-to-end via `read_file`, then present to user!
 3. **Stage 3 — One-Flag `1080p` Master Render**: Flip `--tier master`, composite at 1080p, pass `audit_voxel_cinema.py --tier master --require-audio --promote-to ...`, watch final MP4 via `read_file`, and deliver.

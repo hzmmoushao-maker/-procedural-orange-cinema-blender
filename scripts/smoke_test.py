@@ -25,12 +25,24 @@ import numpy as np
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL_ROOT / "engine"))
 
+from design_tokens import (
+    ACCENTS,
+    ICON_SVG,
+    SAFE_16X9,
+    SURFACES,
+    assert_glyphs_covered,
+    generate_css,
+)
 from pixel_cast_kit import PixelCanvas, make_chalkboard
 from stage2d_and_ip import (
     MultiPoseIPHost,
     composite_depth_sandwich,
+    draw_bottom_caption,
     draw_browser_card,
+    draw_frameless_tag,
     draw_ip_emotion_vfx,
+    draw_metric_counter,
+    draw_pixel_tag,
     draw_summary_card,
     optical_whip_bridge,
 )
@@ -143,12 +155,24 @@ render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
         assert master_png.exists() and master_png.stat().st_size > 50_000
         print(f"[3/5] World-scale v2.0 dual-tier render verified: 480p@30fps MB draft ({draft_mp4.stat().st_size // 1024} KB) + 1080p AgX master still ({master_png.stat().st_size // 1024} KB)")
 
-        # Step 3: Rich IP + optical_whip_bridge + 128 BPM audio
-        bg = Image.new("RGBA", (1920, 1080), (40, 44, 54, 255))
+        # Step 2b: Verify v3.2.0 Editorial Monochrome UI Tokens, 6-Role Fonts & Dual Accent Switch
+        assert "paper" in SURFACES and "noir" in SURFACES
+        assert "orange" in ACCENTS and "klein" in ACCENTS and len(ICON_SVG) >= 8
+        assert SAFE_16X9["ip_bay_right"].x > SAFE_16X9["subtitle_zone"].x + SAFE_16X9["subtitle_zone"].w - 1
+        assert_glyphs_covered({"hero_title": ["架构跃迁"], "body_cn": ["核心测试通过"], "ui_prose": ["清晰聚焦"]})
+        css_out = generate_css(td / "tokens.css")
+        assert "#ECECEB" in css_out and "#08090C" in css_out and "#F25114" in css_out and "#0038FF" in css_out
+
+        # Step 3: Rich IP + Frameless Editorial Tags + Restrained Subtitle + optical_whip_bridge + 128 BPM audio
+        bg = Image.new("RGBA", (1920, 1080), (8, 9, 12, 255))
         ip_host = MultiPoseIPHost(tex_dir)
         for m in ("corner", "center_stage", "slide_track", "scale_push", "peek_edge", "recoil_dodge"):
-            ip_host.composite_rich(bg, [{"t0": 0.0, "pose": "actor", "mode": m, "caption": "v2", "vfx": {"kind": "idea"}}], 0.25)
-        scard = draw_summary_card(480, 230, "V2", "世界级", "零PPT", progress=0.8)
+            ip_host.composite_rich(bg, [{"t0": 0.0, "pose": "actor", "mode": m, "caption": "v32", "vfx": {"kind": "idea"}}], 0.25)
+        draw_frameless_tag(bg, "架构跃迁", 72, 44, t=0.5, t0=0.0, t1=3.0, index_str="01.", surface="noir", accent="orange")
+        draw_pixel_tag(bg, "克莱因蓝切换", 1600, 64, t=0.5, t0=0.0, t1=3.0, accent="klein", surface="paper")
+        draw_metric_counter(bg, t=1.2, t0=0.0, t1=3.0, kicker="THROUGHPUT", target_val=540, unit_text="倍", accent="klein", surface="noir")
+        draw_bottom_caption(bg, "核心测试通过", en_text="monochrome editorial subtitle check", surface="noir")
+        scard = draw_summary_card(480, 230, "V3.2", "零黄零金", "黑白灰单强调色", progress=0.8, bar_color="klein", surface="paper")
         composite_depth_sandwich(bg, lambda c: None, scard.resize((1920, 1080)))
         a = np.zeros((480, 854, 3), dtype=np.uint8)
         b = np.full((480, 854, 3), 180, dtype=np.uint8)

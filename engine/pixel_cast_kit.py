@@ -79,21 +79,48 @@ class PixelCanvas:
 
 
 # ---------------------------------------------------------------------------
-# Portable Anti-Tofu Font Loaders
+# Portable 6-Role Gallery Font Loaders + Anti-Tofu Glyph Preflight
 # ---------------------------------------------------------------------------
+from design_tokens import (
+    assert_glyphs_covered,
+    check_glyphs,
+    load_font as _load_role_font,
+)
+
+
+def load_hero_font(size: int):
+    """Role 1: HouZunSongTi (猴尊宋体) with +12% optical scale compensation."""
+    return _load_role_font("hero_title", size, apply_optical_scale=True)
+
+
+def load_pill_font(size: int):
+    """Role 2a: Smiley Sans (得意黑) for punchy short pills & cinema subtitles."""
+    return _load_role_font("body_cn", size, apply_optical_scale=False)
+
+
 def load_cn_font(size: int):
-    for p in (
-        FONTS_DIR / "DingTalkJinBuTi.ttf",
-        Path("/System/Library/Fonts/PingFang.ttc"),
-        Path("/System/Library/Fonts/STHeiti Medium.ttc"),
-        Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
-    ):
-        if p.exists():
-            try:
-                return ImageFont.truetype(str(p), size)
-            except Exception:
-                pass
-    return ImageFont.load_default()
+    """Role 2b: Glow Sans SC (未来荧黑 Bold) / IBM Plex Sans SC for crisp UI Chinese."""
+    return _load_role_font("ui_prose_bold", size, apply_optical_scale=False)
+
+
+def load_prose_font(size: int):
+    """Role 2c: Glow Sans SC Book for clean multi-line body text."""
+    return _load_role_font("ui_prose", size, apply_optical_scale=False)
+
+
+def load_index_font(size: int):
+    """Role 3: Cochin Italic for sculpted editorial index numerals (01., 01 / 02)."""
+    return _load_role_font("index_num", size, apply_optical_scale=False, index=1)
+
+
+def load_metric_font(size: int):
+    """Role 4: DIN Condensed Bold for high-impact condensed numbers (5.4x, 99%)."""
+    return _load_role_font("metric_num", size, apply_optical_scale=False)
+
+
+def load_en_font(size: int):
+    """Role 5: Baskerville for inline English & italic accents."""
+    return _load_role_font("inline_en", size, apply_optical_scale=False, index=1)
 
 
 def load_math_font(size: int):
@@ -113,16 +140,8 @@ def load_math_font(size: int):
 
 
 def load_mono_font(size: int):
-    for p in (
-        FONTS_DIR / "Inter.ttf",
-        Path("/System/Library/Fonts/Helvetica.ttc"),
-    ):
-        if p.exists():
-            try:
-                return ImageFont.truetype(str(p), size)
-            except Exception:
-                pass
-    return load_cn_font(size)
+    """Role 6: PT Mono / Flynnmono for humanist-typewriter coordinate tags."""
+    return _load_role_font("tag_mono", size, apply_optical_scale=False)
 
 
 # ---------------------------------------------------------------------------
