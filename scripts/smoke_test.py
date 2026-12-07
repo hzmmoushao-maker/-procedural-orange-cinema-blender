@@ -93,7 +93,7 @@ mode = sys.argv[sys.argv.index('--mode') + 1]
 out_dir = Path(sys.argv[sys.argv.index('--out') + 1])
 
 pal = PALETTES['editorial_daylight']
-scene = setup_eevee_tier(tier=tier, aspect='16:9', fps=30, palette_name='editorial_daylight', bg_strength=0.65)
+scene = setup_eevee_tier(tier=tier, aspect='16:9', fps=30, palette_name='editorial_daylight', bg_strength=0.24)
 scene.frame_start = 1
 scene.frame_end = 90  # 3.0s @ 30fps
 
@@ -104,12 +104,12 @@ mats = build_voxel_materials()
 vs = 0.25
 g = VoxelGrid(voxel_size=vs, seed=21)
 g.speckled_floor(-32, -16, 32, 32, 0, [pal['ground_a'], pal['ground_b'], pal['wall_a']], grout_hex=pal['grout'])
-vox_pedestal(g, 0, 8, 1, hw=7, hd=5, tiers=2, body_hex=pal['slate_main'], rim_hex=pal['accent'])
+vox_pedestal(g, 0, 8, 1, hw=7, hd=5, tiers=2, body_hex=pal['slate_main'], rim_hex=pal['accent'], rim_emit=False)
 vox_desk(g, -14, 10, 1, wood_hex=pal['wood_main'], leg_hex=pal['wood_dark'])
 vox_open_book(g, -14, 10, 6)
 vox_skyscraper(g, 14, 14, 1, 9, 9, 26, body_hex=pal['slate_dark'], accent_hex=pal['accent'], win_pal=(pal['accent_warm'], pal['wall_a']), seed=5)
 vox_tree(g, -22, 16, 1)
-stamp_3d_voxel_text(g, 'V3', ox=-5, oy=8, oz=5, color_hex=pal['accent'], depth=2, mat='emit_soft')
+stamp_3d_voxel_text(g, 'V3', ox=-5, oy=16, oz=5, color_hex=pal['accent'], depth=2, mat='emit_soft')
 g.compile_object('SmokeWorldV3', mats)
 
 # 2D UI Screen mounted INSIDE Blender 3D space (Screen-Dive Portal!)

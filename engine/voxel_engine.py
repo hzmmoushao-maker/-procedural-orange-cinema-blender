@@ -1,24 +1,26 @@
-"""Blender 4.5+ World-Scale Micro-Voxel Cinema Engine (v3.0.0 — True Film Cinematography Edition).
+"""Blender 4.5+ World-Scale Micro-Voxel Cinema Engine (v3.3.0 — Anti-Washout Filmic + Cycles Metal GPU).
 
 Architectural Guarantees Solving ALL Cinema & Visual Quality Failures:
   1. NO COLLAPSED FLOATING LEGO PLATES:
      `build_world_horizon()` builds a continuous 240m ground/water plane + 360-deg perimeter
      distant skyline/campus + crisp sky gradient + `clear_box` corridor guard.
-  2. NO GARISH RAINBOW NEON PLASTIC:
-     Uses Blender 4.5 `AgX` + `AgX - Medium High Contrast` filmic color management + curated
-     75/15/10 cinema palettes (`PALETTES`) + controlled emission (`emit_soft=1.55`, `emit_hot=3.10`).
-  3. NO PPT 2D-TO-3D WIPES:
-     `place_2d_screen_in_3d()` mounts 2D UI screens, chat windows, documents & charts directly
-     as physical planes inside Blender's 3D camera space — enabling genuine in-camera
-     Screen-Dive Portals, 3D UI Z-Corridors, and Match-Velocity Emergence with ZERO PPT wipes!
+  2. NO GARISH RAINBOW NEON PLASTIC & NO ANTI-WASHOUT WHITEWASH:
+     Uses Blender 4.5 `AgX` + `AgX - High Contrast` filmic color management (`exposure=-0.08`,
+     `bg_strength=0.24`), curated 75/15/10 cinema palettes (`PALETTES`), matte non-plastic shaders,
+     and calibrated emission (`emit_soft=0.85`, `emit_hot=1.55`, `glass_soft=0.32`).
+  3. NO PPT 2D-TO-3D WIPES & NO GLARE-WASHED 2D SCREENS:
+     `place_2d_screen_in_3d(..., anti_glare=True)` mounts 2D UI screens, chat windows, documents
+     & charts directly inside Blender's 3D camera space with museum anti-glare shaders —
+     enabling genuine Screen-Dive Portals and 3D UI Z-Corridors with ZERO double-lit haze!
   4. TRUE FILM CINEMATOGRAPHY (`CinemaDirectorRig` in `cinema_camera.py` — ZERO Left-Right Whip Spam!):
      Exact Cubic-Bezier Speed Graphs (`ease_in_out_cinema` 先慢后快再慢, `slow_in_fast_out` 先慢后快,
      `fast_in_slow_out` 先快后慢, `dramatic_s_surge`, `weighted_steadicam`, `overshoot_settle`),
      decoupled Optical Rack Focus, Polar Crane Orbits, Hitchcock Vertigo Dolly-Zoom,
      3-Point Steadicam Parallax Glides, and true Orthonormal Camera Roll / Banking!
-  5. TRUE 30fps MOTION-BLURRED 480p DRAFT -> ONE-FLAG 1080p MASTER:
+  5. DUAL-ENGINE 30fps MOTION-BLURRED 480p DRAFT -> ONE-FLAG 1080p MASTER:
      `--tier draft` renders `854x480 @ 30fps` WITH real 2-step motion blur & DOF (~0.16s/f);
-     `--tier master` upgrades ONE flag to `1920x1080 @ 30fps` EEVEE Next Raytracing GI + GTAO + BLOOM!
+     `--tier master` upgrades ONE flag to `1920x1080 @ 30fps` EEVEE Next Raytracing GI + GTAO + tight
+     BLOOM, or `--engine cycles` with Apple Silicon Metal GPU + OpenImageDenoise!
 """
 
 import math
@@ -282,10 +284,11 @@ def build_voxel_materials():
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
         return mat
 
-    mats["matte"] = make_mat("VoxMatte", roughness=0.78, metallic=0.02, emission_strength=0.0, spec=0.26)
-    mats["metal"] = make_mat("VoxMetal", roughness=0.32, metallic=0.82, emission_strength=0.0, spec=0.60)
-    mats["emit_soft"] = make_mat("VoxEmitSoft", roughness=0.45, metallic=0.0, emission_strength=1.55, spec=0.18)
-    mats["emit_hot"] = make_mat("VoxEmitHot", roughness=0.38, metallic=0.0, emission_strength=3.10, spec=0.18)
+    mats["matte"] = make_mat("VoxMatte", roughness=0.84, metallic=0.02, emission_strength=0.0, spec=0.14)
+    mats["metal"] = make_mat("VoxMetal", roughness=0.30, metallic=0.85, emission_strength=0.0, spec=0.58)
+    mats["emit_soft"] = make_mat("VoxEmitSoft", roughness=0.45, metallic=0.0, emission_strength=0.85, spec=0.18)
+    mats["emit_hot"] = make_mat("VoxEmitHot", roughness=0.38, metallic=0.0, emission_strength=1.55, spec=0.18)
+    mats["glass_soft"] = make_mat("VoxGlassSoft", roughness=0.22, metallic=0.05, emission_strength=0.32, spec=0.45)
     return mats
 
 
@@ -302,7 +305,7 @@ FACE_DEFS = [
 ]
 CORNER_UV_SIGNS = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
 AO_CURVE = (1.0, 0.72, 0.50, 0.32)
-MAT_INDEX = {"matte": 0, "metal": 1, "emit_soft": 2, "emit_hot": 3}
+MAT_INDEX = {"matte": 0, "metal": 1, "emit_soft": 2, "emit_hot": 3, "glass_soft": 4}
 
 
 class VoxelGrid:
@@ -413,8 +416,9 @@ class VoxelGrid:
 
         bm.to_mesh(mesh)
         bm.free()
-        for k in ("matte", "metal", "emit_soft", "emit_hot"):
-            mesh.materials.append(mats[k])
+        for k in ("matte", "metal", "emit_soft", "emit_hot", "glass_soft"):
+            if k in mats:
+                mesh.materials.append(mats[k])
 
         obj = bpy.data.objects.new(name, mesh)
         obj.location = location
@@ -620,10 +624,12 @@ def stamp_3d_voxel_text(grid: VoxelGrid, text: str, ox: int, oy: int, oz: int,
 # ---------------------------------------------------------------------------
 def place_2d_screen_in_3d(name: str, img_path, width: float, height: float,
                           location=(0, 0, 0), rotation_euler=(0.0, 0.0, 0.0),
-                          emit: float = 0.65, bezel_hex: str = "#222836", bezel_thick: float = 0.08):
+                          emit: float = 0.65, bezel_hex: str = "#222836", bezel_thick: float = 0.08,
+                          anti_glare: bool = True):
     """Mount ANY crisp 2D UI window, chat panel, browser card, or paper document directly
     inside Blender's 3D camera space (Linear filtered for crisp HD typography, optional subtle
-    dark bezel thickness). Enables TRUE in-camera Screen-Dive Portals & 3D UI Z-Corridors!"""
+    dark bezel thickness). When `anti_glare=True`, uses museum anti-glare diffuse/specular
+    attenuation + AgX-calibrated emission so screens never double-expose or catch milky glare."""
     img = bpy.data.images.load(str(img_path), check_existing=True)
     img.colorspace_settings.name = "sRGB"
 
@@ -633,18 +639,40 @@ def place_2d_screen_in_3d(name: str, img_path, width: float, height: float,
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Roughness"].default_value = 0.35
-    if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.35
 
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
     tex.interpolation = "Linear"
-    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
-    if emit > 0.0:
-        nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = emit
+
+    if anti_glare:
+        bsdf.inputs["Roughness"].default_value = 0.68
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 0.06
+        if emit > 0.0:
+            # Attenuate diffuse Base Color (tex * 0.14) to prevent double-exposure under Sun/Area lights
+            mul = nt.nodes.new("ShaderNodeMix")
+            mul.data_type = "RGBA"
+            mul.blend_type = "MULTIPLY"
+            mul.inputs["Factor"].default_value = 1.0
+            nt.links.new(tex.outputs["Color"], mul.inputs["A"])
+            mul.inputs["B"].default_value = (0.14, 0.14, 0.14, 1.0)
+            nt.links.new(mul.outputs["Result"], bsdf.inputs["Base Color"])
+
+            eff_emit = min(0.88, max(0.68, emit * 1.55)) if emit <= 0.70 else min(0.95, emit)
+            nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = eff_emit
+        else:
+            nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    else:
+        bsdf.inputs["Roughness"].default_value = 0.35
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 0.35
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        if emit > 0.0:
+            nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = emit
+
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     # Center-anchored quad (-hw..+hw, -hh..+hh) so 3D camera diving straight to `location` frames it dead-center!
@@ -815,23 +843,28 @@ def add_point_light(name, location, energy, color_hex, radius=0.8):
 
 
 # ---------------------------------------------------------------------------
-# Dual-Tier AgX EEVEE Next Scene Configuration
+# Dual-Tier AgX EEVEE Next / Cycles Metal GPU Scene Configuration
 # ---------------------------------------------------------------------------
 def setup_eevee_tier(tier: str = "draft", aspect: str = "16:9", fps: int = 30,
                      palette_name: str = "editorial_daylight",
-                     bg_hex: str = None, bg_strength: float = 0.55,
-                     bloom_threshold: float = 1.02, bloom_strength: float = 0.24,
-                     bloom_size: float = 0.68):
-    """Initialize a fresh Blender 4.5 scene with AgX cinema grading + 30fps motion blur in ALL tiers."""
+                     bg_hex: str = None, bg_strength: float = 0.24,
+                     bloom_threshold: float = 1.38, bloom_strength: float = 0.09,
+                     bloom_size: float = 0.34,
+                     engine: str = "eevee", cycles_samples: int = 32,
+                     look: str = "AgX - High Contrast", exposure: float = -0.08):
+    """Initialize a fresh Blender 4.5 scene with AgX cinema grading + 30fps motion blur in ALL tiers.
+    Supports both `engine='eevee'` (EEVEE Next) and `engine='cycles'` (Apple Silicon Metal GPU + OIDN)."""
     if tier not in TIER_CONFIGS:
         raise ValueError(f"Unknown tier '{tier}'. Choose from: {list(TIER_CONFIGS.keys())}")
+    engine_norm = str(engine).lower().strip()
+    if engine_norm not in ("eevee", "cycles"):
+        raise ValueError(f"Unknown engine '{engine}'. Choose from: ['eevee', 'cycles']")
     cfg = TIER_CONFIGS[tier]
     pal = PALETTES.get(palette_name, PALETTES["editorial_daylight"])
     res_w, res_h = ASPECT_RESOLUTIONS[tier].get(aspect, ASPECT_RESOLUTIONS[tier]["16:9"])
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
     scene.render.resolution_x = res_w
     scene.render.resolution_y = res_h
     scene.render.resolution_percentage = 100
@@ -840,30 +873,57 @@ def setup_eevee_tier(tier: str = "draft", aspect: str = "16:9", fps: int = 30,
     scene.render.image_settings.file_format = "PNG"
 
     scene["render_tier"] = tier
+    scene["render_engine"] = engine_norm
     scene["base_fps"] = fps
     scene["palette_name"] = palette_name
 
-    ee = scene.eevee
-    ee.taa_render_samples = cfg["samples"]
-    ee.use_raytracing = cfg["raytracing"]
-    ee.use_gtao = cfg["gtao"]
-    ee.gtao_distance = 1.2
-    ee.gtao_quality = 0.5
-    ee.use_shadows = cfg["shadows"]
-    ee.shadow_ray_count = cfg["shadow_rays"]
-    ee.shadow_step_count = cfg["shadow_steps"]
+    if engine_norm == "cycles":
+        scene.render.engine = "CYCLES"
+        try:
+            prefs = bpy.context.preferences.addons["cycles"].preferences
+            prefs.compute_device_type = "METAL"
+            prefs.get_devices()
+            for d in prefs.devices:
+                d.use = (d.type == "METAL")
+            scene.cycles.device = "GPU"
+        except Exception:
+            pass
+        cy = scene.cycles
+        cy.samples = max(16, cycles_samples // 2) if tier == "draft" else cycles_samples
+        cy.use_adaptive_sampling = True
+        cy.adaptive_threshold = 0.025
+        cy.use_denoising = True
+        cy.denoiser = "OPENIMAGEDENOISE"
+        cy.max_bounces = 6
+        cy.diffuse_bounces = 3
+        cy.glossy_bounces = 2
+        cy.transmission_bounces = 4
+        cy.transparent_max_bounces = 8
+        cy.caustics_reflective = False
+        cy.caustics_refractive = False
+    else:
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+        ee = scene.eevee
+        ee.taa_render_samples = cfg["samples"]
+        ee.use_raytracing = cfg["raytracing"]
+        ee.use_gtao = cfg["gtao"]
+        ee.gtao_distance = 1.6 if tier in ("master", "ultra") else 1.2
+        ee.gtao_quality = 0.75 if tier in ("master", "ultra") else 0.5
+        ee.use_shadows = cfg["shadows"]
+        ee.shadow_ray_count = cfg["shadow_rays"]
+        ee.shadow_step_count = cfg["shadow_steps"]
+        ee.motion_blur_steps = cfg["mb_steps"]
 
     scene.render.use_motion_blur = cfg["motion_blur"]
     scene.render.motion_blur_shutter = 0.55
-    ee.motion_blur_steps = cfg["mb_steps"]
 
-    # Filmic AgX color management -> silky highlight rolloff, ZERO garish neon RGB clipping!
+    # Filmic AgX color management -> silky highlight rolloff, rich grounded blacks, ZERO garish neon clipping!
     try:
         scene.view_settings.view_transform = "AgX"
-        scene.view_settings.look = "AgX - Medium High Contrast"
+        scene.view_settings.look = look
     except Exception:
         pass
-    scene.view_settings.exposure = 0.15
+    scene.view_settings.exposure = exposure
 
     world = bpy.data.worlds.new("CinemaWorld")
     scene.world = world

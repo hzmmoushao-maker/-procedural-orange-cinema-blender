@@ -181,7 +181,8 @@ def write_wav_16bit(path: Path, stereo: np.ndarray):
 
 
 def mix_audio(duration_s: float, out_wav: Path, vo_path: Path = None, cues: list = None,
-              bpm: float = 128.0, bgm_gain: float = 0.24, duck_ratio: float = 0.38):
+              bpm: float = 128.0, bgm_gain: float = 0.24, duck_ratio: float = 0.38,
+              sfx_wav: Path = None, sfx_gain: float = 1.0):
     n = int(round(duration_s * SR))
     bgm = synthesize_upbeat_bgm(duration_s, bpm=bpm) * bgm_gain
     mix = np.zeros((n, 2), dtype=np.float32)
@@ -212,6 +213,13 @@ def mix_audio(duration_s: float, out_wav: Path, vo_path: Path = None, cues: list
             mix[i0:i0 + ln, 0] += sig[:ln]
             mix[i0:i0 + ln, 1] += sig[:ln]
 
+    if sfx_wav and Path(sfx_wav).exists():
+        sfx = load_wav_48k_stereo(Path(sfx_wav))
+        sn = min(n, len(sfx))
+        sfx_pad = np.zeros((n, 2), dtype=np.float32)
+        sfx_pad[:sn] = sfx[:sn]
+        mix += sfx_pad * float(sfx_gain)
+
     raw_tmp = out_wav.with_suffix(".raw.wav")
     write_wav_16bit(raw_tmp, np.clip(mix, -0.98, 0.98))
     # Broadcast EBU R128 loudness normalization (-14.0 LUFS / -1.2 dBTP)
@@ -229,12 +237,22 @@ def main():
     ap.add_argument("--duration", type=float, required=True)
     ap.add_argument("--vo", default=None, help="Optional voiceover WAV/MP3 path")
     ap.add_argument("--cues", default=None, help="Optional JSON list of {t, kind, gain} foley cues")
+    ap.add_argument("--sfx-wav", default=None, help="Optional 48kHz stereo WAV rendered by shouzhuo-sfx/scripts/render_sfx.py")
+    ap.add_argument("--sfx-gain", type=float, default=1.0, help="Gain multiplier for --sfx-wav (default 1.0)")
     ap.add_argument("--bpm", type=float, default=128.0)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
     cues = json.loads(Path(args.cues).read_text()) if args.cues else []
-    mix_audio(args.duration, Path(args.out), Path(args.vo) if args.vo else None, cues, bpm=args.bpm)
+    mix_audio(
+        args.duration,
+        Path(args.out),
+        Path(args.vo) if args.vo else None,
+        cues,
+        bpm=args.bpm,
+        sfx_wav=Path(args.sfx_wav) if args.sfx_wav else None,
+        sfx_gain=args.sfx_gain,
+    )
 
 
 if __name__ == "__main__":
