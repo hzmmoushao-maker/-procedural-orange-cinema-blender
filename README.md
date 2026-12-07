@@ -1,18 +1,21 @@
-# procedural-orange-cinema-blender (`v3.2.0` — Film Cinematography × Editorial Monochrome UI Edition)
+# procedural-orange-cinema-blender (`v3.4.0` — Warm Micro-Voxel Humanity × Monochrome 2.5D UI × Anti-Washout Lighting × `shouzhuo-sfx`)
 
-World-Scale Blender 4.5+ Micro-Voxel 3D × **True Film Cinematography (`CinemaDirectorRig`)** × **16:9 Editorial Monochrome UI & 6-Role Typography (`design_tokens.py`)** × Clean Safe-Bay 2D IP × 128 BPM Audio.
+World-Scale Blender 4.5+ Warm Architectural Micro-Voxel 3D × **True Film Cinematography (`CinemaDirectorRig`)** × **16:9 Editorial Monochrome 2.5D UI (`design_tokens.py`)** × **Anti-Washout Filmic Lighting (EEVEE Next / Cycles Metal GPU)** × **Expressive Physical Comedy & Safe-Bay IP** × **`shouzhuo-sfx` Motion-Synced Foley**.
 
-## Core Pillars (`v3.2.0`)
-1. **True Film Cinematography Rig (`engine/cinema_camera.py` -> `CinemaDirectorRig`)**:
-   - Exact **Cubic-Bezier Speed-Graph Curves** (`ease_in_out_cinema`, `slow_in_fast_out`, `fast_in_slow_out`, `dramatic_s_surge`, `weighted_steadicam`, `overshoot_settle`) — zero robotic left-right twitching!
-   - **7 Real Film Shot Archetypes**: Decoupled Optical Rack Focus (`add_rack_focus_drift`), True Polar Crane Orbits (`add_orbit_arc`), Hitchcock Vertigo Dolly-Zoom (`add_dolly_zoom`), 3D Bezier Technocrane Reveals (`add_crane_reveal`), Curved Parallax Gallery Glides (`add_steadicam_parallax`), Portal Plunge & Match Emergence, with true orthonormal Camera Roll/Banking.
-2. **16:9 Editorial Monochrome UI & 6-Role Typography (`engine/design_tokens.py` + `references/ui_system_16x9.md`)**:
-   - **2 × 2 Orthogonal Palette**: Stark 0%-saturation `paper` (`#ECECEB` 48px fine grid) / `noir` (`#08090C` matte black) × switchable **`orange` (`#F25114`)** or **`klein` (`#0038FF`)** single accent — **zero yellow/gold/beige, zero macOS traffic-light dots, zero raw OS emojis**.
-   - **6-Role Gallery Fonts + Automated `fontTools` Preflight (`assert_glyphs_covered`)**: `HouZunSongTi` (猴尊宋体) · `Smiley Sans` (得意黑) · `Glow Sans SC` (未来荧黑) · `Cochin Italic` · `DIN Condensed Bold` · `Baskerville` (+ 500px 6%-ink BG bleed) · `PT Mono`.
-   - **Atomic 2.5D Focus & Micro-Motion**: Strong-brake optical focus entry (`blur 14→0px`), `ed-focus-dim` multi-window depth dimming, `Shot` `clip-path` document spotlight, `Ticker` single-word replacement, `0%` B&W `FallAway` + paper-multiply crimson `Stamp`, deterministic `SAFE_16X9` IP bays & restrained translucent cinema subtitles.
-3. **World-Scale Horizons (`build_world_horizon`) & Ultra-Fine `vs=0.20` Architectural Cutaways**: Zero collapsed floating LEGO slabs or chunky Duplo blocks.
-4. **Silky `480p @ 30fps` Motion-Blurred Draft -> One-Flag `1080p` Master**: Real 30fps + 2-step shutter motion blur + shallow DOF even in draft; one flag (`--tier master`) to 1080p EEVEE Next Raytracing GI + GTAO + Optical Bloom + AgX.
-5. **Silent-Watch Storyboard Iron Law + Ruthless QA (`audit_voxel_cinema.py`)**: 100% mute-readable visual storytelling + automated visual/motion/audio audit.
+## Core Pillars (`v3.4.0`)
+1. **Warm Micro-Voxel Humanity + Anti-Washout Filmic Lighting (`engine/voxel_engine.py`)**:
+   - Preserves warm limestone, walnut/oak wood, and sunlit `vs=0.20` architectural cutaways ("有人味") while disciplining stray background clutter so Blaze Orange (`#F25114`) stays the single hero focal accent.
+   - `AgX - High Contrast` (`exposure=-0.08`, `bg_strength=0.24`), tight bloom (`threshold=1.38`), `emit_soft=0.85` (zero pink-peach orange bleaching), `glass_soft=0.32`, `place_2d_screen_in_3d(anti_glare=True)`, localized darkroom bay lighting (zero shadowless floodlights), and dual `--engine eevee` (`~1.3s/f` default full-film master) / `--engine cycles` (Apple Silicon Metal GPU + OIDN for hero stills/openers).
+2. **True Film Cinematography & Expressive Acting (`engine/cinema_camera.py` + `references/camera_playbook.md`)**:
+   - Exact **Cubic-Bezier Speed-Graph Curves** (`ease_in_out_cinema`, `slow_in_fast_out`, `fast_in_slow_out`, `dramatic_s_surge`, `weighted_steadicam`, `overshoot_settle`) + **7 Real Film Shot Archetypes** (Optical Rack Focus, Spherical Polar Orbits, `24→56mm` Vertigo Dolly-Zoom, 3D Bezier Cranes, Curved Parallax Glides, Portal Plunge/Emergence, true Camera Roll/Banking).
+   - Physical comedy prop/character acting (squash-and-stretch, parabolic impacts, staggered wave entrances, active `peek_edge`/`scale_push`/`recoil_dodge` IP choreography) + long-form (`60–120s`) alternating **3D ↔ 2.5D** optical whip-pan rhythm.
+3. **16:9 Editorial Monochrome 2.5D UI & 6-Role Typography (`engine/design_tokens.py` + `references/ui_system_16x9.md`)**:
+   - **2 × 2 Orthogonal Palette**: Stark 0%-saturation `paper` (`#ECECEB` 48px fine grid) / `noir` (`#08090C` matte black) × switchable **`orange` (`#F25114`)** or **`klein` (`#0038FF`)** — zero yellow/gold/beige in 2D UI, zero macOS traffic-light dots, zero raw OS emojis.
+   - **6-Role Gallery Fonts + `fontTools` Preflight (`assert_glyphs_covered`)**: `HouZunSongTi` · `Smiley Sans` · `Glow Sans SC` · `Cochin Italic` · `DIN Condensed Bold` · `Baskerville` (+ 500px 6%-ink BG bleed) · `PT Mono`.
+   - **3D-Safe Overlays & Pitfall Guards**: `draw_frameless_tag(..., backdrop_veil=True)` for crisp readability over textured 3D scenes, `PIL LANCZOS` RGBA sprite scaling (zero `cv2.INTER_AREA` dark halos), deterministic `SAFE_16X9` IP bays with 3D framing clearance, and "Settle Still, Yet Alive" 2.5D pacing (`0` static stalls).
+4. **3-Track Audio Mastering (`scripts/audio_upbeat_mix.py` + `shouzhuo-sfx`)**:
+   - Stage 2B extracts frame-locked `actions.json` (`70–85%` `click`/`whoosh`/`type` skeleton + `<=25%` `select` milestones, `match_cut` peak-locked whips) via `shouzhuo-sfx`, mixed cleanly with verbatim VO + 128 BPM sidechain-ducked BGM at `-14 LUFS`.
+5. **Silky `480p @ 30fps` Motion-Blurred Draft -> One-Flag `1080p` Master + Silent-Watch QA (`audit_voxel_cinema.py`)**.
 
 ## Quick Self-Test
 ```bash

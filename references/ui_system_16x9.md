@@ -52,16 +52,29 @@ All 2D/2.5D editorial interfaces, 3D-mounted signage cards, overlays, and photog
   - `ip_bay_left`: `x: 24..340, y: 592..1080` (`316×488`)
   - `ip_bay_right`: `x: 1580..1896, y: 592..1080` (`316×488`)
 - **Decoupled Cinema Subtitle Zone**: `x: 340..1580, y: 954..1052` — strictly disjoint from both IP bays (`0px` overlap!), translucent dark veil + `Smiley Sans` pure white + subtle shadow (zero thick outline, zero colored triangle).
+- **3D Framing IP-Bay Clearance Rule (`v3.4.0`)**: When framing Blender 3D cameras and foreground props, actively leave open floor or negative breathing space in whichever bottom corner hosts the foreground 2D IP (`ip_bay_left` or `ip_bay_right`) so the IP host NEVER clips a 3D monitor corner or foreground plaque!
+- **3D Backdrop Tag Legibility Rule (`v3.4.0`)**: On pure 2.5D canvases (`paper` / `noir`), keep `draw_frameless_tag(..., backdrop_veil=False)` completely frameless. When overlaying section tags on textured sunlit/wooden 3D Blender scenes, pass **`backdrop_veil=True`** so a subtle dark translucent veil (`rgba(10,11,15,0.70)` + `1px` hairline) keeps `01. ...` razor-legible over dark wood rafters or bright highlights!
 
 ---
 
 ## 4. Atomic 2.5D Micro-Motion & Focus Grammar (Complements 3D `CinemaDirectorRig`)
 
 1. **Strong Brake + Optical Focus Entry/Exit**: Enter 2D cards/text with `cubic-bezier(0.22, 0.90, 0.28, 1.00)` + `blur(14px → 0px)` + slight rise; exit with `blur(0 → 11px)`.
-2. **Settle Still — Never Wobble**: Reading cards and archival prints (`10px` pure white square border) decelerate `1.05 → 1.00` into dead-steady clarity — do NOT add gratuitous jitter noise to flat reading cards.
+2. **Settle Still, Yet Alive**: Reading cards and archival prints (`10px` pure white square border) decelerate `1.05 → 1.00` into dead-steady clarity (zero cheap jitter); keep holds alive via gentle camera push, staggered highlight beats, or flowing Bezier packets so `no_static_stalls` passes effortlessly.
 3. **Multi-Element Focus Dimming (`ed-focus-dim`)**: Whenever `>= 2` windows/nodes share a screen, keep ONLY the active spoken subject 100% razor sharp; recede all inactive siblings via `blur(6.5–7.5px) brightness(0.48–0.76) saturate(0) scale(0.965)`.
 4. **Full-Page Evidence Spotlight (`Shot`)**: When citing reports, code, or webpages, display the full page blurred + dimmed underneath and punch out a razor-sharp `clip-path: inset(...)` spotlight rimmed in the active accent — never float tiny unreadable snippet slips.
 5. **One Concept at a Time & Elegant Rejection**:
    - Enumerations use single-focus replacement (`Ticker` — departing word recedes upward blurred, active word centers crisp) rather than dumping bulleted PPT lists.
    - Negation prefers **`0%` B&W `FallAway`** (desaturate + tilt drop), **`dimAt`** (recede dim), or **paper `mix-blend-mode: multiply` crimson stamp** over crude red strikethroughs.
    - All diagram arrows MUST be **solid color** with `markerUnits="userSpaceOnUse"` (never semi-transparent overlapping shafts/arrowheads).
+
+---
+
+## 5. Battle-Tested Rendering & Compositing Pitfalls (`v3.4.0` — Never Repeat!)
+
+1. **Opaque Base for Blender 3D Screen Textures**: When drawing 2D cards/boards via PIL for `place_2d_screen_in_3d()`, NEVER paint low-alpha RGBA fills onto transparent backgrounds — Blender's texture sampling leaks dark premultiplied noise speckles. Always paint on a 100% opaque (`alpha=255`) background!
+2. **Resize RGBA Foreground Sprites via `PIL LANCZOS` ONLY**: In Python compositors, NEVER resize transparent PNGs (IP hosts, emotion stickers, cutouts) with `cv2.INTER_AREA` (OpenCV blends transparent black pixels into edges, creating dirty dark halos). Always use `PIL Image.Resampling.LANCZOS` (built into `MultiPoseIPHost`)!
+3. **Darkroom / Mezzanine Recessed Lighting (No Shadowless Floods)**: Removing giant shadowless floodlights (`>500W`) fixes washout, but do NOT leave recessed alcoves crushed pure black — pair shadow-casting key/fill lights with dedicated low-wattage localized bay/cabin area lights to sculpt cozy depth.
+4. **EEVEE Next vs Cycles Metal Selection Guide**:
+   - **Anti-washout EEVEE Next (`--engine eevee`, default)**: `~1.3s/frame` at 1080p — best default for full 30–120s 1080p masters with crisp AgX High Contrast shadows and zero washout.
+   - **Cycles Metal GPU (`--engine cycles`)**: `~14.8s/frame` (~11× slower) — reserve for hero stills, covers, or short 5-second showcase openers when physical bounce light is specifically requested.

@@ -169,6 +169,7 @@ render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
         for m in ("corner", "center_stage", "slide_track", "scale_push", "peek_edge", "recoil_dodge"):
             ip_host.composite_rich(bg, [{"t0": 0.0, "pose": "actor", "mode": m, "caption": "v32", "vfx": {"kind": "idea"}}], 0.25)
         draw_frameless_tag(bg, "架构跃迁", 72, 44, t=0.5, t0=0.0, t1=3.0, index_str="01.", surface="noir", accent="orange")
+        draw_frameless_tag(bg, "三维托底", 72, 130, t=0.5, t0=0.0, t1=3.0, index_str="02.", surface="paper", accent="orange", backdrop_veil=True)
         draw_pixel_tag(bg, "克莱因蓝切换", 1600, 64, t=0.5, t0=0.0, t1=3.0, accent="klein", surface="paper")
         draw_metric_counter(bg, t=1.2, t0=0.0, t1=3.0, kicker="THROUGHPUT", target_val=540, unit_text="倍", accent="klein", surface="noir")
         draw_bottom_caption(bg, "核心测试通过", en_text="monochrome editorial subtitle check", surface="noir")

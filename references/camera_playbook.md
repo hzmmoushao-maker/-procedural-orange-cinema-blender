@@ -56,3 +56,30 @@ Every 15–30s film MUST deploy **>= 4 distinct Shot Archetypes** chained seamle
 - **Camera Roll (`bank_deg` / `dutch_roll_deg`)**: Use subtle `±3°–4.5°` crane banking during curved orbits/sweeps to give physical weight, and `+5°–7°` Dutch angle ONLY for motivated tension/chaos/overload — always return cleanly to `0°` on resolution.
 - **Foreground Framing & Depth Layers**: Compose shots with **Foreground (soft bokeh)** + **Midground (razor-sharp hero)** + **Background (architectural horizon)**.
 - **Steadicam Micro-Breath**: `breath_amp=0.015–0.022` adds organic 0.4 Hz human-operator float without ever introducing distracting jitter.
+
+---
+
+## 4. Expressive Physical Comedy, Active IP Choreography & 2.5D Continuous Life (`v3.4.0`)
+
+Smooth camera moves alone can still feel stiff if props and characters stay frozen! Give EVERY act unmistakable physical vitality:
+
+1. **3D Physical Comedy & Cause-and-Effect Prop Acting**:
+   - **Squash & Stretch**: Tired characters exhale/slump (`scale Z 0.93, X 1.05`); startled workers hop cleanly with anticipation + landing squash (`scale Z 1.12 -> 0.92 -> 1.0`).
+   - **Parabolic Motion & Physical Impacts**: Prompts/messages/packets fly on true parabolic arcs, bounce into slots with damped overshoot, strike sleeping props to trigger wake-ups, or trigger subtle 4–6 frame camera impact micro-shake on heavy slams!
+   - **Staggered Wave Entrances**: Multi-screen arrays, desks, or bars emerge in crisp staggered waves (`0.08–0.14s` offset) with slight overshoot settle rather than snapping on simultaneously.
+   - **High-Tension Dolly-Zooms**: For climax overload beats, push full `24mm → 56mm` Vertigo Dolly-Zoom arcs paired with `+5°..+6.5°` Dutch roll (`slow_in_fast_out`), then cleanly level back to `0°` on resolution!
+2. **Expressive Foreground 2D IP Choreography (Beyond Static Corner Swaps)**:
+   - Stay strictly inside `SAFE_16X9["ip_bay_left"]` / `["ip_bay_right"]`, but animate the host actively:
+     - `peek_edge` (playful edge peek into a surprise beat),
+     - `scale_push` (subtle forward lean on punchlines),
+     - `recoil_dodge` (timed to the exact frame of a 3D slam or overload boom!),
+     - Emotion VFX stickers (`idea`, `sweat`, `shock`, `sparkle`) synced to spoken reactions.
+3. **2.5D Editorial UI — "Settle Still, Yet Alive" (Eliminating `no_static_stalls` Without Wobble)**:
+   - Reading cards themselves MUST settle dead-still (`cubic-bezier(0.22,0.9,0.28,1)`) — NEVER apply cheap jitter to reading cards!
+   - Instead, maintain continuous visual vitality across holds (`>= 1.5s`) via **story-motivated micro-motion**:
+     - Whisper-gentle continuous 2.5D camera push (`scale 1.00 -> 1.035`),
+     - Staggered beat-by-beat item illumination (`ed-focus-dim` -> sharp),
+     - Traveling accent packets/comets along solid SVG Bezier paths,
+     - Waveform/counter progression or crisp macOS cursor clicks (tip-anchored `scale 0.85 -> 1.0`).
+4. **Long-Form (`60–120s`) Multi-Act 3D ↔ 2.5D Alternating Rhythm**:
+   - For full-length scripts (`1–2 min`, never truncate the user's VO!), alternate **Warm Micro-Voxel 3D Worlds** with **Stark Monochrome 2.5D Editorial UI Acts** bridged by **8-frame optical whip-pan match cuts** (`optical_whip_bridge`). Split each act into its own standalone script so multiple acts render in parallel!

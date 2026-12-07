@@ -201,7 +201,8 @@ class MultiPoseIPHost:
 
         nw = max(4, int(round(im.width * sx * base_scale)))
         nh = max(4, int(round(im.height * sy * base_scale)))
-        spr = im.resize((nw, nh), Image.Resampling.BILINEAR)
+        # ALWAYS resize RGBA sprites via PIL LANCZOS (NEVER cv2.INTER_AREA which causes dark edge fringes!)
+        spr = im.resize((nw, nh), Image.Resampling.LANCZOS)
         if abs(rot_deg) > 0.25:
             spr = spr.rotate(rot_deg, expand=True, resample=Image.Resampling.BICUBIC)
 
@@ -308,9 +309,13 @@ def draw_frameless_tag(
     surface: str = "noir",
     accent="orange",
     align: str = "left",
+    backdrop_veil: bool = False,
 ):
-    """Sculpted frameless editorial section marker: Cochin Italic `01.` + HouZunSongTi label.
-    Replaces clunky dark pixel boxes. Uses smooth AE strong-brake deceleration + soft shadow."""
+    """Sculpted editorial section marker: Cochin Italic `01.` + HouZunSongTi label.
+    - On clean 2.5D canvases (`backdrop_veil=False`, default): 100% frameless.
+    - Over complex sunlit/wooden 3D voxel scenes (`backdrop_veil=True`): adds a refined
+      translucent charcoal scrim with 1px hairline rim so text stays 100% crisp against
+      rafters, windows, or warm highlights without looking like a chunky pixel box!"""
     if not (t0 <= t <= t1):
         return
     u = clamp01((t - t0) / 0.28)
@@ -319,7 +324,7 @@ def draw_frameless_tag(
         return
 
     acc_rgb = resolve_accent_rgb(accent)
-    ink_rgb = (255, 255, 255) if surface == "noir" else (12, 13, 16)
+    ink_rgb = (255, 255, 255) if (surface == "noir" or backdrop_veil) else (12, 13, 16)
     f_idx = _f("tag_idx")
     f_lbl = _f("tag_hero")
     tmp = ImageDraw.Draw(canvas)
@@ -328,20 +333,29 @@ def draw_frameless_tag(
     gap = 14 if index_str else 0
     iw = max(0, ib[2] - ib[0])
     lw = max(0, lb[2] - lb[0])
-    tw = iw + gap + lw + 24
-    th = max(ib[3] - ib[1], lb[3] - lb[1]) + 24
+    pad_x = 22 if backdrop_veil else 10
+    pad_y = 14 if backdrop_veil else 12
+    tw = iw + gap + lw + pad_x * 2 + 4
+    th = max(ib[3] - ib[1], lb[3] - lb[1]) + pad_y * 2
 
     tag = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
     d = ImageDraw.Draw(tag)
-    base_y = th // 2 + 2
-    if surface == "noir":
-        # Subtle soft drop shadow for legibility over varied 3D highlights
+    if backdrop_veil:
+        d.rounded_rectangle(
+            [0, 0, tw - 1, th - 1],
+            radius=8,
+            fill=(10, 11, 15, 178),
+            outline=(255, 255, 255, 34),
+            width=1,
+        )
+    base_y = th // 2 + 1
+    if surface == "noir" or backdrop_veil:
         if index_str:
-            d.text((10 + 2, base_y + 2), index_str, fill=(0, 0, 0, 180), font=f_idx, anchor="lm")
-        d.text((10 + iw + gap + 2, base_y + 2), text, fill=(0, 0, 0, 195), font=f_lbl, anchor="lm")
+            d.text((pad_x + 2, base_y + 2), index_str, fill=(0, 0, 0, 185), font=f_idx, anchor="lm")
+        d.text((pad_x + iw + gap + 2, base_y + 2), text, fill=(0, 0, 0, 200), font=f_lbl, anchor="lm")
     if index_str:
-        d.text((10, base_y), index_str, fill=(*acc_rgb, 255), font=f_idx, anchor="lm")
-    d.text((10 + iw + gap, base_y), text, fill=(*ink_rgb, 255), font=f_lbl, anchor="lm")
+        d.text((pad_x, base_y), index_str, fill=(*acc_rgb, 255), font=f_idx, anchor="lm")
+    d.text((pad_x + iw + gap, base_y), text, fill=(*ink_rgb, 255), font=f_lbl, anchor="lm")
 
     dy = int(round(lerp(14.0, 0.0, ease_expo(u, 3.8))))
     if alpha < 0.99:
