@@ -15,7 +15,7 @@ ZERO-PPT ARCHITECTURE:
 import json
 import math
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, Union
 
 import cv2
 import numpy as np
@@ -27,6 +27,7 @@ from design_tokens import (
     SAFE_16X9,
     SURFACES,
     assert_glyphs_covered,
+    check_glyphs,
     hex_rgb,
     resolve_accent_rgb,
 )
@@ -833,7 +834,7 @@ class VideoBackgroundPlate:
     """Loads real footage (`assets/video_real/`) or Flow AI-generated video (`assets/video_ai/`),
     performs aspect-preserving cover center-crop to 1920x1080 (zero stretch / zero black bars!),
     trims to `[clip_start_s, clip_end_s]`, and applies an optional editorial contrast scrim so
-    overlaid 2D kinetic typography & IP meet WCAG >= 4.5:1 readability!"""
+    overlaid 2D kinetic typography & IP meet WCAG >= 4.5:1 / >10:1 readability!"""
 
     def __init__(
         self,
@@ -842,7 +843,7 @@ class VideoBackgroundPlate:
         clip_start_s: float = 0.0,
         clip_end_s: Optional[float] = None,
         speed: float = 1.0,
-        grade: str = "editorial_dim",  # 'natural' | 'editorial_dim' | 'noir_tint'
+        grade: str = "editorial_dim",  # 'raw' | 'natural' | 'editorial_dim' | 'noir_tint' | 'cinema_scrim' | 'editorial_bw'
         loop: bool = True,
     ):
         cap = cv2.VideoCapture(str(video_path))
@@ -857,6 +858,20 @@ class VideoBackgroundPlate:
         end_f = int(round(clip_end_s * self.src_fps)) if clip_end_s is not None else 10**9
         if start_f > 0:
             cap.set(cv2.CAP_PROP_POS_FRAMES, start_f)
+
+        scrim_mask: Optional[np.ndarray] = None
+        if grade in ("cinema_scrim", "editorial_bw"):
+            yy, xx = np.mgrid[0:th, 0:tw].astype(np.float32)
+            nx = (xx - (tw * 0.5)) / max(1.0, tw * 0.5)
+            ny = (yy - (th * 0.5)) / max(1.0, th * 0.5)
+            rad = np.clip(np.hypot(nx, ny) / math.sqrt(2.0), 0.0, 1.0)
+            if grade == "cinema_scrim":
+                # Smooth ~33% center brightness -> ~18% corners vignette for >10:1 hero typography contrast
+                vig = 0.33 - (0.33 - 0.18) * (rad ** 1.6)
+            else:
+                # Subtle editorial monochrome vignette keeping 0%-sat pure B&W tonal authority
+                vig = 0.94 - (0.94 - 0.78) * (rad ** 1.8)
+            scrim_mask = vig[:, :, None]
 
         self.frames: List[np.ndarray] = []
         f_idx = start_f
@@ -881,6 +896,17 @@ class VideoBackgroundPlate:
                 gray3 = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
                 crop = cv2.addWeighted(crop, 0.30, gray3, 0.70, 0)
                 crop = np.clip(crop.astype(np.float32) * 0.56, 0, 255).astype(np.uint8)
+            elif grade == "cinema_scrim" and scrim_mask is not None:
+                gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+                gray3 = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+                desat = cv2.addWeighted(crop, 0.80, gray3, 0.20, 0)
+                crop = np.clip(desat.astype(np.float32) * scrim_mask, 0, 255).astype(np.uint8)
+            elif grade == "editorial_bw" and scrim_mask is not None:
+                gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY).astype(np.float32)
+                norm = np.clip(gray / 255.0, 0.0, 1.0)
+                contrasted = np.clip((norm - 0.5) * 1.12 + 0.5, 0.0, 1.0) * 255.0
+                bw3 = np.repeat(contrasted[:, :, None], 3, axis=2)
+                crop = np.clip(bw3 * scrim_mask, 0, 255).astype(np.uint8)
             self.frames.append(crop)
             f_idx += 1
         cap.release()
@@ -1014,4 +1040,675 @@ def morph_zoom_transition(
     k = int(round(math.sin(u * math.pi) * 14)) | 1
     if k >= 3:
         out = cv2.GaussianBlur(out, (k, k), 0)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# v8.0.0 Mode A Video Typography, 3D-Pin Callout Receiver & Hidden Cut Bridge
+# ---------------------------------------------------------------------------
+_V8_FONT_CACHE: Dict[Tuple[str, int], object] = {}
+_MANIFEST_CACHE: Dict[str, Tuple[float, dict]] = {}
+
+
+def _get_v8_font(kind: str, size: int):
+    key = (kind, int(size))
+    if key not in _V8_FONT_CACHE:
+        loaders = {
+            "hero": load_hero_font,
+            "metric": load_metric_font,
+            "mono": load_mono_font,
+            "prose": load_prose_font,
+            "pill": load_pill_font,
+        }
+        _V8_FONT_CACHE[key] = loaders[kind](int(size))
+    return _V8_FONT_CACHE[key]
+
+
+def _load_manifest_cached(manifest_or_path: Union[dict, Path, str]) -> dict:
+    if isinstance(manifest_or_path, dict):
+        return manifest_or_path
+    p = Path(manifest_or_path)
+    key = str(p.resolve())
+    mtime = p.stat().st_mtime if p.exists() else -1.0
+    cached = _MANIFEST_CACHE.get(key)
+    if cached is not None and cached[0] == mtime:
+        return cached[1]
+    data = json.loads(p.read_text(encoding="utf-8"))
+    _MANIFEST_CACHE[key] = (mtime, data)
+    return data
+
+
+def _rel_luminance_rgb(rgb: Tuple[int, int, int]) -> float:
+    def _lin(c: int) -> float:
+        s = max(0.0, min(1.0, float(c) / 255.0))
+        return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * _lin(rgb[0]) + 0.7152 * _lin(rgb[1]) + 0.0722 * _lin(rgb[2])
+
+
+def draw_video_hero_statement(
+    canvas: Image.Image,
+    headline: str,
+    t: float = 0.0,
+    t0: float = 0.0,
+    t1: float = 999.0,
+    kicker: str = "",
+    metric_val: Optional[Union[str, int, float]] = None,
+    metric_unit: str = "",
+    accent="orange",
+    align: str = "center",
+    scrim_alpha: int = 172,
+    max_width: int = 1480,
+) -> Optional[Tuple[int, int, int, int]]:
+    """Mode A high-tension video typography overlay (`align`: 'center' | 'left_third' | 'right_third').
+    Auto-fits 108-148px HouZunSongTi headline inside `max_width` (1480px default), optional 156px
+    DIN Condensed Bold metric_val + HouZun metric_unit + PT Mono kicker, smooth dark scrim,
+    exact ink-bbox stacking (zero vertical overlap), WCAG-high-contrast accent badge for low-luma
+    accents (e.g. Klein Blue #0038FF on dark scrim), animated accent sweep bar, and upward reveal."""
+    if not headline or not (t0 <= t <= t1):
+        return None
+    u = clamp01((t - t0 + 0.04) / 0.34)
+    alpha = min(clamp01(u * 4.2), clamp01((t1 - t + 0.02) / 0.22))
+    if alpha <= 0.02:
+        return None
+
+    W, H = canvas.size
+    acc_rgb = resolve_accent_rgb(accent)
+    low_luma_accent = _rel_luminance_rgb(acc_rgb) < 0.18
+    e = ease_expo(u, 4.0)
+    bar_e = ease_expo(clamp01((t - t0 - 0.04) / 0.30), 3.6)
+
+    align_norm = str(align or "center").lower()
+    if align_norm in ("left_third", "right_third"):
+        fit_max_w = min(int(max_width), int(W * 0.58))
+    else:
+        fit_max_w = min(int(max_width), W - 160)
+
+    tmp_d = ImageDraw.Draw(canvas)
+    head_font = _get_v8_font("hero", 108)
+    for sz in range(148, 104, -4):
+        f_try = _get_v8_font("hero", sz)
+        hb = tmp_d.textbbox((0, 0), headline, font=f_try)
+        head_font = f_try
+        if (hb[2] - hb[0]) <= fit_max_w:
+            break
+    else:
+        for sz in range(104, 64, -4):
+            f_try = _get_v8_font("hero", sz)
+            hb = tmp_d.textbbox((0, 0), headline, font=f_try)
+            head_font = f_try
+            if (hb[2] - hb[0]) <= fit_max_w:
+                break
+
+    hb = tmp_d.textbbox((0, 0), headline, font=head_font)
+    head_w = max(1, hb[2] - hb[0])
+    head_h = max(1, hb[3] - hb[1])
+
+    kicker_str = str(kicker or "").strip().upper()
+    kb = (0, 0, 0, 0)
+    kicker_w, kicker_h = 0, 0
+    f_kicker = _get_v8_font("mono", 26)
+    if kicker_str:
+        kb = tmp_d.textbbox((0, 0), kicker_str, font=f_kicker)
+        kicker_w = max(1, kb[2] - kb[0]) + 24
+        kicker_h = max(1, kb[3] - kb[1])
+
+    has_metric = metric_val is not None and str(metric_val).strip() != ""
+    val_str, unit_str = "", ""
+    mvb, mub = (0, 0, 0, 0), (0, 0, 0, 0)
+    mv_w, mv_h, mu_w, mu_h, metric_row_w, metric_row_h = 0, 0, 0, 0, 0, 0
+    badge_px, badge_py = (24, 14) if low_luma_accent else (0, 0)
+    badge_w, badge_h = 0, 0
+    f_mval = _get_v8_font("metric", 156)
+    f_munit = _get_v8_font("hero", 52)
+    if has_metric:
+        val_str = f"{metric_val:,}" if (isinstance(metric_val, int) and not isinstance(metric_val, bool)) else str(metric_val).strip()
+        if check_glyphs(val_str, "metric_num"):
+            f_mval = _get_v8_font("hero", 128)
+        mvb = tmp_d.textbbox((0, 0), val_str, font=f_mval)
+        mv_w = max(1, mvb[2] - mvb[0])
+        mv_h = max(1, mvb[3] - mvb[1])
+        badge_w = mv_w + badge_px * 2
+        badge_h = mv_h + badge_py * 2
+        unit_str = str(metric_unit or "").strip()
+        if unit_str:
+            mub = tmp_d.textbbox((0, 0), unit_str, font=f_munit)
+            mu_w = max(1, mub[2] - mub[0])
+            mu_h = max(1, mub[3] - mub[1])
+            metric_row_w = badge_w + 22 + mu_w
+            metric_row_h = max(badge_h, mu_h)
+        else:
+            metric_row_w = badge_w
+            metric_row_h = badge_h
+
+    pad_x = 58
+    pad_y = 44
+    gap_kicker = 28 if kicker_str else 0
+    gap_metric = 28 if has_metric else 0
+    bar_gap = 28
+    bar_h = 6
+
+    content_w = max(head_w, kicker_w, metric_row_w, 220)
+    content_h = (
+        (kicker_h + gap_kicker if kicker_str else 0)
+        + (metric_row_h + gap_metric if has_metric else 0)
+        + head_h
+        + bar_gap
+        + bar_h
+    )
+    block_w = min(W - 80, content_w + pad_x * 2)
+    block_h = content_h + pad_y * 2
+
+    sub_top = int(round(SAFE_16X9["subtitle_zone"].y * (H / 1080.0)))
+    cy = int(min(sub_top - block_h * 0.5 - 24, H * 0.45))
+    by = max(48, int(round(cy - block_h * 0.5)))
+
+    if align_norm == "left_third":
+        bx = max(48, int(round(W * 0.075)))
+    elif align_norm == "right_third":
+        bx = min(W - 48 - block_w, int(round(W * 0.925 - block_w)))
+    else:
+        bx = (W - block_w) // 2
+
+    plate = Image.new("RGBA", (block_w, block_h), (0, 0, 0, 0))
+    pd = ImageDraw.Draw(plate)
+    pd.rounded_rectangle(
+        [0, 0, block_w - 1, block_h - 1],
+        radius=14,
+        fill=(8, 9, 12, int(max(0, min(255, scrim_alpha)))),
+        outline=(255, 255, 255, 34),
+        width=1,
+    )
+
+    def _row_x(rw: int) -> int:
+        if align_norm == "left_third":
+            return pad_x
+        if align_norm == "right_third":
+            return block_w - pad_x - rw
+        return (block_w - rw) // 2
+
+    cur_y = pad_y
+    if kicker_str:
+        kx = _row_x(kicker_w)
+        ky_mid = cur_y + kicker_h // 2
+        pd.rectangle([kx, ky_mid - 5, kx + 10, ky_mid + 5], fill=(*acc_rgb, 255))
+        pd.text((kx + 24 - kb[0], cur_y - kb[1]), kicker_str, fill=(216, 220, 228, 245), font=f_kicker)
+        cur_y += kicker_h + gap_kicker
+
+    if has_metric:
+        mx = _row_x(metric_row_w)
+        m_top = cur_y + (metric_row_h - badge_h) // 2
+        if low_luma_accent:
+            pd.rounded_rectangle(
+                [mx, m_top, mx + badge_w - 1, m_top + badge_h - 1],
+                radius=10,
+                fill=(*acc_rgb, 255),
+            )
+            vx = mx + badge_px - mvb[0]
+            vy = m_top + badge_py - mvb[1]
+            pd.text((vx + 2, vy + 2), val_str, fill=(0, 0, 0, 95), font=f_mval)
+            pd.text((vx, vy), val_str, fill=(255, 255, 255, 255), font=f_mval)
+        else:
+            vx = mx - mvb[0]
+            vy = m_top - mvb[1]
+            pd.text((vx + 3, vy + 3), val_str, fill=(0, 0, 0, 190), font=f_mval)
+            pd.text((vx, vy), val_str, fill=(*acc_rgb, 255), font=f_mval)
+        if unit_str:
+            ux = mx + badge_w + 22 - mub[0]
+            u_top = m_top + badge_h - badge_py - mu_h - (0 if low_luma_accent else 4)
+            uy = u_top - mub[1]
+            pd.text((ux + 2, uy + 2), unit_str, fill=(0, 0, 0, 165), font=f_munit)
+            pd.text((ux, uy), unit_str, fill=(242, 244, 248, 255), font=f_munit)
+        cur_y += metric_row_h + gap_metric
+
+    # Masked upward slide reveal for headline using exact ink-bbox origin
+    pad_m = 12
+    mask_h = head_h + pad_m * 2
+    hl_layer = Image.new("RGBA", (block_w, mask_h), (0, 0, 0, 0))
+    hld = ImageDraw.Draw(hl_layer)
+    hx = _row_x(head_w) - hb[0]
+    hy = pad_m - hb[1]
+    dy = int(round(lerp(float(mask_h), 0.0, e)))
+    hld.text((hx + 3, hy + dy + 3), headline, fill=(0, 0, 0, 210), font=head_font)
+    hld.text((hx, hy + dy), headline, fill=(255, 255, 255, 255), font=head_font)
+    plate.alpha_composite(hl_layer, (0, cur_y - pad_m))
+    cur_y += head_h + bar_gap
+
+    # Animated accent sweep bar
+    bar_full_w = min(content_w, block_w - pad_x * 2)
+    bar_x0 = _row_x(bar_full_w)
+    pd.rounded_rectangle([bar_x0, cur_y, bar_x0 + bar_full_w, cur_y + bar_h], radius=3, fill=(255, 255, 255, 34))
+    bar_cur_w = int(round(bar_full_w * bar_e))
+    if bar_cur_w > 2:
+        if align_norm == "right_third":
+            pd.rounded_rectangle([bar_x0 + bar_full_w - bar_cur_w, cur_y, bar_x0 + bar_full_w, cur_y + bar_h], radius=3, fill=(*acc_rgb, 255))
+        else:
+            pd.rounded_rectangle([bar_x0, cur_y, bar_x0 + bar_cur_w, cur_y + bar_h], radius=3, fill=(*acc_rgb, 255))
+
+    if alpha < 0.99:
+        plate.putalpha(plate.split()[3].point(lambda p: int(p * alpha)))
+    canvas.alpha_composite(plate, (int(bx), int(by)))
+    return (int(bx), int(by), int(bx + block_w), int(by + block_h))
+
+
+def _normalize_rect_xyxy(rect_like) -> Optional[Tuple[float, float, float, float]]:
+    if rect_like is None:
+        return None
+    if hasattr(rect_like, "x") and hasattr(rect_like, "y") and hasattr(rect_like, "w") and hasattr(rect_like, "h"):
+        return (float(rect_like.x), float(rect_like.y), float(rect_like.x + rect_like.w), float(rect_like.y + rect_like.h))
+    if isinstance(rect_like, dict):
+        rx = float(rect_like.get("x", 0.0))
+        ry = float(rect_like.get("y", 0.0))
+        rw = float(rect_like.get("w", rect_like.get("width", 0.0)))
+        rh = float(rect_like.get("h", rect_like.get("height", 0.0)))
+        return (rx, ry, rx + rw, ry + rh)
+    if isinstance(rect_like, (list, tuple)) and len(rect_like) == 4:
+        rx, ry, rw, rh = [float(v) for v in rect_like]
+        return (rx, ry, rx + rw, ry + rh)
+    return None
+
+
+def _rect_intersection_area(a: Tuple[float, float, float, float], b: Tuple[float, float, float, float]) -> float:
+    ix0 = max(a[0], b[0])
+    iy0 = max(a[1], b[1])
+    ix1 = min(a[2], b[2])
+    iy1 = min(a[3], b[3])
+    if ix1 <= ix0 or iy1 <= iy0:
+        return 0.0
+    return (ix1 - ix0) * (iy1 - iy0)
+
+
+def _lookup_pin_uv(pins: dict, pin_name: str, frame_idx: int) -> Optional[Tuple[float, float, bool]]:
+    pdata = pins.get(pin_name)
+    if pdata is None:
+        return None
+    if isinstance(pdata, dict) and "frames" in pdata:
+        pdata = pdata["frames"]
+
+    entry = None
+    if isinstance(pdata, dict):
+        entry = pdata.get(str(frame_idx))
+        if entry is None:
+            entry = pdata.get(int(frame_idx))
+    elif isinstance(pdata, list):
+        idx0 = int(frame_idx) - 1
+        if 0 <= idx0 < len(pdata):
+            cand = pdata[idx0]
+            if not isinstance(cand, dict) or cand.get("frame", frame_idx) == frame_idx:
+                entry = cand
+        if entry is None:
+            for item in pdata:
+                if isinstance(item, dict) and item.get("frame") == frame_idx:
+                    entry = item
+                    break
+
+    if entry is None:
+        return None
+    if isinstance(entry, dict):
+        u_val = entry.get("u", entry.get("x"))
+        v_val = entry.get("v", entry.get("y"))
+        if u_val is None or v_val is None:
+            return None
+        vis = bool(entry.get("visible", True))
+        if entry.get("occluded") is True:
+            vis = False
+        return (float(u_val), float(v_val), vis)
+    if isinstance(entry, (list, tuple)) and len(entry) >= 2:
+        vis = bool(entry[2]) if len(entry) >= 3 else True
+        return (float(entry[0]), float(entry[1]), vis)
+    return None
+
+
+def _resolve_pin_callout_box(
+    px: float,
+    py: float,
+    box_w: float,
+    box_h: float,
+    canvas_w: int,
+    canvas_h: int,
+    prefer_side: str,
+    arm_dx: float,
+    arm_dy: float,
+    sub_top: float,
+    ip_xyxy: Optional[Tuple[float, float, float, float]],
+    placed_rects: List[Tuple[float, float, float, float]],
+) -> Tuple[float, float, str, float, float]:
+    """Choose a collision-free callout box position (bx, by, side, elbow_x, tip_y)."""
+    margin = 28.0
+    safe_x0 = margin
+    safe_x1 = max(margin + box_w, float(canvas_w) - margin)
+    safe_y0 = margin
+    safe_y1 = max(margin + box_h, sub_top - 14.0)
+
+    pref = str(prefer_side or "auto").lower()
+    if pref == "left":
+        sides = ["left", "right"]
+    elif pref == "right":
+        sides = ["right", "left"]
+    else:
+        sides = ["left", "right"] if px >= canvas_w * 0.52 else ["right", "left"]
+
+    y_dirs = ["up", "down"] if py >= canvas_h * 0.48 else ["up", "down"]
+    candidates = []
+    for s_idx, side in enumerate(sides):
+        for y_idx, y_dir in enumerate(y_dirs):
+            tip_x = (px + arm_dx) if side == "right" else (px - arm_dx)
+            elbow_x = (px + arm_dx * 0.45) if side == "right" else (px - arm_dx * 0.45)
+            bx = tip_x if side == "right" else (tip_x - box_w)
+            tip_y = (py - arm_dy) if y_dir == "up" else (py + arm_dy)
+            if tip_y + box_h * 0.5 > safe_y1:
+                tip_y = safe_y1 - box_h * 0.5
+            if tip_y - box_h * 0.5 < safe_y0:
+                tip_y = safe_y0 + box_h * 0.5
+            by = tip_y - box_h * 0.5
+            candidates.append((bx, by, side, elbow_x, tip_y, s_idx * 40.0 + y_idx * 10.0))
+
+    # Extra escape candidates outside ip_rect when pin sits right next to an IP bay
+    if ip_xyxy is not None:
+        ix0, iy0, ix1, iy1 = ip_xyxy
+        for esc_bx, esc_by, esc_side in (
+            (ix0 - 18.0 - box_w, min(max(safe_y0, py - box_h * 0.5), safe_y1 - box_h), "left"),
+            (ix1 + 18.0, min(max(safe_y0, py - box_h * 0.5), safe_y1 - box_h), "right"),
+            (min(max(safe_x0, px - box_w * 0.5), safe_x1 - box_w), max(safe_y0, iy0 - 18.0 - box_h), "left" if px >= canvas_w * 0.5 else "right"),
+        ):
+            esc_tip_y = esc_by + box_h * 0.5
+            esc_elbow = esc_bx + box_w + 24.0 if esc_side == "left" else esc_bx - 24.0
+            candidates.append((esc_bx, esc_by, esc_side, esc_elbow, esc_tip_y, 85.0))
+
+    best = None
+    best_score = float("inf")
+    for bx, by, side, elbow_x, tip_y, pref_pen in candidates:
+        out_x = max(0.0, safe_x0 - bx) + max(0.0, (bx + box_w) - safe_x1)
+        out_y = max(0.0, safe_y0 - by) + max(0.0, (by + box_h) - safe_y1)
+        bx_c = max(safe_x0, min(bx, safe_x1 - box_w))
+        by_c = max(safe_y0, min(by, safe_y1 - box_h))
+        rect = (bx_c, by_c, bx_c + box_w, by_c + box_h)
+        ip_area = _rect_intersection_area(rect, ip_xyxy) if ip_xyxy is not None else 0.0
+        sib_area = sum(_rect_intersection_area(rect, r) for r in placed_rects)
+        score = (out_x + out_y) * 10000.0 + ip_area * 50.0 + sib_area * 25.0 + pref_pen
+        if score < best_score:
+            best_score = score
+            tip_y_c = by_c + box_h * 0.5
+            elbow_c = max(safe_x0, min(elbow_x, safe_x1))
+            best = (bx_c, by_c, side, elbow_c, tip_y_c)
+    return best  # type: ignore[return-value]
+
+
+def _draw_aa_leader_line(
+    canvas: Image.Image,
+    pts: List[Tuple[float, float]],
+    acc_rgb: Tuple[int, int, int],
+    alpha: float,
+) -> None:
+    """Draw a 2x supersampled anti-aliased 1.5px leader line with subtle dark contrast halo."""
+    if len(pts) < 2:
+        return
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    pad = 12
+    x0 = max(0, int(math.floor(min(xs))) - pad)
+    y0 = max(0, int(math.floor(min(ys))) - pad)
+    x1 = min(canvas.width, int(math.ceil(max(xs))) + pad)
+    y1 = min(canvas.height, int(math.ceil(max(ys))) + pad)
+    pw, ph = x1 - x0, y1 - y0
+    if pw <= 2 or ph <= 2:
+        return
+
+    hi = Image.new("RGBA", (pw * 2, ph * 2), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(hi)
+    s_pts = [((px - x0) * 2.0, (py - y0) * 2.0) for px, py in pts]
+    a_line = int(round(240 * alpha))
+    a_halo = int(round(140 * alpha))
+    hd.line(s_pts, fill=(0, 0, 0, a_halo), width=5, joint="curve")
+    hd.line(s_pts, fill=(*acc_rgb, a_line), width=3, joint="curve")
+    lo = hi.resize((pw, ph), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(lo, (x0, y0))
+
+
+def draw_pinned_3d_labels(
+    canvas: Image.Image,
+    manifest_or_path: Union[dict, Path, str],
+    frame_idx: int,
+    label_specs: List[dict],
+    accent="orange",
+    surface: str = "noir",
+    ip_rect=None,
+) -> List[dict]:
+    """3D-Pin Callout Receiver: projects Blender normalized `(u, v)` pins (v=0 bottom, v=1 top)
+    from `camera_manifest.json` onto crisp 1080p PIL callouts with zero motion blur, auto-flipping
+    callout arms away from screen edges, `SAFE_16X9['subtitle_zone']`, and `ip_rect`."""
+    if not label_specs:
+        return []
+    manifest = _load_manifest_cached(manifest_or_path)
+    pins = manifest.get("pins") or {}
+    if not pins:
+        return []
+
+    fps = max(1.0, float(manifest.get("fps", 30.0)))
+    t = max(0.0, (int(frame_idx) - 1) / fps)
+    W, H = canvas.size
+    acc_rgb = resolve_accent_rgb(accent)
+    low_luma_accent = _rel_luminance_rgb(acc_rgb) < 0.18
+    sub_top = SAFE_16X9["subtitle_zone"].y * (H / 1080.0)
+    ip_xyxy = _normalize_rect_xyxy(ip_rect)
+
+    f_title = _get_v8_font("hero", 34)
+    f_mono = _get_v8_font("mono", 22)
+    tmp_d = ImageDraw.Draw(canvas)
+    placed_rects: List[Tuple[float, float, float, float]] = []
+    drawn_meta: List[dict] = []
+
+    for spec in label_specs:
+        if not isinstance(spec, dict):
+            continue
+        pin_name = spec.get("pin")
+        if not pin_name:
+            continue
+        t0 = float(spec.get("t0", 0.0))
+        t1 = float(spec.get("t1", 999.0))
+        if not (t0 <= t <= t1):
+            continue
+
+        uv_vis = _lookup_pin_uv(pins, str(pin_name), int(frame_idx))
+        if uv_vis is None:
+            continue
+        u, v, vis = uv_vis
+        if not vis or not (0.0 <= u <= 1.0 and 0.0 <= v <= 1.0):
+            continue
+
+        u_in = clamp01((t - t0 + 0.10) / 0.22)
+        alpha = min(clamp01(u_in * 4.2), clamp01((t1 - t + 0.02) / 0.16))
+        if alpha <= 0.02:
+            continue
+
+        px = u * W
+        py = (1.0 - v) * H
+
+        title = str(spec.get("title", "")).strip()
+        value = str(spec.get("value", "")).strip()
+        kicker = str(spec.get("kicker", "")).strip().upper()
+
+        f_val = _get_v8_font("metric", 44)
+        if value and check_glyphs(value, "metric_num"):
+            f_val = _get_v8_font("hero", 34)
+
+        tb = tmp_d.textbbox((0, 0), title, font=f_title) if title else (0, 0, 0, 0)
+        vb = tmp_d.textbbox((0, 0), value, font=f_val) if value else (0, 0, 0, 0)
+        kb = tmp_d.textbbox((0, 0), kicker, font=f_mono) if kicker else (0, 0, 0, 0)
+
+        tw = max(0, tb[2] - tb[0])
+        th = max(0, tb[3] - tb[1])
+        vw = max(0, vb[2] - vb[0])
+        vh = max(0, vb[3] - vb[1])
+        kw = max(0, kb[2] - kb[0])
+        kh = max(0, kb[3] - kb[1])
+
+        v_bpx, v_bpy = (11, 6) if (value and low_luma_accent) else (0, 0)
+        v_box_w = vw + v_bpx * 2 if value else 0
+        v_box_h = vh + v_bpy * 2 if value else 0
+
+        gap_tv = 14 if (title and value) else 0
+        main_w = tw + gap_tv + v_box_w
+        main_h = max(th, v_box_h, 34)
+        pad_x = 20
+        pad_y = 14
+        k_gap = 10 if kicker else 0
+        box_w = max(84, max(main_w, kw) + pad_x * 2)
+        box_h = main_h + (kh + k_gap if kicker else 0) + pad_y * 2
+
+        bx, by, side, elbow_x, tip_y = _resolve_pin_callout_box(
+            px=px,
+            py=py,
+            box_w=float(box_w),
+            box_h=float(box_h),
+            canvas_w=W,
+            canvas_h=H,
+            prefer_side=str(spec.get("prefer_side", "auto")),
+            arm_dx=float(spec.get("arm_dx", 88.0)),
+            arm_dy=float(spec.get("arm_dy", 56.0)),
+            sub_top=sub_top,
+            ip_xyxy=ip_xyxy,
+            placed_rects=placed_rects,
+        )
+
+        # Draw crisp anchor dot + outer ring at (px, py)
+        ring_r = 12
+        dot_r = 5
+        patch_r = ring_r + 6
+        anc_patch = Image.new("RGBA", (patch_r * 2, patch_r * 2), (0, 0, 0, 0))
+        ad = ImageDraw.Draw(anc_patch)
+        ring_rgb = (255, 255, 255) if (low_luma_accent and surface == "noir") else acc_rgb
+        ad.ellipse(
+            [patch_r - ring_r, patch_r - ring_r, patch_r + ring_r, patch_r + ring_r],
+            outline=(*ring_rgb, int(round(205 * alpha))),
+            width=2,
+        )
+        ad.ellipse(
+            [patch_r - dot_r - 1, patch_r - dot_r - 1, patch_r + dot_r + 1, patch_r + dot_r + 1],
+            fill=(0, 0, 0, int(round(180 * alpha))),
+        )
+        ad.ellipse(
+            [patch_r - dot_r, patch_r - dot_r, patch_r + dot_r, patch_r + dot_r],
+            fill=(*acc_rgb, int(round(255 * alpha))),
+        )
+        canvas.alpha_composite(anc_patch, (int(round(px - patch_r)), int(round(py - patch_r))))
+
+        # Draw 1.5px anti-aliased leader line from anchor to callout box edge
+        attach_x = bx if bx > px else (bx + box_w if (bx + box_w) < px else bx + box_w * 0.5)
+        e_line = ease_expo(u_in, 3.6)
+        p0 = (px, py)
+        p1 = (elbow_x, tip_y)
+        p2 = (attach_x, tip_y)
+        l1 = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        l2 = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+        tot_l = max(1e-4, l1 + l2)
+        cur_l = tot_l * e_line
+        if cur_l <= l1:
+            frac = cur_l / max(1e-4, l1)
+            line_pts = [p0, (lerp(p0[0], p1[0], frac), lerp(p0[1], p1[1], frac))]
+        else:
+            frac = clamp01((cur_l - l1) / max(1e-4, l2))
+            line_pts = [p0, p1, (lerp(p1[0], p2[0], frac), lerp(p1[1], p2[1], frac))]
+        line_rgb = (210, 224, 255) if (low_luma_accent and surface == "noir") else acc_rgb
+        _draw_aa_leader_line(canvas, line_pts, line_rgb, alpha)
+
+        # Draw razor-sharp 1080p high-contrast label with dark translucent scrim backing
+        scrim_a = 224 if surface == "noir" else 232
+        card = Image.new("RGBA", (int(box_w), int(box_h)), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(card)
+        cd.rounded_rectangle(
+            [0, 0, int(box_w) - 1, int(box_h) - 1],
+            radius=8,
+            fill=(10, 11, 15, scrim_a),
+            outline=(255, 255, 255, 48),
+            width=1,
+        )
+        # 4px vertical accent marker on the anchor-facing edge
+        if bx >= px:
+            cd.rectangle([0, 8, 4, int(box_h) - 9], fill=(*acc_rgb, 255))
+        else:
+            cd.rectangle([int(box_w) - 5, 8, int(box_w) - 1, int(box_h) - 9], fill=(*acc_rgb, 255))
+
+        ty_cursor = pad_y
+        if kicker:
+            cd.text((pad_x - kb[0], ty_cursor - kb[1]), kicker, fill=(182, 188, 200, 242), font=f_mono)
+            ty_cursor += kh + k_gap
+        if title:
+            t_top = ty_cursor + (main_h - th) // 2
+            cd.text((pad_x - tb[0], t_top - tb[1]), title, fill=(255, 255, 255, 255), font=f_title)
+        if value:
+            vx = pad_x + tw + gap_tv
+            v_top = ty_cursor + (main_h - v_box_h) // 2
+            if low_luma_accent:
+                cd.rounded_rectangle(
+                    [vx, v_top, vx + v_box_w - 1, v_top + v_box_h - 1],
+                    radius=6,
+                    fill=(*acc_rgb, 255),
+                )
+                cd.text((vx + v_bpx - vb[0], v_top + v_bpy - vb[1]), value, fill=(255, 255, 255, 255), font=f_val)
+            else:
+                cd.text((vx - vb[0], v_top - vb[1]), value, fill=(*acc_rgb, 255), font=f_val)
+
+        if alpha < 0.99:
+            card.putalpha(card.split()[3].point(lambda p: int(p * alpha)))
+        canvas.alpha_composite(card, (int(round(bx)), int(round(by))))
+
+        box_rect = (float(bx), float(by), float(bx + box_w), float(by + box_h))
+        placed_rects.append(box_rect)
+        drawn_meta.append({
+            "pin": str(pin_name),
+            "px": float(px),
+            "py": float(py),
+            "box": box_rect,
+            "side": side,
+        })
+
+    return drawn_meta
+
+
+def apply_hidden_cut_frame(
+    frame_bgr: np.ndarray,
+    t: float,
+    cut_events: Optional[List[dict]],
+    fps: float = 30.0,
+) -> np.ndarray:
+    """Apply clean 1-3 frame optical 'flash_white' or 'tilt_black' transition curve
+    centered on `ev['t']` for Python compositors consuming `camera_manifest.json` `cut_events`."""
+    if not cut_events:
+        return frame_bgr
+    fps_f = max(1.0, float(fps))
+    t_f = float(t)
+    out = frame_bgr
+    for ev in cut_events:
+        if not isinstance(ev, dict) or "t" not in ev:
+            continue
+        kind = str(ev.get("kind", "")).lower()
+        if kind not in ("flash_white", "white_flash", "tilt_black", "black_dip"):
+            continue
+        t_ev = float(ev["t"])
+        if "frames" in ev:
+            span = max(1.0, float(ev["frames"])) / fps_f
+        elif "dur" in ev:
+            span = max(1.0 / fps_f, float(ev["dur"]))
+        else:
+            span = 3.2 / fps_f
+        half = 0.5 * span
+        dt = abs(t_f - t_ev)
+        if dt >= half:
+            continue
+        strength = clamp01(float(ev.get("strength", 1.0)))
+        k = (math.cos((dt / half) * math.pi * 0.5) ** 2) * strength
+        if k <= 0.005:
+            continue
+        work = out.astype(np.float32)
+        if kind in ("flash_white", "white_flash"):
+            work = work + (255.0 - work) * k
+        else:
+            blur_h = int(round(math.sin((dt / half) * math.pi) * 14.0)) | 1
+            if blur_h >= 3 and k < 0.92:
+                ker = np.zeros((blur_h, 1), dtype=np.float32)
+                ker[:, 0] = 1.0 / blur_h
+                work = cv2.filter2D(work, -1, ker)
+            work = work * (1.0 - k)
+        out = np.clip(work, 0, 255).astype(frame_bgr.dtype)
     return out

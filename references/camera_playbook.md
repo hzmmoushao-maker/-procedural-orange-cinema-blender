@@ -1,99 +1,99 @@
-# True Film Cinematography (3D Auto-Framing + 2.5D Spatial Z-Dive), Mandatory 3D Hook & Dynamic AI Camera Playbook (`v7.0.0`)
+# Unified Cinematography & Camera Playbook (`v8.0.0`)
 
-You are **shooting a high-retention, film-grade 4-scene visual cinema piece**, NOT flipping flat horizontal PowerPoint slides!
-**HARD-BLOCKED BY AUTOMATED COMPILER/AUDITOR GATES**:
-- **Blind 3D coordinate guessing that clips/drops hero objects off-screen**: ALWAYS use **`rig.add_frame_subject(...)`** / **`rig.add_follow_object(...)`** and pass **`rig.bake(..., strict_sightlines=True, strict_framing=True)`** (`[SIGHTLINE_PASS]` + `[FRAMING_PASS]`!).
-- **1D Horizontal 2.5D Conveyor Pans (`x += 2100, y = 540, zoom = 1.05, focusZ = 0`)**: Hard-rejected by **`scripts/audit_stage_25d.py`**! Mix **`addZCorridorDive`**, **`addOcclusionWipe`**, **`addShotSizePunch`** (`WIDE 0.80x ↔ CLOSEUP 1.65x ↔ EXTREME_CLOSE 2.02x`), **`addCraneVertical`**, **`addDiagonalArc`**, and **`addRackFocusBeat`** (`|ΔfocusZ| >= 120`)!
-- **Static/Locked-Off Flow AI Video Prompts**: Banned (`static camera`, `locked-off`, `freezes mid-step`, `subtle slow push-in` auto-flagged in storyboard!). Every Omni 1.2 Flash I2V prompt MUST choreograph bold dynamic camera motion (FPV swoop, low-angle crane surge, rapid tracking whip, dolly-orbit w/ foreground parallax occlusion) + shot-size change + exit momentum!
-- **IP-Masked Static Frames & Premature Text Spoilers**: Hard-rejected by **`audit_stage_25d.py`** (pre-render, hides IP + subtitles!) AND **`audit_voxel_cinema.py`** (post-render Dual-Channel IP-Masked 2.0s freeze + 3.0s structural stagnation!).
-- **Flat 2D `0–10s` Opening Hooks**: `SCENE 01` (`0–10s`, `is_hook: true`) MUST ALWAYS be a **High-Tension Blender 3D Cinema Scene** moving immediately at `t = 0.0s`!
+Single Source of Truth: [`../engine/cinema_camera.py`](../engine/cinema_camera.py) · [`../engine/voxel_engine.py`](../engine/voxel_engine.py) · [`../engine/camera_25d.js`](../engine/camera_25d.js) · [`../engine/word_sync.js`](../engine/word_sync.js) · [`../scripts/audit_stage_25d.py`](../scripts/audit_stage_25d.py) · [`../scripts/audit_voxel_cinema.py`](../scripts/audit_voxel_cinema.py).
 
 ---
 
-## 0. The Hard-Gated Spatial Cinematography Constitution (`v7.0.0`)
+## 0. Unified Cinematography Constitution (All 4 Scene Types)
 
-1. **Mandatory High-Tension 3D `0–10s` Opening Hook + Bounding-Box Framing (`SCENE 01`, `is_hook: true`)**:
-   - Frame 1 (`t = 0.0s`) opens INSIDE a bold Blender 3D world ALREADY in kinetic motion; EVERY hero station and moving prop is locked via `add_frame_subject()` / `add_follow_object()` and verified by `audit_subject_framing(strict=True)`!
-2. **Same-Color 2.5D Continuity (Spatial 3D Canvas, NEVER 1D X-Conveyor!) vs Cross-Scene Transitions**:
-   - **Within ONE Color Family (`Paper` OR `Noir`)**: Compose across X, Y, AND Z using `addZCorridorDive`, `addOcclusionWipe`, `addShotSizePunch`, `addCraneVertical`, `addDiagonalArc`, and `addRackFocusBeat` — passing `scripts/audit_stage_25d.py` 5/5 BEFORE rendering!
-   - **Across Color Families or Dimensions (`Paper ↔ Noir ↔ 3D ↔ Video`)**: Use designed transitions (`mask_wipe_transition`, `morph_zoom_transition`, `optical_whip_bridge`, `addOcclusionWipe`, Match Cut) paired with `0.15–0.30s` **J-cut / L-cut** audio breath!
-3. **2.5D Disney-12 Motion Craft + Word-Locked Zero-Spoiler Timing (`word_sync.js` + `kinetic_type.js`)**:
-   - Keep `motionBlur: true` enabled on `CinemaCamera25D`; bind every reveal to `WordSync.start()` + `applyAnticipationPop()` / `applyFollowThroughGroup()` / `applyMaskSlide()` / `applyPopStamp()` / `applyOdometer()` (strictly `visibility: hidden` before spoken cue!).
-4. **Zero-Occlusion 3D Sightlines (`audit_sightlines=True`) + Exact Frustum Framing (`audit_framing=True`) + Comma Pacing (`0.8–2.2s`)**:
-   - Every 3D Blender script passes `strict_sightlines=True` (`0` blocked rays) AND `strict_framing=True` (`0` clipped/subtitle-buried heroes), with `motion_blur_position="START"`.
+> **Director Principle**: The camera is NEVER moved just to keep pixels wiggling. Every camera action directs attention, reveals causality, or amplifies emotion.
+
+1. **Binary State Separation** (replaces all forced shot quotas and beat-rate caps):
+   - **Rock-Steady Locked Hold**: Set `breathPx = 0` in 2.5D and `breath_amp = 0`, `drift = 0` (default) in 3D whenever internal props, mechanisms, diagrams, or host actions are playing out for the viewer. Never shake or drift the camera over an active stage.
+   - **Single-Intent Monotonic Move**: Every move has one clear motivation and one clean landing point. **STRICTLY BANNED on camera**: `anticipation_burst` pullback, `overshoot_settle` bounce, forced lateral bows, and unmotivated roll wobble.
+2. **Shot-Size Semantic Grammar (Intent-Driven)**:
+   - **`WIDE`**: Reserved ONLY for scale, architectural overview, system topology, or full-structure events — never waste on a single readable plaque or small hero object.
+   - **`MEDIUM`**: 2–3 part causal interaction.
+   - **`MEDIUM_CLOSE` / `CLOSEUP`**: Readable hero signage/plaques (frame the focal plaque or mechanism itself, NOT the whole room), detail proofs, emotional pivots, and portal/transition anchors.
+3. **Mandatory `0–10s` Kinetic 3D Hook**: `SCENE 01` (`is_hook: true`) opens inside a Blender 3D world already in motivated motion at `t = 0.0s`.
 
 ---
 
-## 1. Exact Cubic-Bezier Speed-Graph Vocabulary (`SPEED_CURVES`)
+## 1. Monotonic Speed-Graph Curves (`SPEED_CURVES`)
 
-| Curve Name | Speed Profile (先慢后快 / 先快后慢) | When a Real Film Director Uses It |
+Choose curves strictly by narrative intent — smooth monotonic deceleration/acceleration with zero camera bounce or overshoot:
+
+| Curve Name | Motion Feel | When a Director Uses It |
 | :--- | :--- | :--- |
-| **`snappy_station_whip`** | **干脆爆发跃迁** `(0.72, 0, 0.20, 1.0)` | **`0.25–0.45s` high-energy one-take travel between comma stations** with lush mid-arc shutter motion blur! |
-| **`comma_push`** | **踩字果断推进 + 丝滑余韵** `(0.16, 0.88, 0.24, 1.0)` | **Comma-clause landings (`0.8–1.8s`)**: crisp initial push on the stressed word feathering into an alive hold drift! |
-| **`ease_in_out_cinema`** | **先慢 → 丝滑加速 → 温柔落定** `(0.44, 0, 0.56, 1)` | Graceful hero orbits, crane reveals, and Rack-Focus Steadicam drifts |
-| **`slow_in_fast_out`** | **先慢后快（蓄力冲刺）** `(0.68, 0, 0.90, 0.28)` | Mounting suspense, Hitchcock Vertigo Dolly-Zoom dread, accelerating straight through a 3D portal |
-| **`fast_in_slow_out`** | **先快后慢（破门长尾余韵）** `(0.12, 0.86, 0.22, 1.0)` | Emerging fast from a portal/transition and feathering into a long-tail deceleration |
-| **`dramatic_s_surge`** | **极慢起步 → 中段爆发动态 → 极慢柔刹** `(0.80, 0, 0.18, 1.0)` | Expressive dramatic arc / whip-swing between two major story subjects |
-| **`weighted_steadicam`** | **电影斯坦尼康稳重滑轨** `(0.26, 0.08, 0.28, 1.0)` | Continuous parallax gallery glides passing foreground pillars/windows |
-| **`overshoot_settle`** | **物理阻尼微过冲回正** (+4% soft head inertia) | Playful comedic beats or crisp mechanical lock-on |
-
-**MANDATORY RULE**: Every 15–30s act MUST average **`<= 2.2s` per motivated shot/comma event** (`CinemaDirectorRig.bake()` warns if `avg_beat_s > 2.8s`) and mix **>= 3 distinct Speed-Graph Curves** (`snappy_station_whip` + `comma_push` + `ease_in_out_cinema` / `slow_in_fast_out` / `fast_in_slow_out`)!
+| **`ease_in_out_cinema`** | Smooth accelerate -> gentle settle | Hero arrivals, crane reveals, and focus racks |
+| **`comma_push`** | Crisp entry -> long-tail settle | Punctuated word landings into a steady hold |
+| **`fast_in_slow_out`** | Rapid exit -> feathered deceleration | Emerging from a bridge/portal into a reveal |
+| **`slow_in_fast_out`** | Deliberate gather -> decisive push | Driving straight into a portal, plaque, or climax |
+| **`snappy_station_whip`** | Fast one-take bridge transfer | Crisp travel between distant spatial stations |
+| **`weighted_steadicam`** | Even, physical tracking momentum | Continuous parallax glides past architectural layers |
 
 ---
 
-## 2. Nine Real Film Shot Archetypes (`CinemaDirectorRig`)
+## 2. Blender 3D PCHIP One-Take, Look Kit & Hidden-Cut Bridges
 
-Every 15–30s 3D act MUST deploy **>= 4 distinct Shot Archetypes** chained seamlessly (each shot inherits the exact ending position/rotation/lens/roll of the previous shot):
+### A. Shared Look Kit & Physical World Grounding (`voxel_engine.py`)
+- **One Shared Look Kit Across All 3D Acts**: Initialize `create_look_kit(...)` once (`klein_gallery`, `klein_noir`, or Orange palettes) so tonal response, surface roughness, and lens discipline stay consistent across every cut:
+  - **`klein_noir`**: Uses **`Standard` view transform** for pure blacks and true `#0038FF` Klein Blue.
+  - **Orange palettes**: Use **`AgX - High Contrast`**.
+- **Seamless Ground & Materials**:
+  - Use `make_distance_fade_floor(...)` (pure shader fade — ZERO high-contrast B&W checkerboards, ZERO hard floating slab edges).
+  - Use matte-imperfection shaders, hide lights from camera rays and glossy reflections, build flat archival elements with `make_paper_prop(...)`, and set camera `clip_end = 1500m`.
+- **Fast EEVEE Next Default**: Render with `--engine eevee` (`motion_blur_position="START"`, zero slow 3D volumetric clouds); reserve `--engine cycles` selectively for hero stills or short openers when physical bounce light is specifically needed.
 
-1. **`add_station_hop(...)` — One-Take Comma Station Hop (`一镜到底逗号站点跃迁`, NEW v4.0.0)**:
-   - Chains a brisk `0.25–0.45s` curved Bezier transfer (`snappy_station_whip`, shutter blur + crane bank) directly into a `0.8–1.8s` motivated alive hold drift (`comma_push` + optional foreground→hero Optical Rack Focus)!
-2. **`add_dolly_along_row(...)` — Continuous Timeline / Prop-Row Parallax Glide (`沿序列视差横移`, NEW v4.0.0)**:
-   - Glides along a sequence of props, dates, or comparison pillars with `f/1.9` foreground/background bokeh and genuine horizontal/oblique parallax shear.
-3. **`add_rack_focus_drift(...)` — Optical Rack Focus (`真电影拉焦`)**:
-   - Decouples `dof.focus_distance` from the target distance! Opens tight (`48–56mm`, `f/1.8`) on an out-of-focus foreground prop/character while the background melts in creamy bokeh, then smoothly shifts optical focus (`focus_dist0 -> focus_dist1`) onto the midground hero.
-4. **`add_orbit_arc(...)` — True Spherical Polar Orbit (`大弧度圆弧环绕`)**:
-   - Moves along exact polar coordinates `(radius, az_deg, el_deg)` around the hero with subtle crane banking roll (`bank_deg = -3°..-5°`).
-5. **`add_dolly_zoom(...)` — Real Hitchcock Vertigo Dolly-Zoom (`希区柯克变焦`)**:
-   - Physically dollies backward/forward while scaling focal length by exact optical perspective: `lens(t) = base_lens * (dist(t) / dist0)`, optionally paired with `+5°..+7°` Dutch Roll on `slow_in_fast_out`.
-6. **`add_crane_reveal(...)` — 3D Bezier Technocrane Sweep (`电影大摇臂升拉`)**:
-   - Sweeps smoothly upward and outward along a curved 3D Bezier arc (`ctrl_pos`) from intimate low-angle detail into grand architectural scale.
-7. **`add_steadicam_parallax(...)` — Curved Parallax Gallery Flight (`前景遮挡视差穿行`)**:
-   - Glides along a 3-point curved 3D Bezier trajectory past foreground pillars/windows so near, mid, and far layers shear cleanly in real depth parallax.
-8. **`add_portal_plunge(...)` — Slow-In Fast-Out Portal Plunge (`先慢后快穿屏/破门`)**:
-   - Locks onto a 3D monitor glass or archway (`slow_in_fast_out`) and accelerates straight THROUGH the physical opening — zero PPT cut!
-9. **`add_match_emergence(...)` — Fast-In Slow-Out Match Emergence (`先快后慢破门展镜`)**:
-   - Exits the destination portal at matching forward velocity and coasts into a wide reveal (`fast_in_slow_out`).
+### B. Fritsch-Carlson PCHIP 5-Channel One-Take & Auto-Framing (`cinema_camera.py`)
+- **Word-Timeline Binding**: Load exact spoken cues via `wt = load_word_timeline("build/word_timeline.json")` so every camera arrival and `animate_3d_reveal(...)` lands on the exact spoken word.
+- **PCHIP One-Take & Bounding-Box Framing** (never guess blind coordinates for hero props):
+  - `rig.add_continuous_flight(waypoints, ...)` — Fritsch-Carlson 5-channel PCHIP continuous camera flight across waypoints with zero overshoot ringing.
+  - `rig.add_frame_subject(t_move0, t_move1, obj_or_names, t_hold_end=..., shot_size="MEDIUM_CLOSE", ...)` — reads Blender's evaluated world-space bounding box and lifts framing cleanly above the bottom subtitle band (`subtitle_safe_v = 0.18`).
+  - `rig.add_follow_object(t0, t1, moving_obj, shot_size="MEDIUM_CLOSE", ...)` — tracks moving 3D props cleanly to their exact resting position.
+
+### C. Segmented Multi-World Hidden-Cut Bridges & 3D-to-2D Pin Labels
+- **Hidden-Cut Bridges**: Separate distinct 3D environments cleanly without slow volumetric clouds using:
+  `rig.add_hidden_cut_bridge(t_cut, kind="mist_card"|"occluder_wipe"|"tilt_black"|"push_into_plane"|"flash_white")`.
+- **Crisp 1080p Pinned Labels**: Export `cut_events` and object `(u, v)` projections via `rig.export_manifest(out_json, pin_objects=...)`, then render razor-sharp 2D telemetry/labels via `stage2d_and_ip.draw_pinned_3d_labels(...)` — zero 3D motion blur on readable UI pins.
+
+### D. 3D Pre-Render Hard Gates (`rig.bake` + 50% Approval Stills)
+- Always run the full pre-render gate and inspect the 50% contact sheet (annotated with `s/f` timing) via `read_file` BEFORE launching a full render:
+  ```python
+  rig.bake(fps=30, total_frames=..., strict_sightlines=True, strict_framing=True, strict_motion=True)
+  rig.export_manifest("build/camera_manifest.json", pin_objects=[...])
+  rig.render_approval_stills(...)
+  ```
 
 ---
 
-## 3. Expressive Optical Grammar
-- **Camera Roll (`bank_deg` / `dutch_roll_deg`)**: Use subtle `±3°–4.5°` crane banking during curved orbits/sweeps to give physical weight, and `+5°–7°` Dutch angle ONLY for motivated tension/chaos/overload — always return cleanly to `0°` on resolution.
-- **Foreground Framing & Depth Layers**: Compose shots with **Foreground (soft bokeh)** + **Midground (razor-sharp hero)** + **Background (architectural horizon)**.
-- **Steadicam Micro-Breath**: `breath_amp=0.015–0.022` adds organic 0.4 Hz human-operator float without ever introducing distracting jitter.
+## 3. 2.5D Spatial Camera Primitives & Gate (`camera_25d.js` + `audit_stage_25d.py`)
+
+Within each same-surface 2.5D scene (`paper` or `noir`), compose across real `(x, y, z)` depth without 1D horizontal conveyor slides or drunk camera oscillation:
+
+- **Smooth PCHIP & Van Wijk-Nuij Trajectory**:
+  - `addContinuousFlight(waypoints)` — Fritsch-Carlson PCHIP + log-zoom interpolation across multi-station routes.
+  - `logZoomLerp` + **Van Wijk-Nuij straight-chord pan** — keeps simultaneous pan + zoom traveling along an optically natural straight visual chord.
+- **Semantic 2.5D Moves (Use Only When Story Requires)**:
+  - `addPathFollow(t0, t1, ...)` — follow a spatial curve, trace, or sequence cleanly.
+  - `addApertureDive(t0, t1, ...)` — dive through a physical aperture or frame into a deeper plane.
+  - `addColorFillZoom(t0, t1, ...)` — push cleanly into a solid accent or surface plane to transition.
+  - `addZCorridorDive(t0, t1, { z1, focusZ1, ... })` — fly forward in Z past foreground layers.
+  - `addOcclusionWipe(t0, t1, occluderEl, { axis, direction })` — sweep a foreground prop/word across the lens for physical occlusion.
+  - `addShotSizePunch(t0, t1, target, { shotSize, holdUntil })` — purposeful shot-size shift (`WIDE` / `MEDIUM` / `MEDIUM_CLOSE` / `CLOSEUP`).
+  - `addRackFocusBeat(t0, t1, { focusZ0, focusZ1 })` — optical focus pull across depth layers.
+  - `addHiddenCutBridge(...)` — seamless hidden-cut bridge across 2.5D worlds.
+- **Word-Locked Reveals & Mandatory Pre-Render Gate**:
+  - Bind every reveal to `WordSync.start()` / `WordSync.gateVisibility()` + `KineticType` (`visibility: hidden` until spoken cue).
+  - Pass `python3 scripts/audit_stage_25d.py <stage.html> --t0 <t0> --t1 <t1> --storyboard build/storyboard_spec.json --scene-id "<id>"` verifying: `no_drunk_camera`, `zero_early_spoiler`, `ip_free_no_dead_screen`, `font_and_framing_hygiene`, `anti_conveyor_pan`, and `storyboard_contract_match`.
 
 ---
 
-## 4. Expressive Physical Comedy, Active IP Choreography & 2.5D Continuous Life (`v3.4.0`)
+## 4. Video Camera Discipline, Cross-Scene Bridges & Audio-Visual Lock
 
-Smooth camera moves alone can still feel stiff if props and characters stay frozen! Give EVERY act unmistakable physical vitality:
-
-1. **3D Physical Comedy & Cause-and-Effect Prop Acting**:
-   - **Squash & Stretch**: Expressive characters/props slump or compress (`scale Z 0.93, X 1.05`), or hop cleanly with anticipation + landing squash (`scale Z 1.12 -> 0.92 -> 1.0`).
-   - **Parabolic Motion & Physical Impacts**: Moving tokens/objects fly on true parabolic arcs, bounce into slots with damped overshoot, strike idle props to trigger chain reactions, or trigger subtle 4–6 frame camera impact micro-shake on heavy slams!
-   - **Staggered Wave Entrances**: Multi-screen arrays, desks, or bars emerge in crisp staggered waves (`0.08–0.14s` offset) with slight overshoot settle rather than snapping on simultaneously.
-   - **High-Tension Dolly-Zooms**: For climax overload beats, push full `24mm → 56mm` Vertigo Dolly-Zoom arcs paired with `+5°..+6.5°` Dutch roll (`slow_in_fast_out`), then cleanly level back to `0°` on resolution!
-2. **Expressive Foreground 2D IP Choreography (Beyond Static Corner Swaps)**:
-   - Stay strictly inside `SAFE_16X9["ip_bay_left"]` / `["ip_bay_right"]`, but animate the host actively:
-     - `peek_edge` (playful edge peek into a surprise beat),
-     - `scale_push` (subtle forward lean on punchlines),
-     - `recoil_dodge` (timed to the exact frame of a 3D slam or overload boom!),
-     - Emotion VFX stickers (`idea`, `sweat`, `shock`, `sparkle`) synced to spoken reactions.
-3. **2.5D Editorial UI — "Settle Still, Yet Alive" (Eliminating `no_static_stalls` Without Wobble)**:
-   - Reading cards themselves MUST settle dead-still (`cubic-bezier(0.22,0.9,0.28,1)`) — NEVER apply cheap jitter to reading cards!
-   - Instead, maintain continuous visual vitality across holds (`>= 1.5s`) via **story-motivated micro-motion**:
-     - Whisper-gentle continuous 2.5D camera push (`scale 1.00 -> 1.035`),
-     - Staggered beat-by-beat item illumination (`ed-focus-dim` -> sharp),
-     - Traveling accent packets/comets along solid SVG Bezier paths,
-     - Waveform/counter progression or crisp macOS cursor clicks (tip-anchored `scale 0.85 -> 1.0`).
-4. **Long-Form (`60–120s`) Multi-Act 3D ↔ 2.5D Alternating Rhythm**:
-   - For full-length scripts (`1–2 min`, never truncate the user's VO!), alternate **Warm Micro-Voxel 3D Worlds** with **Stark Monochrome 2.5D Editorial UI Acts** bridged by **8-frame optical whip-pan match cuts** (`optical_whip_bridge`). Split each act into its own standalone script so multiple acts render in parallel!
+- **`video_real`**: Respect the footage's real camera motion — NEVER overlay fake `1.00->1.08` zoom drift. Use `VideoBackgroundPlate(..., grade="cinema_scrim")` + `draw_video_hero_statement(...)` (Mode A) OR `grade="raw"` clean proof (Mode B).
+- **`video_ai`**: Condition on a `1920x1080` IP cel-shaded (`#2A1A17`) first-frame plate (`assets/video_ai/ref_frames/`) with ONE clear monotonic camera move (no erratic wobble, no frozen static camera).
+- **Cross-Scene Transitions & Audio Lock**:
+  - Bridge across modalities (`3D ↔ Paper ↔ Noir ↔ Video`) with `mask_wipe_transition()`, `morph_zoom_transition()`, `optical_whip_bridge()`, `addOcclusionWipe()`, or `addHiddenCutBridge()`, paired with `0.15–0.30s` J-cut / L-cut audio overlap.
+  - Mix 4-stem peak-aligned audio (`scripts/audio_upbeat_mix.py` `--bgm-wav` / `--style minimal_pulse|bouncy_funk`, `--beds-json`, `--hits-json` `align="peak"`, `-14.0 LUFS / <= -1.0 dBTP`).
+  - Verify final output via `scripts/audit_voxel_cinema.py --cut-times-json <cuts.json> --contact-sheet build/stills/final_025s_qa.png` and inspect the `0.25s` contact sheet before delivery.

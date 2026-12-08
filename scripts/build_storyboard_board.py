@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Minimal Obsidian Frosted-Glass Director Storyboard Workspace (v7.0.0).
+"""Minimal Obsidian Frosted-Glass Director Storyboard & Playable VO Animatic Workspace (v8.0.0).
 
-Replaces noisy rainbow neon cards & giant text walls with a calm, museum-grade obsidian monochrome studio UI:
-  - Neutral obsidian ground (`#0d0e0e`), frosted dark glass (`rgba(46,47,46,0.44)` + `blur(18px)`),
-    ultra-fine `1px rgba(228,228,222,0.11)` hairlines, warm silver-white text (`#ecece9`),
-    restrained champagne-gold indices (`#e6cf98`), and tiny `6px` status dots (ZERO rainbow left bars, ZERO emoji spam!).
-  - Floating Capsule Topbar (`故事板 Storyboard` · `资产库 Assets` · `工业规范 Craft`) + proportional Visual Timeline Ribbon.
-  - Visual-First Gallery Rows (`One Row = One Scene = One Modality`): large crisp 16:9 keyframes / AI first-frame plates
-    take center stage; clicking any scene slides open a frosted-glass Right Inspector Drawer with verbatim script copy,
-    exact camera/transition contract, per-scene asset inventory, and one-click copyable Dynamic-Camera Flow AI prompts
-    (with built-in static-camera prompt lint warnings!).
-  - Supports Step 1 (`stage: "step1_blueprint"`) -> Step 2 (`stage: "step2_visuals"`) evolving workflow,
-    `390px` Smartphone Legibility toggle, Click-to-Zoom Lightbox, and ZERO `vh` units for universal preview compatibility!
+Supports seamless Step 1 -> Step 2 workflow with ZERO `vh` units and 100% backward compatibility:
+  - Per-scene & per-beat narrative blueprint fields:
+      * `visual_enactment`  (画面怎么演 / 静音能否看懂)
+      * `camera_intent`     (镜头为何锁停或运动)
+      * `transition_bridge` (暗切/几何转场桥)
+    Displayed as compact 1-line narrative cues directly under scenes/frames AND in full in the Inspector Drawer.
+  - Built-In Playable VO Animatic Dock (activated whenever `vo_audio` is provided in spec):
+      * Real `<audio>` player + Play/Pause + scrubbable progress bar + live synced timecode + live word-by-word
+        highlighted subtitle strip (`word_timeline` / `word_timeline_json`).
+      * Step 1 (`step1_blueprint`): live-syncs active scene row & timeline segment + displays live Director Cue Card.
+      * Step 2 (`step2_visuals`): upgrades into a 16:9 Playable Animatic Player rendering the active beat's real
+        keyframe / AI ref plate with subtle simulated camera pan/zoom matching `camera_intent`!
+  - Refined `STATIC_CAM_PAT`: flags dead AI camera prompts (`static camera`, `locked-off`, `fixed shot`,
+    `fixed camera`, `stationary camera`, `freezes mid-step`, `no camera movement`) without false-warning calm
+    single-intent cinema moves like `smooth steady push-in`.
 
 Usage:
   python3 scripts/build_storyboard_board.py --spec build/storyboard_spec.json --out build/storyboard_board.html [--open]
@@ -27,11 +31,12 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import List, Tuple
 from PIL import Image
 
 
 STATIC_CAM_PAT = re.compile(
-    r"\b(static camera|locked[- ]off|fixed shot|fixed camera|stationary camera|freezes mid[- ]step|subtle slow push[- ]in|slow gentle push[- ]in|no camera movement)\b",
+    r"\b(static camera|locked[- ]off|fixed shot|fixed camera|stationary camera|freezes mid[- ]step|no camera movement)\b",
     re.I,
 )
 
@@ -67,6 +72,54 @@ def _resolve_img(raw_img: str, base_dir: Path, max_w: int = 840) -> str:
         return encode_thumb(p, max_w=max_w)
     except Exception:
         return ""
+
+
+def _resolve_audio_uri(raw_audio: str, base_dir: Path) -> str:
+    raw = str(raw_audio or "").strip()
+    if not raw:
+        return ""
+    if raw.startswith(("http://", "https://", "file://", "data:")):
+        return raw
+    p = Path(raw)
+    if not p.is_absolute():
+        p = (base_dir / p).resolve()
+    else:
+        p = p.resolve()
+    return p.as_uri()
+
+
+def _load_word_timeline(spec: dict, base_dir: Path) -> List[dict]:
+    raw_tl = spec.get("word_timeline")
+    if raw_tl is None and spec.get("word_timeline_json"):
+        tl_path = Path(str(spec["word_timeline_json"]))
+        if not tl_path.is_absolute():
+            tl_path = base_dir / tl_path
+        if tl_path.exists() and tl_path.is_file():
+            try:
+                raw_tl = json.loads(tl_path.read_text(encoding="utf-8"))
+            except Exception:
+                raw_tl = None
+    if isinstance(raw_tl, dict):
+        items = raw_tl.get("words") or raw_tl.get("segments") or []
+    elif isinstance(raw_tl, list):
+        items = raw_tl
+    else:
+        items = []
+
+    out: List[dict] = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        w = str(it.get("word", it.get("text", it.get("w", "")))).strip()
+        if not w:
+            continue
+        try:
+            st = float(it.get("start", it.get("s", 0.0)) or 0.0)
+            en = float(it.get("end", it.get("e", st + 0.18)) or (st + 0.18))
+            out.append({"w": w, "s": round(st, 3), "e": round(max(st + 0.02, en), 3)})
+        except Exception:
+            continue
+    return out
 
 
 def _safe_json(obj) -> str:
@@ -122,6 +175,40 @@ def _parse_duration_s(time_str: str) -> float:
     return 10.0
 
 
+def _parse_time_span_s(time_str: str, fallback_t0: float, fallback_dur: float = 10.0) -> Tuple[float, float]:
+    nums = re.findall(r"(\d+(?:\.\d+)?)\s*s", str(time_str or ""))
+    if len(nums) >= 2:
+        try:
+            a, b = float(nums[0]), float(nums[1])
+            if b > a:
+                return round(a, 3), round(b, 3)
+        except Exception:
+            pass
+    mmss = re.findall(r"(\d+):(\d+(?:\.\d+)?)", str(time_str or ""))
+    if len(mmss) >= 2:
+        try:
+            t0 = int(mmss[0][0]) * 60 + float(mmss[0][1])
+            t1 = int(mmss[1][0]) * 60 + float(mmss[1][1])
+            if t1 > t0:
+                return round(t0, 3), round(t1, 3)
+        except Exception:
+            pass
+    return round(fallback_t0, 3), round(fallback_t0 + max(0.5, fallback_dur), 3)
+
+
+def _parse_point_time_s(t_val, fallback_t: float) -> float:
+    if isinstance(t_val, (int, float)):
+        return round(float(t_val), 3)
+    s = str(t_val or "").strip()
+    mmss = re.search(r"(\d+):(\d+(?:\.\d+)?)", s)
+    if mmss:
+        return round(int(mmss.group(1)) * 60 + float(mmss.group(2)), 3)
+    num = re.search(r"(\d+(?:\.\d+)?)", s)
+    if num:
+        return round(float(num.group(1)), 3)
+    return round(fallback_t, 3)
+
+
 def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_abs_path: str = "") -> str:
     stage = str(spec.get("stage", "step2_visuals")).strip().lower()
     if stage not in ("step1_blueprint", "step2_visuals"):
@@ -137,7 +224,10 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
     badges = spec.get("badges", [])
     standards = spec.get("production_standards", [])
 
-    # Custom IP + 4-state lip-sync QA strip
+    vo_audio_raw = str(spec.get("vo_audio", "") or "").strip()
+    vo_audio_uri = _resolve_audio_uri(vo_audio_raw, base_dir)
+    word_timeline = _load_word_timeline(spec, base_dir)
+
     custom_ip_raw = spec.get("custom_ip") or None
     custom_ip_out = None
     if isinstance(custom_ip_raw, dict):
@@ -158,7 +248,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
                 "qa_lipsync_img": qa_uri,
             }
 
-    # Global 2D visual props
     props_out = []
     for pr in spec.get("props_2d", []):
         props_out.append({
@@ -172,16 +261,23 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
     scenes_out = []
     total_kf = 0
     asset_counts = {"ready": 0, "to_generate": 0, "to_fetch": 0, "user_drop": 0}
+    cursor_t = 0.0
 
     for sc in spec.get("scenes", []):
         st = _infer_scene_type(sc)
-        frames_out = []
+        dur_s = _parse_duration_s(sc.get("time", ""))
+        t0_s, t1_s = _parse_time_span_s(sc.get("time", ""), fallback_t0=cursor_t, fallback_dur=dur_s)
+        cursor_t = max(cursor_t, t1_s)
+
         raw_frames = sc.get("frames") or sc.get("beats") or []
-        for fr in raw_frames:
+        frames_out = []
+        for f_idx, fr in enumerate(raw_frames):
             total_kf += 1
+            fb_t = t0_s + (t1_s - t0_s) * (f_idx / max(1, len(raw_frames)))
             frames_out.append({
                 "id": fr.get("id", f"KF {total_kf:02d}"),
-                "t": fr.get("t", "00.0s"),
+                "t": fr.get("t", f"{fb_t:.1f}s"),
+                "t_s": _parse_point_time_s(fr.get("t_s", fr.get("t", fb_t)), fb_t),
                 "img": _resolve_img(str(fr.get("image", "")), base_dir, max_w=thumb_w),
                 "clause": fr.get("clause", ""),
                 "shot_size": fr.get("shot_size", ""),
@@ -190,6 +286,9 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
                 "props": fr.get("props", ""),
                 "dof": fr.get("dof", ""),
                 "ip": fr.get("ip", ""),
+                "visual_enactment": str(fr.get("visual_enactment", "") or "").strip(),
+                "camera_intent": str(fr.get("camera_intent", "") or "").strip(),
+                "transition_bridge": str(fr.get("transition_bridge", "") or "").strip(),
             })
 
         assets_out = []
@@ -241,13 +340,18 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
             "scene_type": st,
             "is_hook": bool(sc.get("is_hook", False)),
             "title": sc.get("title", ""),
-            "time": sc.get("time", ""),
-            "duration_s": _parse_duration_s(sc.get("time", "")),
+            "time": sc.get("time", f"{t0_s:05.2f}s - {t1_s:05.2f}s"),
+            "t0_s": t0_s,
+            "t1_s": t1_s,
+            "duration_s": round(max(0.2, t1_s - t0_s), 2),
             "script_text": script_text,
             "camera_continuity": sc.get("camera_continuity", ""),
             "transition_out": sc.get("transition_out", "Designed Transition →"),
             "summary": sc.get("summary", ""),
             "sightline": sc.get("sightline", ""),
+            "visual_enactment": str(sc.get("visual_enactment", "") or "").strip(),
+            "camera_intent": str(sc.get("camera_intent", "") or "").strip(),
+            "transition_bridge": str(sc.get("transition_bridge", "") or "").strip(),
             "assets": assets_out,
             "plan_3d": sc.get("plan_3d") or None,
             "video_plan": vplan_out,
@@ -299,7 +403,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   button {{ font: inherit; color: inherit; cursor: pointer; }}
   code {{ font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2); }}
 
-  /* Subtle ambient studio glow (neutral silver-grey, zero rainbow clutter) */
   body::before {{
     content: "";
     position: fixed; inset: 0; pointer-events: none; z-index: 0;
@@ -317,7 +420,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 18px 48px rgba(0, 0, 0, 0.34);
   }}
 
-  /* Top Floating Capsule Bar */
   .topbar {{
     position: sticky; top: 0; z-index: 40;
     display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
@@ -373,7 +475,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   .pill-btn:hover {{ color: var(--text); border-color: var(--line-2); }}
   .pill-btn.active {{ color: var(--text); border-color: rgba(230, 207, 152, 0.45); background: rgba(230, 207, 152, 0.08); }}
 
-  /* Main Container */
   .shell {{
     position: relative; z-index: 1;
     max-width: 1560px; margin: 0 auto;
@@ -382,7 +483,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   }}
   @media (max-width: 760px) {{ .shell {{ padding: 14px 14px 48px; }} }}
 
-  /* Quiet Overview Strip: Stepper + Proportional Timeline Ribbon + Filters */
   .overview-bar {{
     padding: 14px 18px;
     display: flex; flex-direction: column; gap: 12px;
@@ -403,7 +503,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   .dot-accent {{ background: var(--accent); }}
   .stat-pair {{ display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 11px; color: var(--text-2); }}
 
-  /* Proportional Visual Timeline Ribbon */
   .timeline-ribbon {{
     display: flex; gap: 4px; width: 100%; height: 38px;
   }}
@@ -415,6 +514,11 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   }}
   .tl-seg:hover {{ border-color: var(--line-2); background: rgba(255, 255, 255, 0.06); }}
   .tl-seg.is-hook {{ border-color: rgba(242, 81, 20, 0.42); }}
+  .tl-seg.is-playing {{
+    border-color: var(--accent);
+    background: rgba(242, 81, 20, 0.14);
+    box-shadow: 0 0 0 1px rgba(242, 81, 20, 0.32);
+  }}
   .tl-seg .tl-idx {{ font-family: var(--font-mono); font-size: 10px; color: var(--gold); line-height: 1.1; }}
   .tl-seg .tl-kind {{ font-size: 10.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }}
 
@@ -427,18 +531,123 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   .f-chip:hover {{ color: var(--text); }}
   .f-chip.active {{ color: var(--text); border-color: var(--line-2); background: rgba(255, 255, 255, 0.05); }}
 
-  /* Views */
+  /* Playable VO Animatic Dock (v8.0.0 — Zero vh units!) */
+  .animatic-dock {{
+    padding: 14px 18px;
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    border-color: rgba(230, 207, 152, 0.24);
+  }}
+  .animatic-dock.enabled {{ display: flex; }}
+  .vo-controls {{
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  }}
+  .vo-play-btn {{
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 32px; padding: 0 14px; border-radius: 999px;
+    border: 1px solid rgba(242, 81, 20, 0.55);
+    background: rgba(242, 81, 20, 0.16);
+    color: var(--text); font-size: 12px; font-weight: 600;
+    transition: all 0.15s ease;
+  }}
+  .vo-play-btn:hover {{ background: rgba(242, 81, 20, 0.28); }}
+  .vo-time {{ font-family: var(--font-mono); font-size: 11.5px; color: var(--gold); min-width: 112px; }}
+  .vo-seek {{
+    flex: 1; min-width: 160px; height: 5px;
+    accent-color: var(--accent); cursor: pointer;
+  }}
+  .vo-badge {{
+    font-family: var(--font-mono); font-size: 11px; color: var(--text-2);
+    padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-2);
+    background: rgba(255, 255, 255, 0.03);
+  }}
+  .animatic-body {{
+    display: grid; grid-template-columns: 1fr; gap: 14px; align-items: stretch;
+  }}
+  .animatic-body.with-stage {{
+    grid-template-columns: minmax(320px, 500px) 1fr;
+  }}
+  @media (max-width: 920px) {{ .animatic-body.with-stage {{ grid-template-columns: 1fr; }} }}
+  .animatic-stage {{
+    position: relative; width: 100%; aspect-ratio: 16 / 9;
+    border-radius: 11px; overflow: hidden;
+    background: #08090c; border: 1px solid var(--line-2);
+    display: flex; align-items: center; justify-content: center;
+  }}
+  .animatic-stage-img {{
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transition: transform 0.24s ease-out;
+    will-change: transform;
+  }}
+  .animatic-stage-sub {{
+    position: absolute; left: 12px; right: 12px; bottom: 10px;
+    padding: 6px 12px; border-radius: 8px;
+    background: rgba(8, 9, 12, 0.78); border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 13px; text-align: center; color: var(--text);
+  }}
+  .animatic-cue-card {{
+    padding: 12px 14px; border-radius: 11px;
+    background: rgba(13, 14, 14, 0.65); border: 1px solid var(--line);
+    display: flex; flex-direction: column; justify-content: center; gap: 9px;
+  }}
+  .vo-sub-strip {{
+    font-size: 14px; line-height: 1.65; color: var(--text-2);
+    padding: 8px 10px; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line);
+    min-height: 44px;
+  }}
+  .vo-w {{ transition: color 0.08s ease; }}
+  .vo-w.spoken {{ color: var(--text); }}
+  .vo-w.active {{
+    color: var(--accent); font-weight: 700;
+    text-decoration: underline; text-underline-offset: 3px;
+  }}
+  .cue-grid {{
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px;
+  }}
+  .cue-cell {{
+    padding: 7px 10px; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 2px;
+  }}
+  .cue-cell b {{ font-family: var(--font-mono); font-size: 10px; color: var(--gold); letter-spacing: 0.06em; }}
+  .cue-cell span {{ font-size: 12px; color: var(--text); }}
+
+  /* Compact 1-line narrative bar directly under scene & frame */
+  .narrative-line {{
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 5px 10px; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line);
+    font-size: 11.5px; color: var(--text-2);
+    overflow: hidden;
+  }}
+  .narr-item {{
+    display: inline-flex; align-items: center; gap: 5px;
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }}
+  .narr-item b {{ font-family: var(--font-mono); font-size: 10px; color: var(--gold); flex-shrink: 0; }}
+  .kf-narr {{
+    font-size: 10.8px; color: var(--text-2);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    padding-top: 2px; border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }}
+  .kf-narr b {{ font-family: var(--font-mono); font-size: 9.8px; color: var(--gold); margin-right: 4px; }}
+
   .view-panel {{ display: none; flex-direction: column; gap: 16px; }}
   .view-panel.active {{ display: flex; }}
 
-  /* Scene Row: Quiet Monochrome Obsidian Glass, Visuals First */
   .scene-card {{
     padding: 18px 20px;
     display: flex; flex-direction: column; gap: 14px;
-    transition: border-color 0.16s ease;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
   }}
   .scene-card:hover {{ border-color: var(--line-2); }}
   .scene-card.is-hook {{ border-color: rgba(230, 207, 152, 0.28); }}
+  .scene-card.is-playing {{
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(242, 81, 20, 0.35), 0 18px 48px rgba(0, 0, 0, 0.42);
+  }}
   .scene-card.hidden-by-filter {{ display: none; }}
 
   .sc-head {{
@@ -467,14 +676,12 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   }}
   .inspect-btn:hover {{ border-color: var(--gold); color: var(--gold); }}
 
-  /* Quiet 1-2 line script excerpt (full text lives cleanly in Inspector Drawer!) */
   .sc-excerpt {{
     font-size: 12.5px; color: var(--text-2);
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     padding-left: 10px; border-left: 2px solid var(--line-2);
   }}
 
-  /* Large Crisp 16:9 Keyframe Visual Grid (fits 4-up cleanly on 1440px+ desktop!) */
   .kf-grid {{
     display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: 13px;
   }}
@@ -512,7 +719,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   .kf-clause {{ font-size: 13px; font-weight: 560; color: var(--text); }}
   .kf-motion {{ font-family: var(--font-mono); font-size: 11px; color: var(--text-2); }}
 
-  /* Clean Inline Strip for 3D Plan or Video AI First-Frame Plate + Prompt */
   .media-split {{
     display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 14px; align-items: stretch;
   }}
@@ -563,7 +769,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   .plan-k {{ font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }}
   .plan-v {{ font-size: 12.5px; color: var(--text); }}
 
-  /* Quiet Compact Asset Dots Footer on Scene Card */
   .sc-foot {{
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
     padding-top: 8px; border-top: 1px solid var(--line);
@@ -577,7 +782,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   .ast-mini:hover {{ color: var(--text); }}
   .ast-mini img {{ width: 22px; height: 22px; border-radius: 4px; object-fit: contain; background: #ececeb; border: 1px solid var(--line); }}
 
-  /* Dedicated Assets & Craft Views */
   .section-block {{ padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }}
   .eyebrow {{ font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.18em; color: var(--gold); text-transform: uppercase; }}
   .asset-gallery {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 12px; }}
@@ -596,14 +800,13 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   .std-card b {{ font-family: var(--font-mono); font-size: 11px; color: var(--gold); letter-spacing: 0.06em; }}
   .std-card p {{ font-size: 12.5px; color: var(--text-2); }}
 
-  /* Right-Side Frosted Glass Inspector Drawer */
   .drawer-backdrop {{
     display: none; position: fixed; inset: 0; z-index: 70;
     background: rgba(5, 6, 6, 0.54);
   }}
   .drawer-backdrop.open {{ display: block; }}
   .inspector-drawer {{
-    position: fixed; top: 14px; right: 14px; bottom: 14px; width: 490px; max-width: calc(100% - 28px);
+    position: fixed; top: 14px; right: 14px; bottom: 14px; width: 500px; max-width: calc(100% - 28px);
     z-index: 80; display: none; flex-direction: column; overflow: hidden;
   }}
   .inspector-drawer.open {{ display: flex; }}
@@ -629,7 +832,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   .drawer-ast.clickable:hover {{ border-color: var(--line-2); }}
   .drawer-ast img {{ width: 64px; height: 52px; object-fit: contain; background: #ececeb; border-radius: 5px; flex-shrink: 0; }}
 
-  /* Lightbox Modal (ZERO vh units!) */
   .modal-bg {{
     display: none; position: fixed; inset: 0; z-index: 95;
     background: rgba(6, 7, 7, 0.88);
@@ -648,7 +850,7 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
 <body>
 <header class="topbar">
   <div class="brand">
-    <div class="brand-mark">V7</div>
+    <div class="brand-mark">V8</div>
     <div class="brand-text">
       <div class="brand-title">{safe_title}</div>
       <div class="brand-sub"><b>{step_label}</b> · {len(scenes_out)} 幕 · {total_kf} 分镜节拍</div>
@@ -665,7 +867,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
 </header>
 
 <main class="shell" id="sbWrap">
-  <!-- Compact Overview & Proportional Timeline -->
   <section class="glass overview-bar">
     <div class="overview-top">
       <div class="meta-line">
@@ -688,17 +889,37 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
     <div class="timeline-ribbon" id="timelineRibbon"></div>
   </section>
 
-  <!-- VIEW 1: Visual-First Storyboard Gallery -->
+  <!-- Playable VO Animatic Dock (shown automatically when vo_audio is provided!) -->
+  <section class="glass animatic-dock" id="voAnimaticDock">
+    <audio id="voAudio" preload="metadata"></audio>
+    <div class="vo-controls">
+      <button class="vo-play-btn" id="voPlayBtn" onclick="toggleVoPlay()">▶ 播放配音预演</button>
+      <span class="vo-time" id="voTimeReadout">00:00.0 / 00:00.0</span>
+      <input type="range" class="vo-seek" id="voSeek" min="0" max="100" step="0.02" value="0" />
+      <span class="vo-badge" id="voActiveBadge">SCENE 01</span>
+      <button class="pill-btn" id="voRateBtn" onclick="cycleVoRate()">1.0x</button>
+    </div>
+    <div class="animatic-body" id="voAnimaticBody">
+      <div class="animatic-stage" id="voStageFrame" style="display:none;">
+        <img id="voStageImg" class="animatic-stage-img" src="" alt="Animatic Beat Preview" />
+        <div class="plate-empty" id="voStageEmpty">等待本幕定妆关键帧图像</div>
+        <span class="kf-shot-tag" id="voStageShotTag"></span>
+        <span class="kf-t-tag" id="voStageMotionTag"></span>
+        <div class="animatic-stage-sub" id="voStageSub"></div>
+      </div>
+      <div class="animatic-cue-card" id="voCuePanel">
+        <div class="eyebrow" id="voCueEyebrow">LIVE VO SYNC · 实时口播节拍同步</div>
+        <div class="vo-sub-strip" id="voSubStrip"></div>
+        <div class="cue-grid" id="voCueGrid"></div>
+      </div>
+    </div>
+  </section>
+
   <section class="view-panel active" id="view-board"></section>
-
-  <!-- VIEW 2: Unified Asset Studio (Custom IP + 2D Props + Per-Scene Inventory) -->
   <section class="view-panel" id="view-assets"></section>
-
-  <!-- VIEW 3: 9-Point Pro Animation Standards -->
   <section class="view-panel" id="view-craft"></section>
 </main>
 
-<!-- Frosted Glass Right Inspector Drawer -->
 <div class="drawer-backdrop" id="drawerBg" onclick="closeDrawer()"></div>
 <aside class="glass inspector-drawer" id="inspectorDrawer">
   <div class="drawer-head">
@@ -711,7 +932,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   <div class="drawer-body" id="drBody"></div>
 </aside>
 
-<!-- Click-to-Zoom Lightbox -->
 <div class="modal-bg" id="modalBg" onclick="if(event.target===this) closeModal()">
   <div class="modal-box">
     <img id="mImg" src="" alt="" />
@@ -734,9 +954,18 @@ const STANDARDS = {_safe_json(standards)};
 const CUSTOM_IP = {_safe_json(custom_ip_out)};
 const PROPS_2D = {_safe_json(props_out)};
 const SCENES = {_safe_json(scenes_out)};
+const VO_AUDIO_URL = {_safe_json(vo_audio_uri)};
+const WORD_TIMELINE = {_safe_json(word_timeline)};
 
 function esc(v) {{
   return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}}
+
+function fmtTime(sec) {{
+  const s = Math.max(0, Number(sec || 0));
+  const m = Math.floor(s / 60);
+  const rem = (s - m * 60).toFixed(1).padStart(4, '0');
+  return String(m).padStart(2, '0') + ':' + rem;
 }}
 
 const TYPE_META = {{
@@ -757,10 +986,14 @@ const STATUS_META = {{
 
 // 1. Render Proportional Timeline Ribbon
 const ribbon = document.getElementById('timelineRibbon');
-const totalDur = SCENES.reduce((acc, s) => acc + Math.max(2, s.duration_s || 8), 0) || 1;
+const totalDur = SCENES.reduce((acc, s) => Math.max(acc, s.t1_s || 0), 0)
+  || SCENES.reduce((acc, s) => acc + Math.max(2, s.duration_s || 8), 0)
+  || 1;
+
 SCENES.forEach((sc, si) => {{
   const tm = TYPE_META[sc.scene_type] || TYPE_META['2d_noir'];
   const seg = document.createElement('div');
+  seg.id = `tl_seg_${{si}}`;
   seg.className = `tl-seg${{sc.is_hook ? ' is-hook' : ''}}`;
   seg.style.flex = String(Math.max(2, sc.duration_s || 8));
   seg.title = `${{sc.id}} · ${{sc.title}} (${{sc.time}})`;
@@ -769,6 +1002,7 @@ SCENES.forEach((sc, si) => {{
     switchView('board', document.querySelector('.nav-pills button[data-view="board"]'));
     const card = document.getElementById(`scene_card_${{si}}`);
     if (card) card.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+    if (VO_AUDIO_URL) seekToScene(si);
     openDrawer(si);
   }};
   ribbon.appendChild(seg);
@@ -787,7 +1021,6 @@ SCENES.forEach((sc, si) => {{
   const isAi = sc.scene_type === 'video_ai';
   const hookSuffix = sc.is_hook ? (is3d ? ' · HOOK 0-10s 3D 高张力' : ' · HOOK 0-10s') : '';
 
-  // Primary visual body: keyframes OR 16:9 AI ref plate + dynamic prompt OR clean 3D blueprint
   let mainVisualHtml = '';
   if (isAi && sc.video_plan) {{
     const v = sc.video_plan;
@@ -833,7 +1066,13 @@ SCENES.forEach((sc, si) => {{
     const compact = !hasDistinctFrameImg;
     mainVisualHtml += `
       <div class="kf-grid${{compact ? ' compact' : ''}}">
-        ${{sc.frames.map((f, fi) => `
+        ${{sc.frames.map((f, fi) => {{
+          const fNarr = [
+            f.visual_enactment ? `<b>演</b>${{esc(f.visual_enactment)}}` : '',
+            f.camera_intent ? `<b>镜</b>${{esc(f.camera_intent)}}` : '',
+            f.transition_bridge ? `<b>桥</b>${{esc(f.transition_bridge)}}` : '',
+          ].filter(Boolean).join(' · ');
+          return `
           <div class="kf-tile" onclick="openModal(${{si}}, ${{fi}})">
             ${{!compact ? `
               <div class="kf-media">
@@ -846,12 +1085,21 @@ SCENES.forEach((sc, si) => {{
               ${{compact ? `<div class="kf-top-inline"><b>${{esc(f.shot_size || f.id)}}</b><span>${{esc(f.t)}}</span></div>` : ''}}
               <div class="kf-clause">${{esc(f.clause)}}</div>
               ${{f.motion ? `<div class="kf-motion">${{esc(f.motion)}}</div>` : ''}}
+              ${{fNarr ? `<div class="kf-narr">${{fNarr}}</div>` : ''}}
             </div>
           </div>
-        `).join('')}}
+          `;
+        }}).join('')}}
       </div>
     `;
   }}
+
+  const scNarrParts = [
+    sc.visual_enactment ? `<span class="narr-item"><b>画面演出</b>${{esc(sc.visual_enactment)}}</span>` : '',
+    sc.camera_intent ? `<span class="narr-item"><b>运镜意图</b>${{esc(sc.camera_intent)}}</span>` : '',
+    sc.transition_bridge ? `<span class="narr-item"><b>转场桥</b>${{esc(sc.transition_bridge)}}</span>` : '',
+  ].filter(Boolean);
+  const scNarrHtml = scNarrParts.length ? `<div class="narrative-line">${{scNarrParts.join('')}}</div>` : '';
 
   const astChips = (sc.assets || []).map((a, ai) => {{
     const sm = STATUS_META[a.status] || STATUS_META.to_generate;
@@ -874,10 +1122,12 @@ SCENES.forEach((sc, si) => {{
       </div>
       <div class="sc-head-right">
         <span class="sc-trans">${{esc(sc.transition_out)}}</span>
+        ${{VO_AUDIO_URL ? `<button class="inspect-btn" onclick="seekToScene(${{si}})">▶ 试听</button>` : ''}}
         <button class="inspect-btn" onclick="openDrawer(${{si}})">文案与详情 →</button>
       </div>
     </div>
     ${{sc.script_text ? `<div class="sc-excerpt">${{esc(sc.script_text)}}</div>` : ''}}
+    ${{scNarrHtml}}
     ${{mainVisualHtml}}
     <div class="sc-foot">
       <div class="sc-asset-chips">${{astChips || '<span>无额外外部素材</span>'}}</div>
@@ -887,7 +1137,7 @@ SCENES.forEach((sc, si) => {{
   boardRoot.appendChild(card);
 }});
 
-// 3. Render Dedicated Assets View (CUSTOM IP + 2D VISUAL PROPS + All Scene Assets)
+// 3. Render Dedicated Assets View
 const assetsRoot = document.getElementById('view-assets');
 let assetsHtml = '';
 if (CUSTOM_IP) {{
@@ -926,7 +1176,6 @@ if (PROPS_2D && PROPS_2D.length) {{
     </div>
   `;
 }}
-// Scene-grouped asset inventory table
 const allSceneAssets = [];
 SCENES.forEach((sc, si) => {{
   (sc.assets || []).forEach((a, ai) => allSceneAssets.push({{ sc, si, a, ai }}));
@@ -954,7 +1203,7 @@ if (allSceneAssets.length) {{
 }}
 assetsRoot.innerHTML = assetsHtml || '<div class="glass section-block"><div class="sc-time">暂无外部资产记录</div></div>';
 
-// 4. Render Dedicated Craft / 9-Point Standards View
+// 4. Render Dedicated Craft View
 const craftRoot = document.getElementById('view-craft');
 craftRoot.innerHTML = `
   <div class="glass section-block">
@@ -968,7 +1217,197 @@ craftRoot.innerHTML = `
   </div>
 `;
 
-// 5. Right-Side Frosted Glass Inspector Drawer
+// 5. Built-In Playable VO Animatic Dock
+const voDock = document.getElementById('voAnimaticDock');
+const voAudio = document.getElementById('voAudio');
+const voSeek = document.getElementById('voSeek');
+const voPlayBtn = document.getElementById('voPlayBtn');
+const voTimeReadout = document.getElementById('voTimeReadout');
+const voActiveBadge = document.getElementById('voActiveBadge');
+const voRateBtn = document.getElementById('voRateBtn');
+const voAnimaticBody = document.getElementById('voAnimaticBody');
+const voStageFrame = document.getElementById('voStageFrame');
+const voStageImg = document.getElementById('voStageImg');
+const voStageEmpty = document.getElementById('voStageEmpty');
+const voStageShotTag = document.getElementById('voStageShotTag');
+const voStageMotionTag = document.getElementById('voStageMotionTag');
+const voStageSub = document.getElementById('voStageSub');
+const voSubStrip = document.getElementById('voSubStrip');
+const voCueGrid = document.getElementById('voCueGrid');
+const voRates = [1.0, 1.25, 0.85];
+let voRateIdx = 0;
+let voRafId = null;
+
+function findActiveSceneAndBeat(t) {{
+  let si = 0;
+  for (let i = 0; i < SCENES.length; i++) {{
+    if (t >= SCENES[i].t0_s - 0.02) si = i;
+  }}
+  const sc = SCENES[si] || null;
+  let fi = -1;
+  let fr = null;
+  if (sc && sc.frames && sc.frames.length) {{
+    fi = 0;
+    for (let j = 0; j < sc.frames.length; j++) {{
+      if (t >= sc.frames[j].t_s - 0.02) fi = j;
+    }}
+    fr = sc.frames[fi];
+  }}
+  return {{ si, sc, fi, fr }};
+}}
+
+function computePreviewMotionTransform(sc, fr, t) {{
+  const intent = ((fr && (fr.camera_intent || fr.motion)) || (sc && (sc.camera_intent || sc.camera_continuity)) || '').toLowerCase();
+  if (!sc) return 'scale(1)';
+  if (/(locked|lock|稳态|锁停|静态|静止|定机)/i.test(intent) && !/(push|pull|pan|zoom|dive|crane|arc|推|拉|摇|移)/.test(intent)) {{
+    return 'scale(1)';
+  }}
+  const b0 = fr ? fr.t_s : sc.t0_s;
+  const nextFr = (sc.frames && fr) ? sc.frames[sc.frames.indexOf(fr) + 1] : null;
+  const b1 = nextFr ? nextFr.t_s : sc.t1_s;
+  const u = Math.max(0, Math.min(1, (t - b0) / Math.max(0.4, b1 - b0)));
+  if (/(pull|wide|拉远|全景|后撤)/i.test(intent)) {{
+    const scVal = (1.07 - 0.07 * u).toFixed(4);
+    return `scale(${{scVal}})`;
+  }}
+  if (/(pan|whip|arc|横|扫|摇)/i.test(intent)) {{
+    const tx = (-1.6 + 3.2 * u).toFixed(2);
+    return `scale(1.06) translate3d(${{tx}}%, 0, 0)`;
+  }}
+  const scVal = (1.0 + 0.075 * u).toFixed(4);
+  return `scale(${{scVal}})`;
+}}
+
+function renderWordWindow(t, sc) {{
+  if (WORD_TIMELINE && WORD_TIMELINE.length) {{
+    let activeIdx = 0;
+    for (let i = 0; i < WORD_TIMELINE.length; i++) {{
+      if (t >= WORD_TIMELINE[i].s) activeIdx = i;
+    }}
+    const w0 = Math.max(0, activeIdx - 8);
+    const w1 = Math.min(WORD_TIMELINE.length, activeIdx + 12);
+    const slice = WORD_TIMELINE.slice(w0, w1);
+    return slice.map(item => {{
+      const isAct = t >= item.s && t <= item.e + 0.08;
+      const isSpoken = t > item.e + 0.08;
+      return `<span class="vo-w${{isAct ? ' active' : (isSpoken ? ' spoken' : '')}}">${{esc(item.w)}}</span>`;
+    }}).join(' ');
+  }}
+  return sc && sc.script_text ? esc(sc.script_text) : '<span class="sc-time">暂无逐词时间轴（可在 spec 中提供 word_timeline_json）</span>';
+}}
+
+function syncVoUi(tOverride) {{
+  if (!VO_AUDIO_URL) return;
+  const dur = (voAudio && isFinite(voAudio.duration) && voAudio.duration > 0) ? voAudio.duration : totalDur;
+  const t = tOverride != null ? Number(tOverride) : Number((voAudio && voAudio.currentTime) || 0);
+  voSeek.max = String(Math.max(1, dur));
+  voSeek.value = String(Math.min(dur, Math.max(0, t)));
+  voTimeReadout.textContent = `${{fmtTime(t)}} / ${{fmtTime(dur)}}`;
+
+  const {{ si, sc, fr }} = findActiveSceneAndBeat(t);
+  document.querySelectorAll('.scene-card').forEach((el, idx) => el.classList.toggle('is-playing', idx === si));
+  document.querySelectorAll('.tl-seg').forEach((el, idx) => el.classList.toggle('is-playing', idx === si));
+
+  if (!sc) return;
+  voActiveBadge.textContent = fr ? `${{sc.id}} · ${{fr.id}}` : sc.id;
+  const subHtml = renderWordWindow(t, sc);
+  voSubStrip.innerHTML = subHtml;
+
+  const enact = (fr && fr.visual_enactment) || sc.visual_enactment || sc.summary || '静音物理/图示演化';
+  const camInt = (fr && fr.camera_intent) || sc.camera_intent || sc.camera_continuity || '克制稳态运镜';
+  const bridge = (fr && fr.transition_bridge) || sc.transition_bridge || sc.transition_out || '设计转场衔接';
+  voCueGrid.innerHTML = `
+    <div class="cue-cell"><b>画面怎么演 (VISUAL ENACTMENT)</b><span>${{esc(enact)}}</span></div>
+    <div class="cue-cell"><b>镜头为何锁停/运动 (CAMERA INTENT)</b><span>${{esc(camInt)}}</span></div>
+    <div class="cue-cell"><b>转场桥 (TRANSITION BRIDGE)</b><span>${{esc(bridge)}}</span></div>
+  `;
+
+  if (BOARD_STAGE === 'step2_visuals') {{
+    const imgUri = (fr && fr.img)
+      || (sc.video_plan && sc.video_plan.ref_frame_img_uri)
+      || (sc.frames && sc.frames.find(x => x.img) || {{}}).img
+      || '';
+    if (imgUri) {{
+      voStageImg.style.display = 'block';
+      voStageEmpty.style.display = 'none';
+      if (voStageImg.getAttribute('src') !== imgUri) voStageImg.src = imgUri;
+      voStageImg.style.transform = computePreviewMotionTransform(sc, fr, t);
+    }} else {{
+      voStageImg.style.display = 'none';
+      voStageEmpty.style.display = 'block';
+      voStageEmpty.textContent = `${{sc.id}} · ${{sc.title}}（当前幕待渲染关键帧）`;
+    }}
+    voStageShotTag.textContent = (fr && (fr.shot_size || fr.id)) || sc.id;
+    voStageMotionTag.textContent = (fr && (fr.camera_intent || fr.motion)) || sc.camera_intent || '';
+    voStageSub.innerHTML = subHtml;
+  }}
+}}
+
+function voTickLoop() {{
+  syncVoUi();
+  if (voAudio && !voAudio.paused && !voAudio.ended) {{
+    voRafId = requestAnimationFrame(voTickLoop);
+  }} else {{
+    voRafId = null;
+  }}
+}}
+
+function toggleVoPlay() {{
+  if (!VO_AUDIO_URL || !voAudio) return;
+  if (voAudio.paused) {{
+    voAudio.play().catch(() => {{}});
+  }} else {{
+    voAudio.pause();
+  }}
+}}
+
+function cycleVoRate() {{
+  voRateIdx = (voRateIdx + 1) % voRates.length;
+  const r = voRates[voRateIdx];
+  if (voAudio) voAudio.playbackRate = r;
+  voRateBtn.textContent = `${{r}}x`;
+}}
+
+function seekToScene(si) {{
+  const sc = SCENES[si];
+  if (!sc || !VO_AUDIO_URL || !voAudio) return;
+  const targetT = Math.max(0, Number(sc.t0_s || 0));
+  try {{ voAudio.currentTime = targetT; }} catch (_) {{}}
+  syncVoUi(targetT);
+  voAudio.play().catch(() => {{}});
+}}
+
+if (VO_AUDIO_URL) {{
+  voDock.classList.add('enabled');
+  voAudio.src = VO_AUDIO_URL;
+  if (BOARD_STAGE === 'step2_visuals') {{
+    voAnimaticBody.classList.add('with-stage');
+    voStageFrame.style.display = 'flex';
+  }}
+  voAudio.addEventListener('loadedmetadata', () => syncVoUi());
+  voAudio.addEventListener('timeupdate', () => syncVoUi());
+  voAudio.addEventListener('seeked', () => syncVoUi());
+  voAudio.addEventListener('play', () => {{
+    voPlayBtn.textContent = '⏸ 暂停预演';
+    if (!voRafId) voRafId = requestAnimationFrame(voTickLoop);
+  }});
+  voAudio.addEventListener('pause', () => {{
+    voPlayBtn.textContent = '▶ 播放配音预演';
+    if (voRafId) {{ cancelAnimationFrame(voRafId); voRafId = null; }}
+  }});
+  voAudio.addEventListener('ended', () => {{
+    voPlayBtn.textContent = '▶ 播放配音预演';
+    if (voRafId) {{ cancelAnimationFrame(voRafId); voRafId = null; }}
+  }});
+  voSeek.addEventListener('input', (e) => {{
+    const v = Number(e.target.value || 0);
+    try {{ voAudio.currentTime = v; }} catch (_) {{}}
+    syncVoUi(v);
+  }});
+  syncVoUi(0);
+}}
+
+// 6. Right-Side Frosted Glass Inspector Drawer
 function openDrawer(si) {{
   const sc = SCENES[si];
   const tm = TYPE_META[sc.scene_type] || TYPE_META['2d_noir'];
@@ -979,6 +1418,16 @@ function openDrawer(si) {{
   if (sc.script_text) {{
     body += `<div class="drawer-sec"><div class="eyebrow">本幕逐字口播文案</div><div class="drawer-script">${{esc(sc.script_text)}}</div></div>`;
   }}
+  if (sc.visual_enactment || sc.camera_intent || sc.transition_bridge) {{
+    body += `
+      <div class="drawer-sec">
+        <div class="eyebrow">导演叙事与运镜意图 · NARRATIVE & CAMERA INTENT</div>
+        ${{sc.visual_enactment ? `<div class="plan-cell"><span class="plan-k">画面怎么演 / 静音能否看懂 (visual_enactment)</span><span class="plan-v">${{esc(sc.visual_enactment)}}</span></div>` : ''}}
+        ${{sc.camera_intent ? `<div class="plan-cell"><span class="plan-k">镜头为何锁停或运动 (camera_intent)</span><span class="plan-v">${{esc(sc.camera_intent)}}</span></div>` : ''}}
+        ${{sc.transition_bridge ? `<div class="plan-cell"><span class="plan-k">暗切 / 几何转场桥 (transition_bridge)</span><span class="plan-v">${{esc(sc.transition_bridge)}}</span></div>` : ''}}
+      </div>
+    `;
+  }}
   if (sc.summary || sc.camera_continuity) {{
     body += `
       <div class="drawer-sec">
@@ -986,6 +1435,21 @@ function openDrawer(si) {{
         <div class="plan-cell"><span class="plan-k">镜头连续性</span><span class="plan-v">${{esc(sc.camera_continuity || '')}}</span></div>
         <div class="plan-cell"><span class="plan-k">跨幕出口</span><span class="plan-v">${{esc(sc.transition_out || '')}}</span></div>
         ${{sc.summary ? `<div class="sc-time">${{esc(sc.summary)}}</div>` : ''}}
+      </div>
+    `;
+  }}
+  if (sc.frames && sc.frames.some(f => f.visual_enactment || f.camera_intent || f.transition_bridge)) {{
+    body += `
+      <div class="drawer-sec">
+        <div class="eyebrow">逐节拍导演提示</div>
+        ${{sc.frames.filter(f => f.visual_enactment || f.camera_intent || f.transition_bridge).map(f => `
+          <div class="drawer-ast"><div class="plan-cell">
+            <span class="plan-k">${{esc(f.id)}} (${{esc(f.t)}}) · ${{esc(f.clause)}}</span>
+            ${{f.visual_enactment ? `<span class="plan-v"><b>演：</b>${{esc(f.visual_enactment)}}</span>` : ''}}
+            ${{f.camera_intent ? `<span class="plan-v"><b>镜：</b>${{esc(f.camera_intent)}}</span>` : ''}}
+            ${{f.transition_bridge ? `<span class="sc-time"><b>桥：</b>${{esc(f.transition_bridge)}}</span>` : ''}}
+          </div></div>
+        `).join('')}}
       </div>
     `;
   }}
@@ -1123,12 +1587,18 @@ function openRefPlateModal(si) {{
 }}
 function openModal(si, fi) {{
   const sc = SCENES[si], f = sc.frames[fi];
+  const narr = [
+    f.visual_enactment ? '演出：' + f.visual_enactment : '',
+    f.camera_intent ? '运镜：' + f.camera_intent : '',
+    f.transition_bridge ? '转场：' + f.transition_bridge : '',
+  ].filter(Boolean).join('   ·   ');
+  const tech = `${{f.z_layers ? 'Z层级：' + f.z_layers + '   ·   ' : ''}}${{f.props ? '道具：' + f.props + '   ·   ' : ''}}${{f.dof ? '景深：' + f.dof : ''}}   ${{f.ip ? '·   IP：' + f.ip : ''}}`.trim();
   openRawModal(
     `${{sc.id}} · ${{f.id}} (${{f.t}})${{f.shot_size ? ' · ' + f.shot_size : ''}}`,
     `「${{f.clause}}」`,
     `${{f.motion}}   |   ${{sc.transition_out}}`,
     f.img,
-    `${{f.z_layers ? 'Z层级：' + f.z_layers + '   ·   ' : ''}}${{f.props ? '道具：' + f.props + '   ·   ' : ''}}${{f.dof ? '景深：' + f.dof : ''}}   ${{f.ip ? '·   IP：' + f.ip : ''}}`
+    [narr, tech].filter(Boolean).join('   |   ')
   );
 }}
 function closeModal() {{ document.getElementById('modalBg').classList.remove('open'); }}
@@ -1142,7 +1612,7 @@ document.addEventListener('keydown', (e) => {{
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Build Minimal Obsidian Glass Director Storyboard HTML (v7.0.0).")
+    ap = argparse.ArgumentParser(description="Build Minimal Obsidian Glass Director Storyboard HTML (v8.0.0).")
     ap.add_argument("--spec", required=True, help="JSON manifest describing Step 1 blueprint or Step 2 real visuals")
     ap.add_argument("--out", required=True, help="Output self-contained HTML path")
     ap.add_argument("--thumb-w", type=int, default=840, help="Thumbnail width px (default 840)")

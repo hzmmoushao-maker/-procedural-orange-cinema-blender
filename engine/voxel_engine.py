@@ -1,60 +1,123 @@
-"""Blender 4.5+ World-Scale Micro-Voxel Cinema Engine (v3.5.0 — Physical-Material Anti-RGB Filmic + Cycles Metal GPU).
+"""Blender 4.5+ World-Scale Micro-Voxel Cinema Engine (v8.0.0 — Architectural Monochrome, Look-Kit Unity & Pure-Python Safe).
 
-Architectural Guarantees Solving ALL Cinema & Visual Quality Failures:
-  1. NO COLLAPSED FLOATING LEGO PLATES:
-     `build_world_horizon()` builds a continuous 240m ground/water plane + 360-deg perimeter
-     distant skyline/campus + crisp sky gradient + `clear_box` corridor guard.
-  2. NO GARISH RAINBOW / DUAL-RGB GAMER NEON & NO WASHOUT WHITEWASH:
-     Uses Blender 4.5 `AgX` + `AgX - High Contrast` filmic color management (`exposure=-0.08`,
-     `bg_strength=0.24`), starter or custom 75/15/10 cinema palettes (`PALETTES` / `resolve_palette`),
-     matte physical shaders first, and restrained emission (`emit_soft=0.60`, `emit_hot=1.15`, `glass_soft=0.30`).
-  3. NO PPT 2D-TO-3D WIPES & NO GLARE-WASHED 2D SCREENS:
-     `place_2d_screen_in_3d(..., anti_glare=True)` mounts 2D UI screens, chat windows, documents
-     & charts directly inside Blender's 3D camera space with museum anti-glare shaders —
-     enabling genuine Screen-Dive Portals and 3D UI Z-Corridors with ZERO double-lit haze!
-  4. TRUE FILM CINEMATOGRAPHY (`CinemaDirectorRig` in `cinema_camera.py` — ZERO Left-Right Whip Spam!):
-     Exact Cubic-Bezier Speed Graphs (`ease_in_out_cinema` 先慢后快再慢, `slow_in_fast_out` 先慢后快,
-     `fast_in_slow_out` 先快后慢, `dramatic_s_surge`, `weighted_steadicam`, `overshoot_settle`),
-     decoupled Optical Rack Focus, Polar Crane Orbits, Hitchcock Vertigo Dolly-Zoom,
-     3-Point Steadicam Parallax Glides, and true Orthonormal Camera Roll / Banking!
-  5. DUAL-ENGINE 30fps MOTION-BLURRED 480p DRAFT -> ONE-FLAG 1080p MASTER:
-     `--tier draft` renders `854x480 @ 30fps` WITH real 2-step motion blur & DOF (~0.16s/f);
-     `--tier master` upgrades ONE flag to `1920x1080 @ 30fps` EEVEE Next Raytracing GI + GTAO + tight
-     BLOOM, or `--engine cycles` with Apple Silicon Metal GPU + OpenImageDenoise!
+Architectural Guarantees:
+  1. CURATED ZERO-SATURATION MONOCHROME & ARCHITECTURAL PALETTES (`PALETTES` + `create_look_kit()`):
+     - Supports `"klein_gallery"` (Daylight Museum Architectural Neutral + `#0038FF`),
+       `"klein_noir"` (Deep Obsidian Architectural Gallery + `#0038FF`), plus starter editorial palettes.
+     - `hex_to_lin()` skips saturation clamping for curated focal accents (`#0038FF`, `#0A3BFF`,
+       `#F25114`, `#E8551E`, `#E61E2A`) or when `preserve_accent=True`.
+  2. SHADER-BASED DISTANCE-FADE FLOOR (`make_distance_fade_floor()`) & TACTILE ARCHIVE PAPER (`make_paper_prop()`):
+     - Crisp world-space procedural grid + radial/View-Z smooth fade with zero volumetric slowdown
+       and zero hard slab edges; matte-imperfection micro-noise roughness & bump on voxel shaders.
+  3. LIGHT REFLECTION HYGIENE & UNIFIED VIEW TRANSFORMS:
+     - Area/point lights hide from camera & glossy rays (`specular_factor <= 0.25`) to prevent
+       white specular hotspots on dark floors; `create_look_kit()` unifies lighting, grading, and floor look.
+  4. TRUE FILM CINEMATOGRAPHY (`CinemaDirectorRig` in `cinema_camera.py` + `WordTimeline` re-exports):
+     - Pure-Python safe imports so palettes, look kits, splines, and word timelines test cleanly outside Blender.
 """
 
 import math
 import random
 from pathlib import Path
+from typing import Optional
 
-import bpy
-import bmesh
-from mathutils import Vector
+try:
+    import bpy
+    import bmesh
+    from mathutils import Vector
+    HAS_BLENDER = True
+except ImportError:
+    bpy = None
+    bmesh = None
+    HAS_BLENDER = False
 
-from cinema_camera import (
-    CinemaDirectorRig,
-    SPEED_CURVES,
-    comma_push,
-    cubic_bezier_ease,
-    dramatic_s_surge,
-    ease_in_out_cinema,
-    fast_in_slow_out,
-    look_at_matrix_with_roll,
-    overshoot_settle,
-    slow_in_fast_out,
-    snappy_station_whip,
-    weighted_steadicam,
-)
+try:
+    from .cinema_camera import (
+        SHOT_FILL_3D,
+        SPEED_CURVES,
+        CinemaDirectorRig,
+        WordTimeline,
+        comma_push,
+        cubic_bezier_ease,
+        dramatic_s_surge,
+        ease_in_out_cinema,
+        ease_in_out_quint,
+        eval_pchip,
+        fast_in_slow_out,
+        fritsch_carlson_tangents,
+        load_word_timeline,
+        look_at_matrix_with_roll,
+        overshoot_settle,
+        sanitize_camera_curve,
+        slow_in_fast_out,
+        smoothstep,
+        snappy_station_whip,
+        weighted_steadicam,
+    )
+    if not HAS_BLENDER:
+        from .cinema_camera import Vector
+except ImportError:
+    from cinema_camera import (
+        SHOT_FILL_3D,
+        SPEED_CURVES,
+        CinemaDirectorRig,
+        WordTimeline,
+        comma_push,
+        cubic_bezier_ease,
+        dramatic_s_surge,
+        ease_in_out_cinema,
+        ease_in_out_quint,
+        eval_pchip,
+        fast_in_slow_out,
+        fritsch_carlson_tangents,
+        load_word_timeline,
+        look_at_matrix_with_roll,
+        overshoot_settle,
+        sanitize_camera_curve,
+        slow_in_fast_out,
+        smoothstep,
+        snappy_station_whip,
+        weighted_steadicam,
+    )
+    if not HAS_BLENDER:
+        from cinema_camera import Vector
 
 # ---------------------------------------------------------------------------
-# Starter 75/15/10 Cinema Color Palettes (LOW-SAT Architectural Neutrals + 1 Accent!)
-# NOTE: Starter references ONLY — NOT mandatory templates! Any new topic may define its own
-# custom low-saturation 75/15/10 palette dict matching its physical world and mood.
-# ANTI-RGB RULE (v3.5.0): NEVER combine glowing red/orange (`accent`) with bright cyan/blue
-# emissions on dark surfaces! `signal_cool` is intentionally calibrated to ultra-low-sat
-# architectural mist/pewter (matte/metal accent ONLY — never neon blue RGB strips!).
+# Curated Cinema Color Palettes (LOW-SAT / ZERO-SAT Neutrals + Sole Focal Accent)
 # ---------------------------------------------------------------------------
+CURATED_FOCAL_ACCENTS = frozenset({
+    "#0038FF",
+    "#0A3BFF",
+    "#F25114",
+    "#E8551E",
+    "#E61E2A",
+})
+
 PALETTES = {
+    "klein_gallery": {
+        "bg": "#E6E6E4",
+        "fog": "#E8E8E6",
+        "ground_a": "#DCDCD9", "ground_b": "#D2D2CF", "grout": "#C6C6C3",
+        "wall_a": "#EFEFED", "wall_b": "#E4E4E1",
+        "wood_main": "#94969B", "wood_dark": "#42444A", "wood_light": "#C9CBCF",
+        "slate_main": "#3E4147", "slate_dark": "#1E2024", "slate_light": "#D5D7DA",
+        "accent": "#0038FF",       # Klein Blue (sole vivid focus accent)
+        "accent_warm": "#D6D8DC",
+        "signal_cool": "#8C9098",
+        "sun": "#FAFAFA", "fill": "#F0F0EE",
+    },
+    "klein_noir": {
+        "bg": "#08090C",
+        "fog": "#0A0B0F",
+        "ground_a": "#14161A", "ground_b": "#1A1C21", "grout": "#0E1014",
+        "wall_a": "#22252B", "wall_b": "#1B1D22",
+        "wood_main": "#4C5059", "wood_dark": "#26282E", "wood_light": "#B8BCC4",
+        "slate_main": "#32353D", "slate_dark": "#14161A", "slate_light": "#D0D3D9",
+        "accent": "#0038FF",       # Klein Blue (sole vivid focus accent)
+        "accent_warm": "#DCDFE6",
+        "signal_cool": "#7A808C",
+        "sun": "#F5F7FA", "fill": "#D8DCE4",
+    },
     "editorial_daylight": {
         "bg": "#DDD5C7",
         "fog": "#DFD7C9",
@@ -113,6 +176,49 @@ def resolve_palette(palette_or_name="editorial_daylight") -> dict:
         merged.update(palette_or_name)
         return merged
     return PALETTES.get(str(palette_or_name), PALETTES["editorial_daylight"])
+
+
+def create_look_kit(
+    palette_name="editorial_daylight",
+    accent_hex: Optional[str] = None,
+    view_transform: Optional[str] = None,
+    look: Optional[str] = None,
+    exposure: Optional[float] = None,
+    bg_strength: Optional[float] = None,
+    bloom_threshold: float = 1.35,
+    bloom_strength: float = 0.09,
+    bloom_size: float = 0.32,
+) -> dict:
+    """Build a canonical `LOOK` dictionary so every 3D act shares identical lighting, grading, and floor discipline."""
+    pal = dict(resolve_palette(palette_name))
+    if accent_hex is not None:
+        pal["accent"] = str(accent_hex)
+
+    is_noir = isinstance(palette_name, str) and palette_name == "klein_noir"
+    eff_vt = view_transform if view_transform is not None else ("Standard" if is_noir else "AgX")
+    eff_look = look if look is not None else ("None" if is_noir else "AgX - High Contrast")
+    eff_exp = float(exposure) if exposure is not None else (-0.18 if is_noir else -0.08)
+    eff_bg_str = float(bg_strength) if bg_strength is not None else (0.08 if is_noir else 0.24)
+
+    return {
+        "palette_name": palette_name if isinstance(palette_name, str) else "custom",
+        "palette": pal,
+        "accent_hex": pal["accent"],
+        "bg_hex": pal["bg"],
+        "fog_hex": pal["fog"],
+        "floor_base_hex": pal["ground_a"],
+        "floor_grid_hex": pal.get("grout", pal["ground_b"]),
+        "floor_fade_hex": pal["bg"],
+        "sun_hex": pal["sun"],
+        "fill_hex": pal["fill"],
+        "view_transform": eff_vt,
+        "look": eff_look,
+        "exposure": eff_exp,
+        "bg_strength": eff_bg_str,
+        "bloom_threshold": float(bloom_threshold),
+        "bloom_strength": float(bloom_strength),
+        "bloom_size": float(bloom_size),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -238,19 +344,31 @@ def srgb_to_linear(c: float) -> float:
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def hex_to_lin(hex_str: str, jitter: float = 0.0, rng: random.Random = None, max_sat: float = 0.86):
-    h = hex_str.lstrip("#")
+def hex_to_lin(
+    hex_str: str,
+    jitter: float = 0.0,
+    rng: random.Random = None,
+    max_sat: float = 0.86,
+    preserve_accent: bool = False,
+):
+    """Convert sRGB hex to Linear RGBA; skips saturation clamping for curated focal accents."""
+    raw_hex = str(hex_str).strip()
+    h = raw_hex.lstrip("#")
+    norm_hex = "#" + h.upper()
     r, g, b = int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0
-    # Softly tame extreme primary neon hexes (#00FFFF / #FFFF00 / #FF0000) so AgX stays rich & filmic
-    mx, mn = max(r, g, b), min(r, g, b)
-    if mx > 1e-4:
-        sat = (mx - mn) / mx
-        if sat > max_sat:
-            blend = (sat - max_sat) / sat
-            luma = 0.299 * r + 0.587 * g + 0.114 * b
-            r = lerp(r, luma, blend * 0.65)
-            g = lerp(g, luma, blend * 0.65)
-            b = lerp(b, luma, blend * 0.65)
+
+    # Preserve pure chroma on curated focal accents or when explicitly requested
+    if not (preserve_accent or norm_hex in CURATED_FOCAL_ACCENTS):
+        mx, mn = max(r, g, b), min(r, g, b)
+        if mx > 1e-4:
+            sat = (mx - mn) / mx
+            if sat > max_sat:
+                blend = (sat - max_sat) / sat
+                luma = 0.299 * r + 0.587 * g + 0.114 * b
+                r = lerp(r, luma, blend * 0.65)
+                g = lerp(g, luma, blend * 0.65)
+                b = lerp(b, luma, blend * 0.65)
+
     if jitter > 0.0 and rng is not None:
         dv = rng.uniform(-jitter, jitter)
         r = clamp01(r + dv)
@@ -260,12 +378,15 @@ def hex_to_lin(hex_str: str, jitter: float = 0.0, rng: random.Random = None, max
 
 
 # ---------------------------------------------------------------------------
-# Shared Voxel Materials (Tuned for AgX Cinema Harmony — Zero Plastic Glare!)
+# Shared Voxel Materials (Tuned for Matte Tactility — Zero Plastic Glare!)
 # ---------------------------------------------------------------------------
-def build_voxel_materials():
+def build_voxel_materials(matte_imperfection: bool = True):
+    """Build shared voxel shaders with optional 3D procedural roughness & bump tactility."""
+    if not HAS_BLENDER:
+        raise RuntimeError("build_voxel_materials requires Blender (bpy).")
     mats = {}
 
-    def make_mat(name, roughness=0.76, metallic=0.03, emission_strength=0.0, spec=0.28):
+    def make_mat(name, roughness=0.76, metallic=0.03, emission_strength=0.0, spec=0.28, add_imperfection=False):
         if name in bpy.data.materials:
             return bpy.data.materials[name]
         mat = bpy.data.materials.new(name=name)
@@ -296,12 +417,40 @@ def build_voxel_materials():
         if emission_strength > 0.0:
             nt.links.new(attr_col.outputs["Color"], bsdf.inputs["Emission Color"])
             bsdf.inputs["Emission Strength"].default_value = emission_strength
+        elif add_imperfection:
+            tc = nt.nodes.new("ShaderNodeTexCoord")
+            noise = nt.nodes.new("ShaderNodeTexNoise")
+            noise.noise_dimensions = "3D"
+            noise.inputs["Scale"].default_value = 18.0
+            noise.inputs["Detail"].default_value = 4.0
+            nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+
+            mr = nt.nodes.new("ShaderNodeMapRange")
+            mr.clamp = True
+            mr.inputs["From Min"].default_value = 0.20
+            mr.inputs["From Max"].default_value = 0.80
+            mr.inputs["To Min"].default_value = max(0.05, roughness - 0.08)
+            mr.inputs["To Max"].default_value = min(0.98, roughness + 0.08)
+            nt.links.new(noise.outputs["Fac"], mr.inputs["Value"])
+            nt.links.new(mr.outputs["Result"], bsdf.inputs["Roughness"])
+
+            bump = nt.nodes.new("ShaderNodeBump")
+            bump.inputs["Strength"].default_value = 0.05
+            bump.inputs["Distance"].default_value = 0.012
+            nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+            nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
         return mat
 
-    mats["matte"] = make_mat("VoxMatte", roughness=0.84, metallic=0.02, emission_strength=0.0, spec=0.14)
-    mats["metal"] = make_mat("VoxMetal", roughness=0.30, metallic=0.85, emission_strength=0.0, spec=0.58)
-    # Anti-RGB calibrated emission (v3.5.0): subtle sculptural glow ONLY — never over-driven blood-red neon!
+    mats["matte"] = make_mat(
+        "VoxMatte", roughness=0.84, metallic=0.02, emission_strength=0.0, spec=0.14,
+        add_imperfection=bool(matte_imperfection),
+    )
+    mats["metal"] = make_mat(
+        "VoxMetal", roughness=0.30, metallic=0.85, emission_strength=0.0, spec=0.58,
+        add_imperfection=bool(matte_imperfection),
+    )
     mats["emit_soft"] = make_mat("VoxEmitSoft", roughness=0.48, metallic=0.0, emission_strength=0.60, spec=0.16)
     mats["emit_hot"] = make_mat("VoxEmitHot", roughness=0.40, metallic=0.0, emission_strength=1.15, spec=0.18)
     mats["glass_soft"] = make_mat("VoxGlassSoft", roughness=0.22, metallic=0.05, emission_strength=0.30, spec=0.45)
@@ -361,6 +510,11 @@ class VoxelGrid:
             self.box(ix0 + 1, yb, iz0 + 1, ix1 - 1, yb, iz1 - 1, back_hex, "matte")
 
     def checker_floor(self, x0, y0, x1, y1, z, pal, mat="matte", tile=2, jitter=0.02):
+        """Legacy voxel checkerboard floor helper.
+
+        WARNING (Anti-Chessboard Rule): Avoid high-contrast alternating chessboards on cinema floors;
+        for architectural scenes, prefer `make_distance_fade_floor(...)` or `speckled_floor(...)`.
+        """
         for x in range(int(x0), int(x1) + 1):
             for y in range(int(y0), int(y1) + 1):
                 self.set(x, y, z, pal[((x // tile) + (y // tile)) % len(pal)], mat, jitter)
@@ -934,20 +1088,353 @@ def animate_3d_reveal(
 
 
 # ---------------------------------------------------------------------------
-# Lighting Helpers
+# Shader-Based Distance-Fade Floor & Tactile Archive Paper Props (v8.0.0)
 # ---------------------------------------------------------------------------
-def add_sun_light(name, energy, color_hex="#FFF4DE", rotation_deg=(46, 20, -35), angle_deg=9.0):
+def make_distance_fade_floor(
+    name: str = "DistanceFadeFloor",
+    size: float = 240.0,
+    z: float = 0.0,
+    base_hex: str = "#14161A",
+    grid_hex: str = "#262930",
+    fade_hex: str = "#08090C",
+    grid_spacing: float = 2.0,
+    grid_width: float = 0.04,
+    fade_start: float = 14.0,
+    fade_end: float = 48.0,
+    roughness: float = 0.88,
+):
+    """Build a vast single-quad architectural floor with a pure surface shader:
+    crisp world-space grid hairlines + smooth radial/View-Z fade into `fade_hex`
+    (zero volumetric fog overhead, zero hard floor slab edge)."""
+    if not HAS_BLENDER:
+        raise RuntimeError("make_distance_fade_floor requires Blender (bpy).")
+
+    hs = float(size) * 0.5
+    mesh = bpy.data.meshes.new(f"Mesh_{name}")
+    mesh.from_pydata([(-hs, -hs, 0.0), (hs, -hs, 0.0), (hs, hs, 0.0), (-hs, hs, 0.0)], [], [(0, 1, 2, 3)])
+
+    mat = bpy.data.materials.new(name=f"Mat_{name}")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = float(roughness)
+    bsdf.inputs["Metallic"].default_value = 0.0
+
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    scale_node = nt.nodes.new("ShaderNodeVectorMath")
+    scale_node.operation = "SCALE"
+    scale_node.inputs["Scale"].default_value = 1.0 / max(1e-4, float(grid_spacing))
+    nt.links.new(geom.outputs["Position"], scale_node.inputs["Vector"])
+
+    frac_node = nt.nodes.new("ShaderNodeVectorMath")
+    frac_node.operation = "FRACTION"
+    nt.links.new(scale_node.outputs["Vector"], frac_node.inputs["Vector"])
+
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(frac_node.outputs["Vector"], sep.inputs["Vector"])
+
+    half_w_cell = min(0.45, max(1e-4, 0.5 * float(grid_width) / max(1e-4, float(grid_spacing))))
+
+    def _axis_line(axis_out):
+        sub = nt.nodes.new("ShaderNodeMath")
+        sub.operation = "SUBTRACT"
+        sub.inputs[1].default_value = 0.5
+        nt.links.new(axis_out, sub.inputs[0])
+
+        ab = nt.nodes.new("ShaderNodeMath")
+        ab.operation = "ABSOLUTE"
+        nt.links.new(sub.outputs["Value"], ab.inputs[0])
+
+        dist_cell = nt.nodes.new("ShaderNodeMath")
+        dist_cell.operation = "SUBTRACT"
+        dist_cell.inputs[0].default_value = 0.5
+        nt.links.new(ab.outputs["Value"], dist_cell.inputs[1])
+
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.clamp = True
+        mr.inputs["From Min"].default_value = half_w_cell * 0.65
+        mr.inputs["From Max"].default_value = half_w_cell * 1.35
+        mr.inputs["To Min"].default_value = 1.0
+        mr.inputs["To Max"].default_value = 0.0
+        nt.links.new(dist_cell.outputs["Value"], mr.inputs["Value"])
+        return mr.outputs["Result"]
+
+    line_x = _axis_line(sep.outputs["X"])
+    line_y = _axis_line(sep.outputs["Y"])
+    grid_mask = nt.nodes.new("ShaderNodeMath")
+    grid_mask.operation = "MAXIMUM"
+    nt.links.new(line_x, grid_mask.inputs[0])
+    nt.links.new(line_y, grid_mask.inputs[1])
+
+    cam_data = nt.nodes.new("ShaderNodeCameraData")
+    mr_vz = nt.nodes.new("ShaderNodeMapRange")
+    mr_vz.interpolation_type = "SMOOTHSTEP"
+    mr_vz.clamp = True
+    mr_vz.inputs["From Min"].default_value = float(fade_start)
+    mr_vz.inputs["From Max"].default_value = max(float(fade_start) + 0.1, float(fade_end))
+    mr_vz.inputs["To Min"].default_value = 0.0
+    mr_vz.inputs["To Max"].default_value = 1.0
+    nt.links.new(cam_data.outputs["View Z Depth"], mr_vz.inputs["Value"])
+
+    mul_xy = nt.nodes.new("ShaderNodeVectorMath")
+    mul_xy.operation = "MULTIPLY"
+    mul_xy.inputs[1].default_value = (1.0, 1.0, 0.0)
+    nt.links.new(geom.outputs["Position"], mul_xy.inputs[0])
+
+    rad_len = nt.nodes.new("ShaderNodeVectorMath")
+    rad_len.operation = "LENGTH"
+    nt.links.new(mul_xy.outputs["Vector"], rad_len.inputs["Vector"])
+
+    mr_rad = nt.nodes.new("ShaderNodeMapRange")
+    mr_rad.interpolation_type = "SMOOTHSTEP"
+    mr_rad.clamp = True
+    mr_rad.inputs["From Min"].default_value = max(float(fade_start), float(size) * 0.20)
+    mr_rad.inputs["From Max"].default_value = max(float(fade_end), float(size) * 0.44)
+    mr_rad.inputs["To Min"].default_value = 0.0
+    mr_rad.inputs["To Max"].default_value = 1.0
+    nt.links.new(rad_len.outputs["Value"], mr_rad.inputs["Value"])
+
+    fade_fac = nt.nodes.new("ShaderNodeMath")
+    fade_fac.operation = "MAXIMUM"
+    fade_fac.use_clamp = True
+    nt.links.new(mr_vz.outputs["Result"], fade_fac.inputs[0])
+    nt.links.new(mr_rad.outputs["Result"], fade_fac.inputs[1])
+
+    mix_grid = nt.nodes.new("ShaderNodeMix")
+    mix_grid.data_type = "RGBA"
+    nt.links.new(grid_mask.outputs["Value"], mix_grid.inputs["Factor"])
+    mix_grid.inputs["A"].default_value = hex_to_lin(base_hex)
+    mix_grid.inputs["B"].default_value = hex_to_lin(grid_hex)
+
+    mix_fade = nt.nodes.new("ShaderNodeMix")
+    mix_fade.data_type = "RGBA"
+    nt.links.new(fade_fac.outputs["Value"], mix_fade.inputs["Factor"])
+    nt.links.new(mix_grid.outputs["Result"], mix_fade.inputs["A"])
+    mix_fade.inputs["B"].default_value = hex_to_lin(fade_hex)
+    nt.links.new(mix_fade.outputs["Result"], bsdf.inputs["Base Color"])
+
+    if "Specular IOR Level" in bsdf.inputs:
+        spec_mr = nt.nodes.new("ShaderNodeMapRange")
+        spec_mr.clamp = True
+        spec_mr.inputs["From Min"].default_value = 0.0
+        spec_mr.inputs["From Max"].default_value = 1.0
+        spec_mr.inputs["To Min"].default_value = 0.16
+        spec_mr.inputs["To Max"].default_value = 0.0
+        nt.links.new(fade_fac.outputs["Value"], spec_mr.inputs["Value"])
+        nt.links.new(spec_mr.outputs["Result"], bsdf.inputs["Specular IOR Level"])
+
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    mesh.materials.append(mat)
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = (0.0, 0.0, float(z))
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def make_paper_prop(
+    name: str,
+    img_path,
+    width: float = 2.4,
+    height: float = 3.2,
+    location=(0.0, 0.0, 0.0),
+    rotation_euler=(0.0, 0.0, 0.0),
+    bend: float = 0.05,
+    torn_edge: bool = True,
+    disp_mm: float = 1.2,
+    desaturate: bool = False,
+):
+    """Build a subdivided tactile archival paper prop with natural curvature, <= 1.5mm safe
+    micro-bump, optional random-walk torn alpha edge, and sRGB texture mapping."""
+    if not HAS_BLENDER:
+        raise RuntimeError("make_paper_prop requires Blender (bpy).")
+
+    img = bpy.data.images.load(str(img_path), check_existing=True)
+    img.colorspace_settings.name = "sRGB"
+
+    safe_disp_m = min(1.5, max(0.0, float(disp_mm))) * 0.001
+    nx, ny = 24, 32
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    grid_verts = []
+    for j in range(ny + 1):
+        v = j / float(ny)
+        row = []
+        for i in range(nx + 1):
+            u = i / float(nx)
+            sx = (u - 0.5) * float(width)
+            sz = (v - 0.5) * float(height)
+            curl = float(bend) * (math.sin(u * math.pi) * 0.65 + (v - 0.5) * (v - 0.5) * 1.4 - 0.35)
+            micro = safe_disp_m * 0.45 * math.sin(u * 17.0 + v * 9.0) * math.cos(v * 21.0)
+            row.append(bm.verts.new((sx, curl + micro, sz)))
+        grid_verts.append(row)
+
+    for j in range(ny):
+        for i in range(nx):
+            v00 = grid_verts[j][i]
+            v10 = grid_verts[j][i + 1]
+            v11 = grid_verts[j + 1][i + 1]
+            v01 = grid_verts[j + 1][i]
+            face = bm.faces.new((v00, v10, v11, v01))
+            face.smooth = True
+            uvs = (
+                (i / float(nx), j / float(ny)),
+                ((i + 1) / float(nx), j / float(ny)),
+                ((i + 1) / float(nx), (j + 1) / float(ny)),
+                (i / float(nx), (j + 1) / float(ny)),
+            )
+            for loop, uv_val in zip(face.loops, uvs):
+                loop[uv_layer].uv = uv_val
+
+    mesh = bpy.data.meshes.new(f"MeshPaper_{name}")
+    bm.to_mesh(mesh)
+    bm.free()
+
+    mat = bpy.data.materials.new(name=f"Paper_{name}")
+    mat.use_nodes = True
+    if hasattr(mat, "surface_render_method") and torn_edge:
+        try:
+            mat.surface_render_method = "DITHERED"
+        except Exception:
+            pass
+
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Metallic"].default_value = 0.0
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.08
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.interpolation = "Linear"
+    nt.links.new(tc.outputs["UV"], tex.inputs["Vector"])
+
+    if desaturate:
+        hs = nt.nodes.new("ShaderNodeHueSaturation")
+        hs.inputs["Saturation"].default_value = 0.0
+        nt.links.new(tex.outputs["Color"], hs.inputs["Color"])
+        nt.links.new(hs.outputs["Color"], bsdf.inputs["Base Color"])
+    else:
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+
+    fiber_noise = nt.nodes.new("ShaderNodeTexNoise")
+    fiber_noise.inputs["Scale"].default_value = 42.0
+    fiber_noise.inputs["Detail"].default_value = 5.0
+    nt.links.new(tc.outputs["UV"], fiber_noise.inputs["Vector"])
+
+    rough_mr = nt.nodes.new("ShaderNodeMapRange")
+    rough_mr.clamp = True
+    rough_mr.inputs["From Min"].default_value = 0.25
+    rough_mr.inputs["From Max"].default_value = 0.75
+    rough_mr.inputs["To Min"].default_value = 0.80
+    rough_mr.inputs["To Max"].default_value = 0.92
+    nt.links.new(fiber_noise.outputs["Fac"], rough_mr.inputs["Value"])
+    nt.links.new(rough_mr.outputs["Result"], bsdf.inputs["Roughness"])
+
+    if safe_disp_m > 0.0:
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.06
+        bump.inputs["Distance"].default_value = safe_disp_m
+        nt.links.new(fiber_noise.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    if torn_edge:
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["UV"], sep.inputs["Vector"])
+
+        tear_noise = nt.nodes.new("ShaderNodeTexNoise")
+        tear_noise.inputs["Scale"].default_value = 16.0
+        tear_noise.inputs["Detail"].default_value = 6.0
+        tear_noise.inputs["Roughness"].default_value = 0.68
+        nt.links.new(tc.outputs["UV"], tear_noise.inputs["Vector"])
+
+        tear_off = nt.nodes.new("ShaderNodeMapRange")
+        tear_off.clamp = True
+        tear_off.inputs["From Min"].default_value = 0.20
+        tear_off.inputs["From Max"].default_value = 0.80
+        tear_off.inputs["To Min"].default_value = -0.020
+        tear_off.inputs["To Max"].default_value = 0.008
+        nt.links.new(tear_noise.outputs["Fac"], tear_off.inputs["Value"])
+
+        u_jitter = nt.nodes.new("ShaderNodeMath")
+        u_jitter.operation = "ADD"
+        nt.links.new(sep.outputs["X"], u_jitter.inputs[0])
+        nt.links.new(tear_off.outputs["Result"], u_jitter.inputs[1])
+
+        edge_mask = nt.nodes.new("ShaderNodeMapRange")
+        edge_mask.clamp = True
+        edge_mask.inputs["From Min"].default_value = 0.980
+        edge_mask.inputs["From Max"].default_value = 0.988
+        edge_mask.inputs["To Min"].default_value = 1.0
+        edge_mask.inputs["To Max"].default_value = 0.0
+        nt.links.new(u_jitter.outputs["Value"], edge_mask.inputs["Value"])
+
+        alpha_mul = nt.nodes.new("ShaderNodeMath")
+        alpha_mul.operation = "MULTIPLY"
+        nt.links.new(tex.outputs["Alpha"], alpha_mul.inputs[0])
+        nt.links.new(edge_mask.outputs["Result"], alpha_mul.inputs[1])
+        nt.links.new(alpha_mul.outputs["Value"], bsdf.inputs["Alpha"])
+    else:
+        nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    mesh.materials.append(mat)
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = location
+    obj.rotation_euler = rotation_euler
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+# ---------------------------------------------------------------------------
+# Lighting Helpers (With Light Reflection Hygiene!)
+# ---------------------------------------------------------------------------
+def _apply_light_hygiene(lo, ld, hide_from_camera_and_glossy: bool) -> None:
+    if not hide_from_camera_and_glossy:
+        return
+    if hasattr(lo, "visible_camera"):
+        lo.visible_camera = False
+    if hasattr(lo, "visible_glossy"):
+        lo.visible_glossy = False
+    if hasattr(ld, "specular_factor"):
+        ld.specular_factor = min(float(getattr(ld, "specular_factor", 1.0)), 0.25)
+
+
+def add_sun_light(
+    name,
+    energy,
+    color_hex="#FFF4DE",
+    rotation_deg=(46, 20, -35),
+    angle_deg=9.0,
+    hide_from_camera_and_glossy: bool = False,
+):
     ld = bpy.data.lights.new(name=name, type="SUN")
     ld.energy = energy
     ld.color = hex_to_lin(color_hex)[:3]
     ld.angle = math.radians(angle_deg)
     lo = bpy.data.objects.new(name=name, object_data=ld)
     lo.rotation_euler = tuple(math.radians(a) for a in rotation_deg)
+    _apply_light_hygiene(lo, ld, hide_from_camera_and_glossy)
     bpy.context.collection.objects.link(lo)
     return lo
 
 
-def add_area_light(name, location, energy, color_hex, size=4.5, rotation_deg=(0, 0, 0)):
+def add_area_light(
+    name,
+    location,
+    energy,
+    color_hex,
+    size=4.5,
+    rotation_deg=(0, 0, 0),
+    hide_from_camera_and_glossy: bool = True,
+):
     ld = bpy.data.lights.new(name=name, type="AREA")
     ld.energy = energy
     ld.size = size
@@ -955,41 +1442,76 @@ def add_area_light(name, location, energy, color_hex, size=4.5, rotation_deg=(0,
     lo = bpy.data.objects.new(name=name, object_data=ld)
     lo.location = location
     lo.rotation_euler = tuple(math.radians(a) for a in rotation_deg)
+    _apply_light_hygiene(lo, ld, hide_from_camera_and_glossy)
     bpy.context.collection.objects.link(lo)
     return lo
 
 
-def add_point_light(name, location, energy, color_hex, radius=0.8):
+def add_point_light(
+    name,
+    location,
+    energy,
+    color_hex,
+    radius=0.8,
+    hide_from_camera_and_glossy: bool = True,
+):
     ld = bpy.data.lights.new(name=name, type="POINT")
     ld.energy = energy
     ld.shadow_soft_size = radius
     ld.color = hex_to_lin(color_hex)[:3]
     lo = bpy.data.objects.new(name=name, object_data=ld)
     lo.location = location
+    _apply_light_hygiene(lo, ld, hide_from_camera_and_glossy)
     bpy.context.collection.objects.link(lo)
     return lo
 
 
 # ---------------------------------------------------------------------------
-# Dual-Tier AgX EEVEE Next / Cycles Metal GPU Scene Configuration
+# Dual-Tier AgX/Standard EEVEE Next & Cycles Metal GPU Scene Configuration
 # ---------------------------------------------------------------------------
 def setup_eevee_tier(tier: str = "draft", aspect: str = "16:9", fps: int = 30,
                      palette_name="editorial_daylight",
-                     bg_hex: str = None, bg_strength: float = 0.24,
-                     bloom_threshold: float = 1.38, bloom_strength: float = 0.09,
-                     bloom_size: float = 0.34,
+                     bg_hex: str = None, bg_strength: Optional[float] = None,
+                     bloom_threshold: Optional[float] = None, bloom_strength: Optional[float] = None,
+                     bloom_size: Optional[float] = None,
                      engine: str = "eevee", cycles_samples: int = 32,
-                     look: str = "AgX - High Contrast", exposure: float = -0.08):
-    """Initialize a fresh Blender 4.5 scene with AgX cinema grading + 30fps motion blur in ALL tiers.
+                     look: Optional[str] = None, exposure: Optional[float] = None,
+                     view_transform: Optional[str] = None, look_kit: Optional[dict] = None):
+    """Initialize a fresh Blender 4.5 scene with unified look-kit grading + 30fps motion blur in ALL tiers.
     Supports both `engine='eevee'` (EEVEE Next) and `engine='cycles'` (Apple Silicon Metal GPU + OIDN).
-    `palette_name` accepts either a starter key in `PALETTES` or a bespoke custom palette dict."""
+    `look_kit` from `create_look_kit()` unifies palette, view_transform, look, exposure, and bloom across acts."""
+    if not HAS_BLENDER:
+        raise RuntimeError("setup_eevee_tier requires Blender (bpy).")
     if tier not in TIER_CONFIGS:
         raise ValueError(f"Unknown tier '{tier}'. Choose from: {list(TIER_CONFIGS.keys())}")
     engine_norm = str(engine).lower().strip()
     if engine_norm not in ("eevee", "cycles"):
         raise ValueError(f"Unknown engine '{engine}'. Choose from: ['eevee', 'cycles']")
+
     cfg = TIER_CONFIGS[tier]
-    pal = resolve_palette(palette_name)
+    if look_kit is not None:
+        pal = resolve_palette(look_kit.get("palette") or look_kit.get("palette_name") or palette_name)
+        eff_pal_name = look_kit.get("palette_name", palette_name if isinstance(palette_name, str) else "custom")
+        eff_bg_hex = bg_hex or look_kit.get("bg_hex") or pal["bg"]
+        eff_bg_str = float(look_kit.get("bg_strength", 0.24) if bg_strength is None else bg_strength)
+        eff_bt = float(look_kit.get("bloom_threshold", 1.38) if bloom_threshold is None else bloom_threshold)
+        eff_bs = float(look_kit.get("bloom_strength", 0.09) if bloom_strength is None else bloom_strength)
+        eff_bz = float(look_kit.get("bloom_size", 0.34) if bloom_size is None else bloom_size)
+        eff_vt = str(look_kit.get("view_transform", "AgX") if view_transform is None else view_transform)
+        eff_look = str(look_kit.get("look", "AgX - High Contrast") if look is None else look)
+        eff_exp = float(look_kit.get("exposure", -0.08) if exposure is None else exposure)
+    else:
+        pal = resolve_palette(palette_name)
+        eff_pal_name = palette_name if isinstance(palette_name, str) else "custom"
+        eff_bg_hex = bg_hex or pal["bg"]
+        eff_bg_str = 0.24 if bg_strength is None else float(bg_strength)
+        eff_bt = 1.38 if bloom_threshold is None else float(bloom_threshold)
+        eff_bs = 0.09 if bloom_strength is None else float(bloom_strength)
+        eff_bz = 0.34 if bloom_size is None else float(bloom_size)
+        eff_vt = "AgX" if view_transform is None else str(view_transform)
+        eff_look = "AgX - High Contrast" if look is None else str(look)
+        eff_exp = -0.08 if exposure is None else float(exposure)
+
     res_w, res_h = ASPECT_RESOLUTIONS[tier].get(aspect, ASPECT_RESOLUTIONS[tier]["16:9"])
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -1004,7 +1526,7 @@ def setup_eevee_tier(tier: str = "draft", aspect: str = "16:9", fps: int = 30,
     scene["render_tier"] = tier
     scene["render_engine"] = engine_norm
     scene["base_fps"] = fps
-    scene["palette_name"] = palette_name if isinstance(palette_name, str) else "custom"
+    scene["palette_name"] = eff_pal_name
 
     if engine_norm == "cycles":
         scene.render.engine = "CYCLES"
@@ -1045,26 +1567,24 @@ def setup_eevee_tier(tier: str = "draft", aspect: str = "16:9", fps: int = 30,
 
     scene.render.use_motion_blur = cfg["motion_blur"]
     scene.render.motion_blur_shutter = 0.55
-    # Prevent Frame-1 centered shutter from backward-sampling non-existent frame 0 on IMAGE SEQUENCE screens!
     if hasattr(scene.render, "motion_blur_position"):
         scene.render.motion_blur_position = "START"
 
-    # Filmic AgX color management -> silky highlight rolloff, rich grounded blacks, ZERO garish neon clipping!
     try:
-        scene.view_settings.view_transform = "AgX"
-        scene.view_settings.look = look
+        scene.view_settings.view_transform = eff_vt
+        scene.view_settings.look = eff_look
     except Exception:
         pass
-    scene.view_settings.exposure = exposure
+    scene.view_settings.exposure = eff_exp
 
     world = bpy.data.worlds.new("CinemaWorld")
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        r, g, b, _ = hex_to_lin(bg_hex or pal["bg"])
+        r, g, b, _ = hex_to_lin(eff_bg_hex)
         bg.inputs["Color"].default_value = (r, g, b, 1.0)
-        bg.inputs["Strength"].default_value = bg_strength
+        bg.inputs["Strength"].default_value = eff_bg_str
 
     scene.use_nodes = bool(cfg["bloom"])
     if cfg["bloom"]:
@@ -1072,10 +1592,10 @@ def setup_eevee_tier(tier: str = "draft", aspect: str = "16:9", fps: int = 30,
         cnt.nodes.clear()
         rl = cnt.nodes.new("CompositorNodeRLayers")
         glare = cnt.nodes.new("CompositorNodeGlare")
-        glare.glare_type = "BLOOM"
-        glare.inputs["Threshold"].default_value = bloom_threshold
-        glare.inputs["Strength"].default_value = bloom_strength
-        glare.inputs["Size"].default_value = bloom_size
+        glare.glare_type = "BLOOM"  # Strictly BLOOM, never STREAKS
+        glare.inputs["Threshold"].default_value = eff_bt
+        glare.inputs["Strength"].default_value = eff_bs
+        glare.inputs["Size"].default_value = eff_bz
         glare.inputs["Smoothness"].default_value = 0.25
         comp = cnt.nodes.new("CompositorNodeComposite")
         cnt.links.new(rl.outputs["Image"], glare.inputs["Image"])
@@ -1084,16 +1604,17 @@ def setup_eevee_tier(tier: str = "draft", aspect: str = "16:9", fps: int = 30,
 
 
 # ---------------------------------------------------------------------------
-# TRUE AE SNAP-AND-TAIL CINEMA CAMERA ENGINE (Eliminates Glacial Crawling!)
+# Legacy Camera Wrappers (Superseded by `CinemaDirectorRig.add_continuous_flight()`)
 # ---------------------------------------------------------------------------
 def create_cinema_camera(name="CinemaCam", dof_fstop=2.2, tier=None):
+    """Legacy basic camera helper; prefer `CinemaDirectorRig` for continuous PCHIP flights."""
     scene = bpy.context.scene
     eff_tier = tier or scene.get("render_tier", "draft")
     use_dof = TIER_CONFIGS.get(eff_tier, TIER_CONFIGS["draft"])["dof"]
 
     cam_data = bpy.data.cameras.new(name)
     cam_data.clip_start = 0.08
-    cam_data.clip_end = 400.0
+    cam_data.clip_end = 1500.0
     cam_data.dof.use_dof = use_dof
     cam_data.dof.aperture_fstop = dof_fstop
     cam_obj = bpy.data.objects.new(name, cam_data)
@@ -1112,27 +1633,13 @@ def create_cinema_camera(name="CinemaCam", dof_fstop=2.2, tier=None):
 
 def bake_cinema_beats(cam_obj, target_obj, beats, fps=30, total_frames=240,
                       impact_times=None, shake_amp=0.14):
-    """True AE Snap-and-Tail Cinema Camera Track!
+    """Legacy beat-baking wrapper superseded by `CinemaDirectorRig.add_continuous_flight()`.
 
-    Each beat dict defines a dramatic spatial STATION (not a sluggish 4-second crawl):
-      - t_arrive: timestamp when the snappy whip/dive ARRIVES at this beat's station
-      - transit_dur: fast whip/dive/orbit duration leading INTO t_arrive (0.35 - 0.58s, default 0.48s!)
-      - pos: (x, y, z) station camera position at arrival
-      - tgt: (x, y, z) look-at hero focus position at arrival
-      - drift_pos: (dx, dy, dz) silky long-tail continuous coast during the hold until the next whip!
-      - drift_tgt: (dx, dy, dz) subtle target breathing during the hold
-      - arc: (ax, ay, az) curved orbital bulge during the fast transit
-      - lens: focal length (mm), fstop: DOF aperture
-      - curve: 'snap_whip' (default!) | 'expo_long_tail' | 'slow_fast_slow'
-
-    Result: Explosive 0.45s motion-blurred spatial whips/dives/orbits landing smoothly into
-    a velvety long-tail glide — ZERO glacial crawling, ZERO static dead holds!
-    """
+    Defaults to clean monotonic `slow_fast_slow` transitions and zero drift when unspecified."""
     impact_times = impact_times or []
     cam_data = cam_obj.data
     beats = sorted(beats, key=lambda b: float(b["t_arrive"]))
 
-    # Pre-check multi-axis camera angle diversity (warn loudly if stuck frontal!)
     yaws, pitches = [], []
     for b in beats:
         v = Vector(b["tgt"]) - Vector(b["pos"])
@@ -1148,7 +1655,6 @@ def bake_cinema_beats(cam_obj, target_obj, beats, fps=30, total_frames=240,
         t0 = float(b["t_arrive"])
         span = max(0.25, t_next_transit_start - t0)
         u = clamp01((t - t0) / span)
-        # Smooth long-tail deceleration curve during hold (velocity starts higher right out of whip & coasts smoothly!)
         e = 1.0 - (1.0 - u) ** 1.65
         pos = Vector(b["pos"]) + Vector(b.get("drift_pos", (0.0, 0.0, 0.0))) * e
         tgt = Vector(b["tgt"]) + Vector(b.get("drift_tgt", (0.0, 0.0, 0.0))) * e
@@ -1158,22 +1664,19 @@ def bake_cinema_beats(cam_obj, target_obj, beats, fps=30, total_frames=240,
 
     for f in range(1, total_frames + 1):
         t = (f - 1) / float(fps)
-        # Determine whether `t` is inside a beat's fast snap-transit OR its silky long-tail coast!
         pos = tgt = None
         lens, fstop = 42.0, 2.2
 
-        # Check Beat 0 opening dive (if t < beats[0].t_arrive and beats[0] has 'start_pos')
         b0 = beats[0]
         if t < float(b0["t_arrive"]) and "start_pos" in b0:
             u = clamp01(t / max(0.05, float(b0["t_arrive"])))
-            fn = CURVES.get(b0.get("curve", "snap_whip"), ease_snap_whip)
+            fn = CURVES.get(b0.get("curve", "slow_fast_slow"), ease_slow_fast_slow)
             e = fn(u)
             pos = vlerp(b0["start_pos"], b0["pos"], e) + Vector(b0.get("arc", (0, 0, 0))) * math.sin(e * math.pi)
             tgt = vlerp(b0.get("start_tgt", b0["tgt"]), b0["tgt"], e)
             lens = lerp(float(b0.get("start_lens", b0.get("lens", 42.0))), float(b0.get("lens", 42.0)), e)
             fstop = lerp(float(b0.get("start_fstop", 2.0)), float(b0.get("fstop", 2.2)), e)
         else:
-            # Find which beat interval we are in
             for idx, b in enumerate(beats):
                 t_start_hold = float(b["t_arrive"])
                 if idx + 1 < len(beats):
@@ -1189,10 +1692,9 @@ def bake_cinema_beats(cam_obj, target_obj, beats, fps=30, total_frames=240,
                     pos, tgt, lens, fstop = eval_beat_hold(b, t, t_tr_start)
                     break
                 elif t_tr_start < t <= t_tr_end:
-                    # EXPLOSIVE SNAP-TRANSIT FROM END OF BEAT `b` -> ARRIVAL OF BEAT `bn`!
                     p_from, t_from, l_from, f_from = eval_beat_hold(b, t_tr_start, t_tr_start)
                     u = clamp01((t - t_tr_start) / max(0.05, t_tr_end - t_tr_start))
-                    fn = CURVES.get(bn.get("curve", "snap_whip"), ease_snap_whip)
+                    fn = CURVES.get(bn.get("curve", "slow_fast_slow"), ease_slow_fast_slow)
                     e = fn(u)
                     pos = vlerp(p_from, bn["pos"], e) + Vector(bn.get("arc", (0, 0, 0))) * math.sin(e * math.pi)
                     tgt = vlerp(t_from, bn["tgt"], e) + Vector(bn.get("tgt_arc", (0, 0, 0))) * math.sin(e * math.pi)
@@ -1216,19 +1718,18 @@ def bake_cinema_beats(cam_obj, target_obj, beats, fps=30, total_frames=240,
         cam_data.dof.keyframe_insert(data_path="aperture_fstop", frame=f)
 
 
-# Backwards-compatible alias
 def bake_camera_shots(cam_obj, target_obj, shots, fps=30, total_frames=240, impact_times=None, shake_amp=0.14):
-    """Legacy shot wrapper; prefer `bake_cinema_beats()` for true AE Snap-and-Tail Whip physics!"""
+    """Legacy shot wrapper superseded by `CinemaDirectorRig.add_continuous_flight()`."""
     beats = []
     for idx, s in enumerate(shots):
         b = {
             "t_arrive": s["t0"] + min(0.55, (s["t1"] - s["t0"]) * 0.35) if idx > 0 else s["t0"] + min(0.75, (s["t1"] - s["t0"]) * 0.45),
             "transit_dur": min(0.52, max(0.32, (s["t1"] - s["t0"]) * 0.28)),
             "pos": s["pos1"], "tgt": s["tgt1"],
-            "drift_pos": tuple((Vector(s["pos1"]) - Vector(s["pos0"])) * 0.08),
+            "drift_pos": s.get("drift_pos", (0.0, 0.0, 0.0)),
             "arc": s.get("arc", (0, 0, 0)),
             "lens": s.get("lens1", 42.0), "fstop": s.get("fstop1", 2.2),
-            "curve": s.get("curve", "snap_whip"),
+            "curve": s.get("curve", "slow_fast_slow"),
         }
         if idx == 0:
             b["start_pos"] = s["pos0"]
