@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""End-to-End Smoke Test for procedural-orange-cinema-blender v6.1.0.
+"""End-to-End Smoke Test for procedural-orange-cinema-blender v7.0.0.
 
-Verifies ALL core systems & v6.1.0 architectural upgrades:
+Verifies ALL core systems & v7.0.0 zero-Band-Aid hard compiler/auditor gates:
   1. Bespoke PixelCanvas sprite + animated 3D screen PNG sequence (`pixel_cast_kit.py` + `stage2d_and_ip.py`)
   2. World-Scale Blender 4.5 Scene using `AgX` + `PALETTES` + `build_world_horizon()` +
-     `place_animated_screen_in_3d()` (live 30fps sequence!) + `animate_3d_reveal()` (`pop_up`/`rise_in`/`drop_slam`) +
-     `CinemaDirectorRig.audit_sightlines()` (CATCHES intentional foreground pillar blocker AND PASSES clear shots!):
+     `place_animated_screen_in_3d()` + `animate_3d_reveal()` +
+     `CinemaDirectorRig.add_frame_subject()` + `add_follow_object()` +
+     DUAL 3D HARD GATES: `audit_sightlines()` (catches pillar blocker + passes clear) AND
+     `audit_subject_framing()` (catches off-screen/clipped hero + passes auto-framed heroes!):
        - 480p @ 30fps motion-blurred `--tier draft` video
        - 1080p `--tier master` EEVEE Next Raytraced + Bloom still
-  3. Live 4-state audio lip-sync (`scripts/extract_lipsync.py --self-test`, `lipSync.json` + `lipSync_browser.js`,
-     `MultiPoseIPHost(lip_sync_path=...)` across closed/small/open/wide_o + right-bay flip + `ip_baked_in_stage`)
-     + `CinemaCamera25D` Shot Sizes / FocusZoom / Velocity Blur / Z-DOF + `key_ip_poses.py --calibrate-only`
-     + 6 non-card frameless CSS primitives in `design_tokens.py` + `bouncy_funk` 124 BPM -14 LUFS audio
-  4. Dual-phase `scripts/build_storyboard_board.py` v6.1.0 (Step 1 Visual Architecture + 🟢/🟡/🔵/🟣 Asset Inventory
-     + Mandatory 3D 0-10s Hook -> Step 2 Real 2D Keyframes + IP-Style-Locked 16:9 AI First-Frame Ref Plate & Omni 1.2 Flash I2V!)
-     + inline `<script>` Node syntax verification + `fetch_video_clip.py --self-test` + `VideoBackgroundPlate`
-  5. Ruthless v6.1 QA verifier 6/6 self-test (including `opening_hook_impact`) + full audit PASS of 480p@30fps draft!
+  3. Live 4-state audio lip-sync (`extract_lipsync.py`, `key_ip_poses.py --calibrate-only`)
+     + Word-Locked Zero-Spoiler Engine (`build_word_index.py --self-test` + `engine/word_sync.js`)
+     + 2.5D Spatial Engine (`camera_25d.js` Z-Dive / OcclusionWipe / ShotSizePunch / CraneVertical / RackFocus)
+     + Pre-Render 2.5D Hard Gate (`scripts/audit_stage_25d.py --self-test` 5/5 FAIL bad + 5/5 PASS good!)
+  4. Minimal Obsidian Glass Storyboard CLI (`build_storyboard_board.py` v7.0.0: Step 1 -> Step 2, ZERO `vh`,
+     static-camera AI prompt warning test, inline JS `node --check`) + `fetch_video_clip.py` + `VideoBackgroundPlate`
+  5. Ruthless Dual-Channel IP-Masked QA verifier 7/7 self-test (`ip_masked_stall=FAIL`) + full audit PASS on 480p@30fps draft!
 """
 
 import json
@@ -91,6 +92,7 @@ def main():
         print("[2/5] Bespoke PixelCanvas sprite, static & 3-frame animated 3D screen sequences created")
 
         sightline_json = td / "out" / "sightline_report.json"
+        framing_json = td / "out" / "framing_report.json"
         scene_py = td / "v2_smoke_scene.py"
         scene_py.write_text(f"""
 import sys
@@ -151,41 +153,55 @@ animate_3d_reveal(prop_slam, 12, 28, style='drop_slam', drop_height=1.1)
 add_sun_light('Sun', 2.5, pal['sun'], (46, 22, -35))
 add_area_light('Fill', (0.0, -6.0, 7.0), 200, pal['fill'], 6.0, (42, 0, 0))
 
-# TRUE FILM CINEMATOGRAPHY RIG (v5.0.0: Sightline Raycast Verified!)
-rig = CinemaDirectorRig('V5CinemaCam', dof_fstop=2.0, use_dof=True)
+# TRUE FILM CINEMATOGRAPHY RIG (v7.0.0: Auto-Framing + Live Object Tracking + Sightline & Frustum Gates!)
+rig = CinemaDirectorRig('V7CinemaCam', dof_fstop=2.0, use_dof=True)
 ip3d, _ = place_ip_in_3d_world('IP3D', {str(tex_dir / "actor.png")!r}, height_m=1.8, location=(-2.4, 2.0, 0.25), face_camera=rig.cam_obj)
 animate_3d_ip_hop(ip3d, (-2.4, 2.0, 0.25), 1, 90)
 
-rig.add_station_hop(
-    0.0, 0.35, 1.15,
-    pos0=(-5.8, -5.4, 2.2), tgt0=(-1.8, 2.6, 2.0),
-    pos_station=(-3.4, -4.2, 2.8), tgt_station=(0.0, 5.0, 2.5),
-    drift_pos_delta=(0.35, 0.45, 0.10),
-    lens_station=44.0, lens_hold_end=46.5, fstop=1.8,
-    focus_dist0=3.2, focus_dist1=7.8,
-).add_orbit_arc(
-    1.15, 2.05, center=(0.0, 5.2, 2.6), r0=8.0, r1=5.0,
-    az0_deg=-26.0, az1_deg=18.0, el0_deg=16.0, el1_deg=8.0,
-    lens0=42.0, lens1=32.0, bank_deg=-3.5, curve='fast_in_slow_out'
+rig.add_frame_subject(
+    0.0, 0.45, anim_scr, t_hold_end=1.15,
+    shot_size='MEDIUM_CLOSE', az_deg=-18.0, el_deg=10.0, lens=44.0, fstop=2.0,
+    drift_az_deg=12.0, drift_dist_scale=0.92, eval_frame=24,
+).add_follow_object(
+    1.15, 2.05, prop_slam,
+    shot_size='MEDIUM', az0_deg=-10.0, az1_deg=18.0, el0_deg=14.0, el1_deg=10.0,
+    lens0=42.0, lens1=46.0, fstop=1.9,
 ).add_dolly_zoom(
     2.05, 3.0, hero_target=(0.0, 5.5, 2.6), start_dir_vec=(0.18, -0.98, 0.04),
     dist0=4.6, dist1=8.6, base_lens=28.0, dutch_roll_deg=5.0, curve='slow_in_fast_out'
 )
 
 # 3D Sightline Raycast NEGATIVE test: plant an intentional pillar right in front of the hero screen!
-bpy.ops.mesh.primitive_cube_add(size=1.4, location=(-1.4, 0.4, 2.6))
+bpy.ops.mesh.primitive_cube_add(size=1.4, location=(-1.2, 1.5, 2.5))
 blocker = bpy.context.active_object
 blocker.name = 'TestBlockerPillar'
-blocker.scale = (1.1, 0.5, 2.8)
+blocker.scale = (1.8, 0.5, 3.2)
 bpy.context.view_layer.update()
 blocked_issues = rig.audit_sightlines(fps=30, total_frames=90, strict=False)
 assert any(it['blocker'] == 'TestBlockerPillar' for it in blocked_issues), f'Expected TestBlockerPillar catch, got {{blocked_issues}}'
 bpy.data.objects.remove(blocker, do_unlink=True)
 bpy.context.view_layer.update()
 
-# 3D Sightline Raycast POSITIVE test: clean scene MUST pass strict_sightlines=True with 0 blockers!
-rig.bake(fps=30, total_frames=90, audit_sightlines=True, strict_sightlines=True, sightline_report_path={str(sightline_json)!r})
-assert len(rig.sightline_issues) == 0
+# 3D Subject Frustum Framing NEGATIVE test: plant an off-screen clipped prop!
+bpy.ops.mesh.primitive_cube_add(size=1.0, location=(18.0, 5.0, -4.0))
+offscreen = bpy.context.active_object
+offscreen.name = 'OffscreenClippedHero'
+bpy.context.view_layer.update()
+
+# Positive DUAL 3D GATE: clean scene MUST pass BOTH strict_sightlines=True AND strict_framing=True!
+rig.bake(
+    fps=30, total_frames=90,
+    audit_sightlines=True, strict_sightlines=True, sightline_report_path={str(sightline_json)!r},
+    audit_framing=True, strict_framing=True, framing_report_path={str(framing_json)!r},
+)
+assert len(rig.sightline_issues) == 0 and len(rig.framing_issues) == 0
+bad_framing = rig.audit_subject_framing(
+    subject_schedule=[{{'t0': 0.5, 't1': 0.9, 'subject': 'OffscreenClippedHero'}}],
+    fps=30, total_frames=90, strict=False,
+)
+assert any('OffscreenClippedHero' in it['subjects'] for it in bad_framing), f'Expected off-screen hero catch, got {{bad_framing}}'
+bpy.data.objects.remove(offscreen, do_unlink=True)
+bpy.context.view_layer.update()
 
 render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
 """)
@@ -205,8 +221,9 @@ render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
         assert master_png.exists() and master_png.stat().st_size > 50_000
         print(f"[3/5] World-scale v2.0 dual-tier render verified: 480p@30fps MB draft ({draft_mp4.stat().st_size // 1024} KB) + 1080p AgX master still ({master_png.stat().st_size // 1024} KB)")
 
-        # Step 2b: Verify v5.1.0 Editorial Tokens, 6 Non-Card CSS Classes, CinemaCamera25D, Free Z-Layer IP & Type Floors
+        # Step 2b: Verify v7.0.0 Editorial Tokens, 6 Non-Card CSS Classes, CinemaCamera25D, WordSync & Pre-Render 2.5D Audit Gate
         assert sightline_json.exists() and json.loads(sightline_json.read_text(encoding="utf-8"))["blocked_count"] == 0
+        assert framing_json.exists() and json.loads(framing_json.read_text(encoding="utf-8"))["issue_count"] == 0
         assert "paper" in SURFACES and "noir" in SURFACES
         assert "orange" in ACCENTS and "klein" in ACCENTS and len(ICON_SVG) >= 8
         assert SAFE_16X9["ip_bay_right"].h >= 680 and "ip_stage_half_left" in SAFE_16X9
@@ -219,6 +236,9 @@ render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
         subprocess.run(["node", "--check", str(SKILL_ROOT / "engine" / "camera_25d.js")], check=True)
         subprocess.run(["node", "--check", str(SKILL_ROOT / "engine" / "kinetic_type.js")], check=True)
         subprocess.run(["node", "--check", str(SKILL_ROOT / "engine" / "stage_ip_bridge.js")], check=True)
+        subprocess.run(["node", "--check", str(SKILL_ROOT / "engine" / "word_sync.js")], check=True)
+        subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "build_word_index.py"), "--self-test"], check=True)
+        subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "audit_stage_25d.py"), "--self-test"], check=True)
 
         # Verify CinemaCamera25D optical Z-DOF Rack Focus, Z-index sandwich occlusion & perspective parallax in Node!
         cam25d_probe = f"""
@@ -367,18 +387,18 @@ console.log('CAMERA_25D_ZLAYER_OK');
         vplate = VideoBackgroundPlate(draft_mp4, target_size=(1920, 1080), clip_start_s=0.0, clip_end_s=1.0, grade="editorial_dim")
         assert vplate.at_time(0.4).shape == (1080, 1920, 3)
 
-        # Verify Visual-First Evolving Browser Storyboard CLI v6.1.0:
-        #   Phase A: Step 1 (`stage="step1_blueprint"`) — Mandatory 3D 0-10s Hook + script_text + 🟢/🟡/🔵/🟣 Asset Inventory
+        # Verify Minimal Obsidian Frosted-Glass Storyboard CLI v7.0.0:
+        #   Phase A: Step 1 (`stage="step1_blueprint"`) — Mandatory 3D 0-10s Hook + script_text + asset statuses + static-cam warning check!
         sb_spec_s1 = td / "storyboard_step1.json"
         sb_html_s1 = td / "storyboard_step1.html"
         sb_spec_s1.write_text(json.dumps({
             "stage": "step1_blueprint",
-            "title": "Smoke Test Step 1 Visual Architecture & Asset Split (v6.1.0)",
+            "title": "Smoke Test Step 1 Obsidian Storyboard (v7.0.0)",
             "accent_hex": "#F25114",
             "badges": ["One Row = One Scene = One Modality", "Mandatory 3D 0-10s Hook"],
             "production_standards": [
                 {"category": "动效", "detail": "Disney Anticipation + Overlapping + Velocity Motion Blur"},
-                {"category": "运镜", "detail": "3D High-Tension Opener + 2.5D Shot-Size FocusZoom + Rack Focus"},
+                {"category": "运镜", "detail": "3D Auto-Framing + 2.5D Z-Dive / OcclusionWipe / Shot-Size Punch"},
                 {"category": "剪辑", "detail": "Same-color One-Take + Cross-color Mask/Morph + J-Cut"},
             ],
             "scenes": [
@@ -387,14 +407,14 @@ console.log('CAMERA_25D_ZLAYER_OK');
                     "scene_type": "3d_plan",
                     "is_hook": True,
                     "title": "0-10s High-Tension 3D Opening Hook",
-                    "time": "00:00 - 00:10",
+                    "time": "00.00s - 10.00s",
                     "script_text": "开篇第一秒镜头高速推入三维高张力空间，直接抛出核心冲突与视觉奇观。",
                     "transition_out": "Diagonal Mask Wipe ->",
                     "assets": [
                         {"status": "ready", "kind": "白毛 IP", "name": "内置 front 基准形象", "path": "assets/default_ip/front.png", "image": str(DEFAULT_IP_DIR / "front.png"), "note": "现成已就绪"},
                         {"status": "to_generate", "kind": "Blender 3D 场景", "name": "高张力三维开场空间", "path": "scripts/scene01_hook_3d.py", "note": "Step 2 过审后建模"},
                     ],
-                    "plan_3d": {"world": "Architectural hall vs=0.20, immediate 0.0s push-in", "props": "Hero physical mechanism", "camera": "station_hop + orbit + dolly_zoom"},
+                    "plan_3d": {"world": "Architectural hall vs=0.20, immediate 0.0s push-in", "props": "Hero physical mechanism", "camera": "add_frame_subject + add_follow_object + dolly_zoom"},
                     "frames": [
                         {"id": "B01", "t": "00.0s", "shot_size": "CLOSEUP", "clause": "首帧即动三维钩子", "motion": "0.0s Whip Push-In + Shutter Blur"},
                     ],
@@ -403,7 +423,7 @@ console.log('CAMERA_25D_ZLAYER_OK');
                     "id": "SCENE 02",
                     "scene_type": "video_real",
                     "title": "Official Product Launch Footage + 2D Overlay",
-                    "time": "00:10 - 00:18",
+                    "time": "10.00s - 18.00s",
                     "script_text": "实拍发布会原画面托底，上层叠放清晰的高对比无衬线关键词。",
                     "transition_out": "Morph Zoom ->",
                     "assets": [
@@ -421,9 +441,9 @@ console.log('CAMERA_25D_ZLAYER_OK');
                 {
                     "id": "SCENE 03",
                     "scene_type": "video_ai",
-                    "title": "Flow AI Cel-Shaded IP Clip (Omni 1.2 Flash I2V)",
-                    "time": "00:18 - 00:25",
-                    "script_text": "手绘赛璐璐画风的白毛主角推开档案大门，镜头顺势平稳推近。",
+                    "title": "Flow AI Cel-Shaded IP Clip (Static-Cam Lint Test)",
+                    "time": "18.00s - 25.00s",
+                    "script_text": "验证静态镜头提示词会被自动拦截提醒。",
                     "transition_out": "8f Optical Whip ->",
                     "assets": [
                         {"status": "to_generate", "kind": "AI 首帧垫图 (16:9)", "name": "赛璐璐风格首帧参考图", "path": "assets/video_ai/ref_frames/ai_01_first.png", "note": "Step 2 锚定白毛 IP 生成"},
@@ -434,7 +454,7 @@ console.log('CAMERA_25D_ZLAYER_OK');
                         "target_path": "assets/video_ai/ai_01.mp4",
                         "ref_frame_path": "assets/video_ai/ref_frames/ai_01_first.png",
                         "overlay_2d": "Kinetic HouZunSongTi verdict bottom-third",
-                        "flow_prompt": "The white-haired cel-shaded character leans forward with an excited expression and points upward as papers flutter past. Smooth slow push-in camera move. Strictly preserve original hand-drawn dark-ink linework and flat editorial colors, no photorealistic shift, no text or watermarks.",
+                        "flow_prompt": "Static camera shot, character freezes mid-step.",
                     },
                     "frames": [],
                 },
@@ -442,24 +462,25 @@ console.log('CAMERA_25D_ZLAYER_OK');
         }, ensure_ascii=False), encoding="utf-8")
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "build_storyboard_board.py"), "--spec", str(sb_spec_s1), "--out", str(sb_html_s1)], check=True)
         s1_text = sb_html_s1.read_text(encoding="utf-8")
-        for needle in ("STEP 1", "本幕口播原文", "本幕素材盘点", "HOOK 0-10s", "🟢 已有 1", "🟡 待生成 2", "🔵 待抓取 1", "🟣 待投放 1", "yt-dlp 候选实拍视频", "Omni 1.2 Flash", "复制提示词"):
+        for needle in ("STEP 1", "timelineRibbon", "inspectorDrawer", "HOOK 0-10s", "已就绪 1", "待生成 2", "待抓取 1", "待投放 1", "检测到静态/弱运镜词", "Omni 1.2 Flash", "复制提示词"):
             assert needle in s1_text, f"Step 1 storyboard missing {needle!r}"
+        assert "vh;" not in s1_text and "vh)" not in s1_text, "Generated storyboard HTML must not contain vh units!"
         s1_js = s1_text.split("<script>", 1)[1].rsplit("</script>", 1)[0]
         s1_js_file = td / "s1_inline.js"
         s1_js_file.write_text(s1_js, encoding="utf-8")
         subprocess.run(["node", "--check", str(s1_js_file)], check=True)
 
-        #   Phase B: Step 2 (`stage="step2_visuals"`) — Real 2D Keyframes + Custom IP Lip-Sync + Real 16:9 AI First-Frame Plate!
+        #   Phase B: Step 2 (`stage="step2_visuals"`) — Real 2D Keyframes + Custom IP + Dynamic-Camera AI Ref Plate (ZERO static warning!)
         sb_spec_s2 = td / "storyboard_step2.json"
         sb_html_s2 = td / "storyboard_step2.html"
         sb_spec_s2.write_text(json.dumps({
             "stage": "step2_visuals",
-            "title": "Smoke Test Step 2 Real Visuals & AI Ref Plate (v6.1.0)",
+            "title": "Smoke Test Step 2 Obsidian Real Visuals & Dynamic AI Ref Plate (v7.0.0)",
             "accent_hex": "#F25114",
             "badges": ["4-Scene Architecture", "Cards <= 25%", "Hook 0-10s 3D Kinetic"],
             "production_standards": [
                 {"category": "动效", "detail": "Disney Anticipation + Overlapping + Velocity Motion Blur"},
-                {"category": "运镜", "detail": "Shot-Size FocusZoom + 3-Layer Parallax + Rack Focus"},
+                {"category": "运镜", "detail": "Z-Corridor Dive + OcclusionWipe + Shot-Size Punch + Rack Focus"},
                 {"category": "剪辑", "detail": "Same-color One-Take + Cross-color Mask/Morph + J-Cut"},
             ],
             "custom_ip": {
@@ -478,29 +499,29 @@ console.log('CAMERA_25D_ZLAYER_OK');
                     "scene_type": "3d_plan",
                     "is_hook": True,
                     "title": "0-10s High-Tension 3D Opening Hook",
-                    "time": "00:00 - 00:10",
+                    "time": "00.00s - 10.00s",
                     "script_text": "开篇直接进入高张力三维空间，一镜推进拉满悬念。",
                     "transition_out": "Diagonal Mask Wipe ->",
-                    "plan_3d": {"world": "Architectural gallery vs=0.20", "props": "Hero physical mechanism", "camera": "station_hop + orbit + dolly_zoom"},
+                    "plan_3d": {"world": "Architectural gallery vs=0.20", "props": "Hero physical mechanism", "camera": "add_frame_subject + add_follow_object + dolly_zoom"},
                     "frames": [],
                 },
                 {
                     "id": "SCENE 02",
                     "scene_type": "2d_noir",
-                    "title": "Same-Color Noir 2.5D One-Take Analysis",
-                    "time": "00:10 - 00:22",
-                    "script_text": "同色系深黑空间内一镜推近聚焦核心指标，禁止切页。",
+                    "title": "Same-Color Noir 2.5D Spatial Z-Dive",
+                    "time": "10.00s - 22.00s",
+                    "script_text": "同色系深黑空间内 Z 轴纵深穿行并拉近大特写聚焦核心指标。",
                     "transition_out": "Morph Zoom ->",
                     "frames": [
-                        {"id": "KF 01", "t": "10.2s", "shot_size": "CLOSEUP", "image": str(master_png), "clause": "核心指标一镜推近", "motion": "addFocusZoom CLOSEUP + Velocity Blur", "z_layers": "fg(+160) > IP(0) > 巨字(-140)", "props": "3D cutout prop", "dof": "focusZ=0", "ip": "custom lip-sync live"},
+                        {"id": "KF 01", "t": "10.2s", "shot_size": "CLOSEUP", "image": str(master_png), "clause": "核心指标大特写", "motion": "addShotSizePunch CLOSEUP + Z-Corridor Dive", "z_layers": "fg(+160) > IP(0) > 巨字(-180)", "props": "3D cutout prop", "dof": "focusZ=0 -> -180", "ip": "custom lip-sync live"},
                     ],
                 },
                 {
                     "id": "SCENE 03",
                     "scene_type": "video_ai",
-                    "title": "Flow AI Cel-Shaded IP Clip + 16:9 First-Frame Ref Plate",
-                    "time": "00:22 - 00:30",
-                    "script_text": "手绘赛璐璐画风白毛主角动态反应，与前后幕画风无缝统一。",
+                    "title": "Flow AI Dynamic-Camera Cel-Shaded Clip + 16:9 Ref Plate",
+                    "time": "22.00s - 30.00s",
+                    "script_text": "手绘赛璐璐画风白毛主角动态运镜演绎，与前后幕无缝衔接。",
                     "transition_out": "8f Optical Whip ->",
                     "video_plan": {
                         "source_mode": "Gemini Ultra Flow (Omni 1.2 Flash I2V)",
@@ -508,7 +529,7 @@ console.log('CAMERA_25D_ZLAYER_OK');
                         "ref_frame_image": str(master_png),
                         "ref_frame_path": "assets/video_ai/ref_frames/ai_01_first.png",
                         "overlay_2d": "Kinetic HouZunSongTi verdict bottom-third",
-                        "flow_prompt": "The white-haired hand-drawn cel-shaded character reacts with wide-eyed enthusiasm and raises one hand, hair swaying gently as warm key light sweeps across the neutral editorial desk. Smooth gentle push-in camera move. Strictly preserve original dark-ink comic linework and flat cel colors, no photorealistic shift, no text or watermarks.",
+                        "flow_prompt": "Dynamic low-angle FPV crane swoop starting tight on the white-haired cel-shaded character raising an arm as wind whips hair and archival blueprints past foreground parallax beams, rapidly pulling out and arcing upward into a dramatic wide shot while blazing orange light sweeps across the hall. Strictly preserve original dark-ink comic linework and flat cel editorial colors, zero photorealistic shift, zero 3D CGI, no text or watermarks.",
                     },
                     "frames": [],
                 },
@@ -516,21 +537,22 @@ console.log('CAMERA_25D_ZLAYER_OK');
         }, ensure_ascii=False), encoding="utf-8")
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "build_storyboard_board.py"), "--spec", str(sb_spec_s2), "--out", str(sb_html_s2)], check=True)
         s2_text = sb_html_s2.read_text(encoding="utf-8")
-        for needle in ("STEP 2", "390px", "HOOK 0-10s", "CUSTOM IP", "3D 建模规划卡", "复制提示词", "2D VISUAL PROPS", "openRefPlateModal", "ref_frame_img_uri", "data:image/jpeg;base64,"):
+        for needle in ("STEP 2", "390px", "HOOK 0-10s", "CUSTOM IP", "复制提示词", "2D VISUAL PROPS", "openRefPlateModal", "ref_frame_img_uri", "data:image/jpeg;base64,"):
             assert needle in s2_text, f"Step 2 storyboard missing {needle!r}"
+        assert "检测到静态/弱运镜词" not in s2_text, "Dynamic-camera AI prompt should NOT trigger static-cam warning!"
         s2_js = s2_text.split("<script>", 1)[1].rsplit("</script>", 1)[0]
         s2_js_file = td / "s2_inline.js"
         s2_js_file.write_text(s2_js, encoding="utf-8")
         subprocess.run(["node", "--check", str(s2_js_file)], check=True)
-        print("[4/5] v6.1.0 Step 1->Step 2 Visual-First Storyboard, Mandatory 3D Hook, IP-Style-Locked AI Ref Plate & VideoBackgroundPlate verified")
+        print("[4/5] v7.0.0 Obsidian Glass Storyboard, Dynamic AI Prompt Lint, 2.5D Pre-Render Gate & WordSync verified")
 
-        # Step 4: Ruthless v6.1 QA 6/6 self-test (including dead_hook=FAIL) + full audit PASS on 480p@30fps draft!
+        # Step 4: Ruthless v7.0 QA 7/7 self-test (including ip_masked_stall=FAIL!) + full audit PASS on 480p@30fps draft!
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "audit_voxel_cinema.py"), "--self-test"], check=True)
         subprocess.run([
             sys.executable, str(SKILL_ROOT / "scripts" / "audit_voxel_cinema.py"),
             str(draft_mp4), "--tier", "draft", "--aspect", "16:9",
         ], check=True)
-        print("[5/5] ALL v6.1.0 VISUAL-FIRST 4-SCENE CINEMA SMOKE TESTS PASSED 100%!")
+        print("[5/5] ALL v7.0.0 ZERO-BAND-AID HARD-GATED CINEMA SMOKE TESTS PASSED 100%!")
 
 
 if __name__ == "__main__":

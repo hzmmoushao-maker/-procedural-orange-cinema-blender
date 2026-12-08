@@ -1,15 +1,13 @@
 /**
- * Deterministic Frame-Clock Kinetic Typography & Disney-12 Motion Engine (v6.0.0)
+ * Deterministic Frame-Clock Kinetic Typography & Disney-12 Motion Engine (v7.0.0 — Zero-Spoiler Auto-Cue Locked)
  * Zero external dependencies — 100% deterministic under headless Chrome frame-stepping!
  *
- * Eliminates dead snap-on text & stiff robotic entrances across all 2D/2.5D HTML stages via 7 primitives:
- *   1. applyMaskSlide(el, t, t0, opts)          — Masked staggered slide (+ optional velocity motion blur!)
- *   2. applyPopStamp(el, t, t0, opts)           — Punchline elastic overshoot pop + optical focus blur 10->0px
- *   3. applyAnticipationPop(el, t, t0, opts)    — Disney Anticipation squash/wind-up -> launch -> overshoot settle!
- *   4. applyFollowThroughGroup(el, sel, t, t0)  — Disney Overlapping Action: child badges/props trail parent lag!
- *   5. applyHighlightSweep(el, t, t0, opts)     — Accent marker sweep left->right behind/under keywords
- *   6. applyOdometer(el, t, t0, opts)           — Crisp mechanical numeral roll synced to spoken numbers
- *   7. applyTypewriter(el, t, t0, opts)         — Humanist terminal/code reveal with crisp caret
+ * Eliminates dead snap-on text, premature spoilers, & stiff robotic entrances across all 2D/2.5D HTML stages:
+ *   1. STRICT ZERO-SPOILER GATE: Whenever `t < t0 - 0.02`, EVERY primitive enforces `opacity: 0; visibility: hidden`
+ *      and auto-registers `(el, t0)` in `window.__WORD_CUES__` for pre-render audit by `scripts/audit_stage_25d.py`!
+ *   2. 7 Disney-12 Kinetic Primitives:
+ *        applyMaskSlide, applyPopStamp, applyAnticipationPop, applyFollowThroughGroup,
+ *        applyHighlightSweep, applyOdometer, applyTypewriter.
  */
 (function (root) {
   'use strict';
@@ -35,6 +33,46 @@
     var c1 = s == null ? 1.55 : s;
     var c3 = c1 + 1;
     return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
+  }
+
+  function registerCue(el, t0, label) {
+    if (!el || t0 == null || isNaN(Number(t0))) return;
+    if (root.WordSync && typeof root.WordSync.registerCue === 'function') {
+      root.WordSync.registerCue(el, t0, label);
+      return;
+    }
+    var cueT = Number(t0);
+    if (el.dataset && (el.dataset.cueT == null || cueT < Number(el.dataset.cueT))) {
+      el.dataset.cueT = cueT.toFixed(3);
+    }
+    root.__WORD_CUES__ = root.__WORD_CUES__ || [];
+    for (var i = 0; i < root.__WORD_CUES__.length; i++) {
+      if (root.__WORD_CUES__[i].el === el) {
+        if (cueT < root.__WORD_CUES__[i].t0) root.__WORD_CUES__[i].t0 = cueT;
+        return;
+      }
+    }
+    root.__WORD_CUES__.push({
+      el: el,
+      id: el.id || '',
+      label: String(label || (el.textContent || '').trim().slice(0, 24)),
+      t0: cueT,
+    });
+  }
+
+  function hideBeforeCue(el, t, t0, opts) {
+    opts = opts || {};
+    if (opts.allowPreShow) return false;
+    registerCue(el, t0, opts.label);
+    if (t < Number(t0) - 0.02) {
+      el.style.opacity = '0';
+      el.style.visibility = 'hidden';
+      if (el.dataset) el.dataset.cueHidden = '1';
+      return true;
+    }
+    el.style.visibility = 'visible';
+    if (el.dataset) el.dataset.cueHidden = '0';
+    return false;
   }
 
   function prepareMaskTokens(el, splitMode) {
@@ -73,6 +111,8 @@
     opts = opts || {};
     var splitMode = opts.split || 'char';
     prepareMaskTokens(el, splitMode);
+    if (hideBeforeCue(el, t, t0, opts)) return;
+    el.style.opacity = '1';
     var dur = opts.dur || 0.34;
     var stagger = opts.stagger != null ? opts.stagger : (splitMode === 'word' ? 0.055 : 0.028);
     var distPct = opts.distPct != null ? opts.distPct : 118;
@@ -98,6 +138,7 @@
   function applyPopStamp(el, t, t0, opts) {
     if (!el) return;
     opts = opts || {};
+    if (hideBeforeCue(el, t, t0, opts)) return;
     var dur = opts.dur || 0.30;
     var u = clamp01((t - t0) / Math.max(0.05, dur));
     var sc = 0.42 + 0.58 * easeOutBack(u, opts.overshoot || 1.65);
@@ -108,13 +149,14 @@
     el.style.filter = blur > 0.15 ? ('blur(' + blur.toFixed(2) + 'px)') : 'none';
   }
 
-  /**
-   * Disney Anticipation + Squash-and-Stretch + Overshoot Settle (v6.0.0)
-   * Phase 1 (0..0.22): slight wind-up dip & squash; Phase 2 (0.22..1.0): explosive launch with overshoot & settle!
-   */
   function applyAnticipationPop(el, t, t0, opts) {
     if (!el) return;
     opts = opts || {};
+    if (hideBeforeCue(el, t, t0, opts)) {
+      el.style.transform = 'translate3d(0, 40px, 0) scale(0.65, 0.55)';
+      el.style.filter = 'blur(8px)';
+      return;
+    }
     var dur = opts.dur || 0.44;
     var u = clamp01((t - t0) / Math.max(0.08, dur));
     if (u <= 0.001) {
@@ -127,8 +169,8 @@
     if (u < 0.22) {
       var k = u / 0.22;
       sx = 0.72 + 0.16 * k;
-      sy = 0.62 - 0.08 * Math.sin(k * Math.PI); // anticipation squash!
-      ty = 36 + 14 * Math.sin(k * Math.PI);     // slight dip downward before launch!
+      sy = 0.62 - 0.08 * Math.sin(k * Math.PI);
+      ty = 36 + 14 * Math.sin(k * Math.PI);
       blur = 6 * (1 - k * 0.4);
     } else {
       var m = (u - 0.22) / 0.78;
@@ -146,10 +188,6 @@
     el.style.filter = blur > 0.2 ? ('blur(' + blur.toFixed(2) + 'px)') : 'none';
   }
 
-  /**
-   * Disney Follow-Through & Overlapping Action (v6.0.0)
-   * Animates secondary child elements (props, captions, badges, lines) with natural staggered lag & damped settle!
-   */
   function applyFollowThroughGroup(parentEl, childSelector, t, t0, opts) {
     if (!parentEl) return;
     opts = opts || {};
@@ -158,7 +196,9 @@
     var dur = opts.dur != null ? opts.dur : 0.38;
     var distY = opts.distY != null ? opts.distY : 32;
     for (var i = 0; i < children.length; i++) {
-      var u = clamp01((t - (t0 + i * lag)) / Math.max(0.06, dur));
+      var ct0 = t0 + i * lag;
+      if (hideBeforeCue(children[i], t, ct0, opts)) continue;
+      var u = clamp01((t - ct0) / Math.max(0.06, dur));
       var e = easeOutBack(u, opts.overshoot || 1.25);
       var y = (1 - easeOutExpo(u)) * distY;
       var rot = (1 - easeOutExpo(u)) * ((i % 2 === 0 ? -1 : 1) * 3.5);
@@ -171,6 +211,7 @@
   function applyHighlightSweep(el, t, t0, opts) {
     if (!el) return;
     opts = opts || {};
+    if (hideBeforeCue(el, t, t0, opts)) return;
     var dur = opts.dur || 0.32;
     var u = clamp01((t - t0) / Math.max(0.05, dur));
     var e = easeInOutCirc(u);
@@ -182,6 +223,7 @@
   function applyOdometer(el, t, t0, opts) {
     if (!el) return;
     opts = opts || {};
+    if (hideBeforeCue(el, t, t0, opts)) return;
     var dur = opts.dur || 0.75;
     var from = Number(opts.from || 0);
     var to = Number(opts.to || 100);
@@ -192,6 +234,7 @@
     var txt = decimals > 0
       ? val.toFixed(decimals)
       : Math.round(val).toLocaleString('en-US');
+    el.style.opacity = clamp01(u * 5.0).toFixed(3);
     el.textContent = (opts.prefix || '') + txt + (opts.suffix || '');
   }
 
@@ -201,6 +244,11 @@
     if (el.dataset.ktFullText == null) {
       el.dataset.ktFullText = el.textContent || '';
     }
+    if (hideBeforeCue(el, t, t0, opts)) {
+      el.textContent = '';
+      return;
+    }
+    el.style.opacity = '1';
     var full = el.dataset.ktFullText;
     var cps = opts.cps || 28;
     var elapsed = Math.max(0, t - t0);

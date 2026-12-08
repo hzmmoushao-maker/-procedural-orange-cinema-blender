@@ -1,24 +1,17 @@
 #!/usr/bin/env python3
-"""Full-Screen Evolving Browser Storyboard Board Generator (v6.1.0 — Visual-First Step 1 -> Step 2 Architecture).
+"""Minimal Obsidian Frosted-Glass Director Storyboard Workspace (v7.0.0).
 
-Renders ONE unified, spacious full-screen browser HTML storyboard (`max-width: 1680px`, `--open`) that evolves cleanly
-across the two lightweight pre-production gates BEFORE committing to expensive Blender 3D modeling or full video renders:
-
-  - STEP 1 (`stage: "step1_blueprint"` — Architecture & Asset-Inventory Split, ZERO 3D modeling / ZERO bulk image-gen!):
-      Replaces giant pure-text Markdown walls in chat with a visual "One Row = One Scene = One Modality" board.
-      Every scene row displays:
-        1. Exact verbatim spoken copy (`script_text`) + beat breakdown (`frames` / `beats`);
-        2. Exact modality (`3d_plan` High-Tension 3D Hook `0–10s`, `2d_paper`, `2d_noir`, `video_real`, `video_ai`);
-        3. Per-scene Asset Inventory (`assets`) with traffic-light badges & real thumbnails for existing assets:
-             - 🟢 `ready`       (Existing ready-to-use assets: built-in IP poses, local footage/images)
-             - 🟡 `to_generate` (To generate in Step 2: 2×2 custom IP, 2D props, IP-style-locked 16:9 AI ref plates, 3D build)
-             - 🔵 `to_fetch`    (Real official video candidates via `yt-dlp`)
-             - 🟣 `user_drop`   (User Flow / Omni 1.2 Flash or local video drop-in paths)
-  - STEP 2 (`stage: "step2_visuals"` — Real 2D Keyframes + Custom IP Lip-Sync + AI 16:9 First-Frame Ref Plates!):
-      Updates the SAME HTML file after Step 1 approval: every 🟡 static item flips to real high-res thumbnails,
-      every `2d_paper` / `2d_noir` row shows real rendered 16:9 keyframes, and every `video_ai` row shows its
-      **IP-style-locked 16:9 First-Frame Conditioning Plate (`ref_frame_image`)** side-by-side with its
-      **one-click copyable Omni 1.2 Flash I2V prompt**!
+Replaces noisy rainbow neon cards & giant text walls with a calm, museum-grade obsidian monochrome studio UI:
+  - Neutral obsidian ground (`#0d0e0e`), frosted dark glass (`rgba(46,47,46,0.44)` + `blur(18px)`),
+    ultra-fine `1px rgba(228,228,222,0.11)` hairlines, warm silver-white text (`#ecece9`),
+    restrained champagne-gold indices (`#e6cf98`), and tiny `6px` status dots (ZERO rainbow left bars, ZERO emoji spam!).
+  - Floating Capsule Topbar (`故事板 Storyboard` · `资产库 Assets` · `工业规范 Craft`) + proportional Visual Timeline Ribbon.
+  - Visual-First Gallery Rows (`One Row = One Scene = One Modality`): large crisp 16:9 keyframes / AI first-frame plates
+    take center stage; clicking any scene slides open a frosted-glass Right Inspector Drawer with verbatim script copy,
+    exact camera/transition contract, per-scene asset inventory, and one-click copyable Dynamic-Camera Flow AI prompts
+    (with built-in static-camera prompt lint warnings!).
+  - Supports Step 1 (`stage: "step1_blueprint"`) -> Step 2 (`stage: "step2_visuals"`) evolving workflow,
+    `390px` Smartphone Legibility toggle, Click-to-Zoom Lightbox, and ZERO `vh` units for universal preview compatibility!
 
 Usage:
   python3 scripts/build_storyboard_board.py --spec build/storyboard_spec.json --out build/storyboard_board.html [--open]
@@ -30,10 +23,17 @@ import base64
 import html as html_lib
 import io
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
 from PIL import Image
+
+
+STATIC_CAM_PAT = re.compile(
+    r"\b(static camera|locked[- ]off|fixed shot|fixed camera|stationary camera|freezes mid[- ]step|subtle slow push[- ]in|slow gentle push[- ]in|no camera movement)\b",
+    re.I,
+)
 
 
 def encode_thumb(img_path: Path, max_w: int = 840, quality: int = 86) -> str:
@@ -101,14 +101,35 @@ def _normalize_asset_status(raw: str) -> str:
     return "to_generate"
 
 
+def _parse_duration_s(time_str: str) -> float:
+    nums = re.findall(r"(\d+(?:\.\d+)?)\s*s", str(time_str or ""))
+    if len(nums) >= 2:
+        try:
+            d = float(nums[1]) - float(nums[0])
+            if d > 0.2:
+                return round(d, 2)
+        except Exception:
+            pass
+    mmss = re.findall(r"(\d+):(\d+(?:\.\d+)?)", str(time_str or ""))
+    if len(mmss) >= 2:
+        try:
+            t0 = int(mmss[0][0]) * 60 + float(mmss[0][1])
+            t1 = int(mmss[1][0]) * 60 + float(mmss[1][1])
+            if t1 > t0:
+                return round(t1 - t0, 2)
+        except Exception:
+            pass
+    return 10.0
+
+
 def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_abs_path: str = "") -> str:
     stage = str(spec.get("stage", "step2_visuals")).strip().lower()
     if stage not in ("step1_blueprint", "step2_visuals"):
         stage = "step2_visuals"
     default_title = (
-        "Step 1 · 全片架构拆分与素材盘点故事板"
+        "Step 1 · 全片架构与素材盘点"
         if stage == "step1_blueprint"
-        else "Step 2 · 静态定妆、2D关键帧与AI垫图确认板"
+        else "Step 2 · 静态定妆与全片分镜"
     )
     title = spec.get("title", default_title)
     accent_hex = spec.get("accent_hex", "#F25114")
@@ -116,7 +137,7 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
     badges = spec.get("badges", [])
     standards = spec.get("production_standards", [])
 
-    # Optional bespoke custom IP + 4-state lip-sync QA strip
+    # Custom IP + 4-state lip-sync QA strip
     custom_ip_raw = spec.get("custom_ip") or None
     custom_ip_out = None
     if isinstance(custom_ip_raw, dict):
@@ -125,19 +146,19 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
             poses_out.append({
                 "name": po.get("name", "custom_pose"),
                 "use": po.get("use", ""),
-                "mouth": po.get("mouth", "4-state auto-calibrated"),
+                "mouth": po.get("mouth", "4-state lip-sync"),
                 "status": _normalize_asset_status(po.get("status", "ready" if po.get("image") else "to_generate")),
-                "img": _resolve_img(str(po.get("image", "")), base_dir, max_w=420),
+                "img": _resolve_img(str(po.get("image", "")), base_dir, max_w=460),
             })
-        qa_uri = _resolve_img(str(custom_ip_raw.get("qa_lipsync_image", "")), base_dir, max_w=880)
+        qa_uri = _resolve_img(str(custom_ip_raw.get("qa_lipsync_image", "")), base_dir, max_w=920)
         if poses_out or qa_uri:
             custom_ip_out = {
-                "summary": custom_ip_raw.get("summary", "本片按文案新生成的定制 IP 动作与自动 4 态口型校准复核（点击放大）"),
+                "summary": custom_ip_raw.get("summary", "本片定制 IP 动作与自动 4 态口型像素校准"),
                 "poses": poses_out,
                 "qa_lipsync_img": qa_uri,
             }
 
-    # Optional global 2D Visual Props inventory (anti-pure-text verification!)
+    # Global 2D visual props
     props_out = []
     for pr in spec.get("props_2d", []):
         props_out.append({
@@ -145,7 +166,7 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
             "role": pr.get("role", ""),
             "layer": pr.get("layer", "mid"),
             "status": _normalize_asset_status(pr.get("status", "ready" if pr.get("image") else "to_generate")),
-            "img": _resolve_img(str(pr.get("image", "")), base_dir, max_w=360),
+            "img": _resolve_img(str(pr.get("image", "")), base_dir, max_w=420),
         })
 
     scenes_out = []
@@ -171,7 +192,6 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
                 "ip": fr.get("ip", ""),
             })
 
-        # Per-scene structured Asset Inventory (🟢 ready / 🟡 to_generate / 🔵 to_fetch / 🟣 user_drop)
         assets_out = []
         for ast in sc.get("assets", []):
             ast_status = _normalize_asset_status(ast.get("status", "to_generate"))
@@ -185,14 +205,9 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
                 "img": _resolve_img(str(ast.get("image", "")), base_dir, max_w=420),
             })
 
-        # Script text (supports string or list of lines)
         raw_script = sc.get("script_text", "")
-        if isinstance(raw_script, list):
-            script_text = "\n".join(str(x) for x in raw_script if x)
-        else:
-            script_text = str(raw_script or "").strip()
+        script_text = "\n".join(str(x) for x in raw_script if x) if isinstance(raw_script, list) else str(raw_script or "").strip()
 
-        # Enrich video_plan with resolved 16:9 First-Frame Conditioning Image if available!
         vplan_raw = sc.get("video_plan")
         vplan_out = None
         if isinstance(vplan_raw, dict):
@@ -211,18 +226,26 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
                 or ""
             )
             if "style_lock" not in vplan_out and st == "video_ai":
-                vplan_out["style_lock"] = "锚定白毛 IP 手绘暗墨赛璐璐画风（#2A1A17 暖黑描边 + 扁平赛璐璐上色，严禁 35mm 写实 CGI）"
+                vplan_out["style_lock"] = "锚定白毛 IP 手绘暗墨赛璐璐 · 强动态电影运镜（禁固定机位 / 禁 35mm 写实 CGI）"
+            prompt_str = str(vplan_out.get("flow_prompt", ""))
+            m_static = STATIC_CAM_PAT.search(prompt_str)
+            vplan_out["static_cam_warning"] = (
+                f"检测到静态/弱运镜词「{m_static.group(0)}」：AI 视频必须改写为强动态运镜（FPV 俯冲 / 低机位摇臂急升 / 高速环绕跟拍）！"
+                if (st == "video_ai" and m_static)
+                else ""
+            )
 
         scenes_out.append({
+            "idx": len(scenes_out) + 1,
             "id": sc.get("id", f"SCENE {len(scenes_out) + 1:02d}"),
             "scene_type": st,
-            "accent_tag": sc.get("tag", sc.get("kind", st.upper())),
             "is_hook": bool(sc.get("is_hook", False)),
             "title": sc.get("title", ""),
             "time": sc.get("time", ""),
+            "duration_s": _parse_duration_s(sc.get("time", "")),
             "script_text": script_text,
             "camera_continuity": sc.get("camera_continuity", ""),
-            "transition_out": sc.get("transition_out", "Cross-Scene Mask / Match Cut →"),
+            "transition_out": sc.get("transition_out", "Designed Transition →"),
             "summary": sc.get("summary", ""),
             "sightline": sc.get("sightline", ""),
             "assets": assets_out,
@@ -231,30 +254,12 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
             "frames": frames_out,
         })
 
+    safe_title = html_lib.escape(str(title))
     swatch_html = "".join(
         f'<i class="swatch" style="background:{html_lib.escape(str(c))}" title="{html_lib.escape(str(c))}"></i>'
         for c in swatches
     )
-    extra_meta = "".join(f"<span>{html_lib.escape(str(b))}</span>" for b in badges)
-    safe_title = html_lib.escape(str(title))
-    kicker_txt = (
-        "STEP 1 · 视觉架构拆分与素材盘点板 (v6.1.0 — 一行一幕一形态 · 先定盘再出图建模)"
-        if stage == "step1_blueprint"
-        else "STEP 2 · 静态定妆、2D关键帧与AI首帧垫图确认板 (v6.1.0 — 浏览器全屏审片版)"
-    )
-
-    total_assets = sum(asset_counts.values())
-    asset_summary_html = ""
-    if total_assets > 0:
-        asset_summary_html = (
-            f'<span class="inv-pill inv-ready">🟢 已有 {asset_counts["ready"]}</span>'
-            f'<span class="inv-pill inv-gen">🟡 待生成 {asset_counts["to_generate"]}</span>'
-            f'<span class="inv-pill inv-fetch">🔵 待抓取 {asset_counts["to_fetch"]}</span>'
-            f'<span class="inv-pill inv-drop">🟣 待投放 {asset_counts["user_drop"]}</span>'
-        )
-
-    s1_cls = "step-pill active" if stage == "step1_blueprint" else "step-pill done"
-    s2_cls = "step-pill active" if stage == "step2_visuals" else "step-pill"
+    step_label = "STEP 1 · 架构拆分" if stage == "step1_blueprint" else "STEP 2 · 视觉定妆"
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -263,378 +268,468 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>{safe_title}</title>
 <style>
+  :root {{
+    --bg: #0d0e0e;
+    --bg-2: #151616;
+    --glass: rgba(34, 35, 35, 0.56);
+    --glass-hi: rgba(48, 49, 48, 0.62);
+    --line: rgba(228, 228, 222, 0.10);
+    --line-2: rgba(232, 232, 226, 0.22);
+    --text: #ecece9;
+    --text-2: #a5a6a1;
+    --muted: #75766f;
+    --gold: #e6cf98;
+    --accent: {accent_hex};
+    --sage: #6be3ad;
+    --ice: #acd6e8;
+    --lav: #c3bcf2;
+    --rose: #ff7385;
+    --radius: 14px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  body {{
-    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif);
-    color: var(--foreground, #eef0f4);
-    background: var(--background, #0b0d12);
-    line-height: 1.48;
-    padding: 16px 20px 44px;
+  html, body {{
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.55 var(--font-sans);
+    font-feature-settings: "tnum";
+    -webkit-font-smoothing: antialiased;
   }}
-  .sb-wrap {{
-    max-width: 1680px;
-    margin: 0 auto;
-    display: flex; flex-direction: column; gap: 15px; width: 100%;
+  button {{ font: inherit; color: inherit; cursor: pointer; }}
+  code {{ font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2); }}
+
+  /* Subtle ambient studio glow (neutral silver-grey, zero rainbow clutter) */
+  body::before {{
+    content: "";
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(640px 380px at 18% 0%, rgba(236, 236, 232, 0.045), transparent 72%),
+      radial-gradient(560px 340px at 86% 8%, rgba(230, 207, 152, 0.032), transparent 70%);
   }}
-  .sb-header {{
-    background: var(--card, #141821);
-    border: 1px solid var(--border, rgba(255,255,255,0.12));
-    border-radius: var(--radius, 12px);
-    padding: 16px 18px;
+
+  .glass {{
+    background: linear-gradient(160deg, rgba(44, 45, 44, 0.44), rgba(14, 15, 15, 0.78));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 18px 48px rgba(0, 0, 0, 0.34);
+  }}
+
+  /* Top Floating Capsule Bar */
+  .topbar {{
+    position: sticky; top: 0; z-index: 40;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+    padding: 12px 28px;
+    background: rgba(13, 14, 14, 0.84);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--line);
+  }}
+  @media (max-width: 1080px) {{
+    .topbar {{ grid-template-columns: 1fr; gap: 10px; padding: 12px 16px; }}
+    .top-right {{ justify-content: flex-start !important; }}
+  }}
+  .brand {{ display: flex; align-items: center; gap: 12px; min-width: 0; }}
+  .brand-mark {{
+    width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+    display: grid; place-items: center;
+    background: rgba(236, 236, 232, 0.06);
+    border: 1px solid rgba(230, 207, 152, 0.24);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--gold);
+  }}
+  .brand-text {{ display: flex; flex-direction: column; min-width: 0; }}
+  .brand-title {{ font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .brand-sub {{ font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; color: var(--muted); display: flex; align-items: center; gap: 8px; }}
+  .brand-sub b {{ color: var(--gold); font-weight: 600; }}
+
+  .nav-pills {{
+    display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px;
+    background: rgba(26, 27, 27, 0.72); border: 1px solid var(--line);
+    justify-self: center;
+  }}
+  .nav-pills button {{
+    border: 0; background: none; padding: 6px 16px; border-radius: 999px;
+    color: var(--text-2); font-size: 12.5px; font-weight: 500;
+    display: inline-flex; align-items: baseline; gap: 6px; transition: all 0.16s ease;
+  }}
+  .nav-pills button em {{ font-style: normal; font-family: var(--font-mono); font-size: 10px; color: var(--muted); letter-spacing: 0.06em; }}
+  .nav-pills button:hover {{ color: var(--text); }}
+  .nav-pills button.active {{
+    color: var(--text);
+    background: linear-gradient(180deg, rgba(236, 236, 232, 0.13), rgba(236, 236, 232, 0.04));
+    box-shadow: inset 0 0 0 1px rgba(236, 236, 232, 0.22);
+  }}
+  .nav-pills button.active em {{ color: var(--gold); }}
+
+  .top-right {{ display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }}
+  .pill-btn {{
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03);
+    color: var(--text-2); font-size: 11.5px; transition: all 0.15s ease;
+  }}
+  .pill-btn:hover {{ color: var(--text); border-color: var(--line-2); }}
+  .pill-btn.active {{ color: var(--text); border-color: rgba(230, 207, 152, 0.45); background: rgba(230, 207, 152, 0.08); }}
+
+  /* Main Container */
+  .shell {{
+    position: relative; z-index: 1;
+    max-width: 1560px; margin: 0 auto;
+    padding: 20px 28px 64px;
+    display: flex; flex-direction: column; gap: 18px;
+  }}
+  @media (max-width: 760px) {{ .shell {{ padding: 14px 14px 48px; }} }}
+
+  /* Quiet Overview Strip: Stepper + Proportional Timeline Ribbon + Filters */
+  .overview-bar {{
+    padding: 14px 18px;
     display: flex; flex-direction: column; gap: 12px;
   }}
-  .sb-header-top {{
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  .overview-top {{
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
   }}
-  .sb-title-block {{ display: flex; flex-direction: column; gap: 5px; }}
-  .sb-kicker {{ font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; letter-spacing: 0.08em; color: {accent_hex}; font-weight: 700; }}
-  .sb-h1 {{ font-size: 20px; font-weight: 760; color: var(--foreground, #fff); }}
-  .sb-meta {{ font-size: 12.5px; color: var(--muted-foreground, #9aa3b2); display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }}
+  .meta-line {{ display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12px; color: var(--text-2); }}
+  .meta-sep {{ width: 1px; height: 12px; background: var(--line-2); }}
   .swatch-row {{ display: inline-flex; align-items: center; gap: 5px; }}
-  .swatch {{ width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.25); display: inline-block; }}
+  .swatch {{ width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.2); display: inline-block; }}
 
-  /* 3-Step Visual-First Workflow Stepper */
-  .step-bar {{
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-    padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);
-  }}
-  .step-pill {{
-    font-family: var(--font-mono, monospace); font-size: 11.5px; font-weight: 650;
-    padding: 4px 11px; border-radius: 99px;
-    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); color: #8c96a8;
-  }}
-  .step-pill.active {{
-    background: color-mix(in srgb, {accent_hex} 20%, transparent);
-    border-color: {accent_hex}; color: #fff;
-  }}
-  .step-pill.done {{
-    background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.45); color: #4ade80;
-  }}
-  .step-arrow {{ color: #525c70; font-size: 12px; }}
+  .dot {{ width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex-shrink: 0; }}
+  .dot-ready {{ background: var(--sage); }}
+  .dot-to_generate {{ background: var(--gold); }}
+  .dot-to_fetch {{ background: var(--ice); }}
+  .dot-user_drop {{ background: var(--lav); }}
+  .dot-accent {{ background: var(--accent); }}
+  .stat-pair {{ display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 11px; color: var(--text-2); }}
 
-  .inv-pill {{
-    font-family: var(--font-mono, monospace); font-size: 11px; font-weight: 700;
-    padding: 2px 8px; border-radius: 99px;
+  /* Proportional Visual Timeline Ribbon */
+  .timeline-ribbon {{
+    display: flex; gap: 4px; width: 100%; height: 38px;
   }}
-  .inv-ready {{ background: rgba(34,197,94,0.16); color: #4ade80; border: 1px solid rgba(34,197,94,0.35); }}
-  .inv-gen   {{ background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.38); }}
-  .inv-fetch {{ background: rgba(56,189,248,0.16); color: #38bdf8; border: 1px solid rgba(56,189,248,0.38); }}
-  .inv-drop  {{ background: rgba(192,132,252,0.16); color: #d8b4fe; border: 1px solid rgba(192,132,252,0.40); }}
+  .tl-seg {{
+    position: relative; min-width: 44px; border-radius: 8px;
+    border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025);
+    padding: 4px 8px; display: flex; flex-direction: column; justify-content: center;
+    overflow: hidden; cursor: pointer; transition: all 0.15s ease;
+  }}
+  .tl-seg:hover {{ border-color: var(--line-2); background: rgba(255, 255, 255, 0.06); }}
+  .tl-seg.is-hook {{ border-color: rgba(242, 81, 20, 0.42); }}
+  .tl-seg .tl-idx {{ font-family: var(--font-mono); font-size: 10px; color: var(--gold); line-height: 1.1; }}
+  .tl-seg .tl-kind {{ font-size: 10.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }}
 
-  .sb-controls {{ display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }}
-  .sb-btn {{
-    appearance: none; border: 1px solid var(--border, rgba(255,255,255,0.16));
-    background: var(--secondary, #1d2230); color: var(--foreground, #eef0f4);
-    font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 7px; cursor: pointer;
-    transition: all 0.16s ease;
+  .filter-row {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }}
+  .filter-group {{ display: flex; flex-wrap: wrap; gap: 6px; }}
+  .f-chip {{
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    font-size: 11.5px; padding: 3px 10px; border-radius: 999px; transition: all 0.14s ease;
   }}
-  .sb-btn:hover {{ border-color: {accent_hex}; }}
-  .sb-btn.active {{ background: {accent_hex}; border-color: {accent_hex}; color: #fff; }}
+  .f-chip:hover {{ color: var(--text); }}
+  .f-chip.active {{ color: var(--text); border-color: var(--line-2); background: rgba(255, 255, 255, 0.05); }}
 
-  /* Top Production Standards Bar */
-  .std-panel {{
-    background: var(--card, #141821);
-    border: 1px solid var(--border, rgba(255,255,255,0.10));
-    border-radius: 10px;
-    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
-  }}
-  .std-chips {{ display: flex; flex-wrap: wrap; gap: 7px; }}
-  .std-chip {{
-    font-size: 11.5px; padding: 4px 10px; border-radius: 6px;
-    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10);
-    color: var(--foreground, #e5e8ef);
-  }}
-  .std-chip b {{ color: {accent_hex}; margin-right: 4px; }}
+  /* Views */
+  .view-panel {{ display: none; flex-direction: column; gap: 16px; }}
+  .view-panel.active {{ display: flex; }}
 
-  /* Global Asset Strips (Custom IP + 2D Visual Props) */
-  .asset-panel {{
-    background: var(--card, #141821);
-    border: 1px solid color-mix(in srgb, {accent_hex} 35%, var(--border, rgba(255,255,255,0.12)));
-    border-radius: 10px;
-    padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+  /* Scene Row: Quiet Monochrome Obsidian Glass, Visuals First */
+  .scene-card {{
+    padding: 18px 20px;
+    display: flex; flex-direction: column; gap: 14px;
+    transition: border-color 0.16s ease;
   }}
-  .ip-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; align-items: stretch; }}
-  .ip-tile {{
-    background: var(--secondary, #1a1f2b); border: 1px solid var(--border, rgba(255,255,255,0.10));
-    border-radius: 8px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
-  }}
-  .ip-tile:hover {{ border-color: {accent_hex}; }}
-  .ip-tile img {{ width: 100%; height: 116px; object-fit: contain; background: #ececeb; display: block; }}
-  .ip-tile .ip-cap {{ padding: 6px 8px; font-size: 11px; color: var(--foreground, #eef0f4); }}
-  .ip-tile .ip-cap span {{ display: block; font-family: var(--font-mono, monospace); font-size: 10px; color: {accent_hex}; }}
+  .scene-card:hover {{ border-color: var(--line-2); }}
+  .scene-card.is-hook {{ border-color: rgba(230, 207, 152, 0.28); }}
+  .scene-card.hidden-by-filter {{ display: none; }}
 
-  /* One Row = One Scene = One Modality */
-  .scene-row {{
-    background: var(--card, #141821);
-    border: 1px solid var(--border, rgba(255,255,255,0.10));
-    border-left: 6px solid var(--border, rgba(255,255,255,0.2));
-    border-radius: 12px;
-    padding: 15px 17px; display: flex; flex-direction: column; gap: 12px;
+  .sc-head {{
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
   }}
-  .scene-row.type-2d_paper {{ border-left-color: #E5E7EB; background: linear-gradient(180deg, rgba(236,236,235,0.06), rgba(20,24,33,0.98) 90px); }}
-  .scene-row.type-2d_noir  {{ border-left-color: #60A5FA; background: linear-gradient(180deg, rgba(59,130,246,0.07), rgba(16,19,26,0.99) 90px); }}
-  .scene-row.type-3d_plan, .scene-row.type-3d_rendered {{ border-left-color: #F59E0B; background: linear-gradient(180deg, rgba(245,158,11,0.09), rgba(20,24,33,0.98) 95px); }}
-  .scene-row.type-video_real {{ border-left-color: #10B981; background: linear-gradient(180deg, rgba(16,185,129,0.08), rgba(20,24,33,0.98) 90px); }}
-  .scene-row.type-video_ai {{ border-left-color: #C084FC; background: linear-gradient(180deg, rgba(192,132,252,0.10), rgba(20,24,33,0.98) 95px); }}
-  .scene-row.hook-row {{ box-shadow: 0 0 0 1.5px {accent_hex}; }}
-  .scene-row.hidden-by-filter {{ display: none; }}
+  .sc-head-left {{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }}
+  .sc-num {{ font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--gold); letter-spacing: 0.08em; }}
+  .sc-mode {{
+    font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em;
+    padding: 2px 9px; border-radius: 999px;
+    border: 1px solid var(--line-2); color: var(--text-2); background: rgba(255, 255, 255, 0.03);
+    display: inline-flex; align-items: center; gap: 6px;
+  }}
+  .sc-title {{ font-size: 15.5px; font-weight: 600; color: var(--text); }}
+  .sc-time {{ font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }}
 
-  .scene-head {{
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-    padding-bottom: 9px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  .sc-head-right {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
+  .sc-trans {{
+    font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+    padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line);
   }}
-  .scene-left {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
-  .pill-id {{
-    font-family: var(--font-mono, monospace); font-size: 11.5px; font-weight: 700; padding: 3px 8px;
-    border-radius: 5px; background: color-mix(in srgb, {accent_hex} 18%, transparent); color: {accent_hex};
-    border: 1px solid color-mix(in srgb, {accent_hex} 40%, transparent);
+  .inspect-btn {{
+    font-size: 11.5px; padding: 4px 12px; border-radius: 999px;
+    border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.04);
+    color: var(--text); transition: all 0.14s ease;
   }}
-  .pill-hook {{
-    font-family: var(--font-mono, monospace); font-size: 11px; font-weight: 750; padding: 3px 9px;
-    border-radius: 5px; background: {accent_hex}; color: #fff;
-  }}
-  .pill-type {{
-    font-family: var(--font-mono, monospace); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 5px;
-  }}
-  .pill-type.t-paper {{ background: #ECECEB; color: #0C0D10; }}
-  .pill-type.t-noir  {{ background: #1E293B; color: #93C5FD; border: 1px solid rgba(96,165,250,0.45); }}
-  .pill-type.t-3d    {{ background: rgba(245,158,11,0.18); color: #FBBF24; border: 1px solid rgba(245,158,11,0.45); }}
-  .pill-type.t-vreal {{ background: rgba(16,185,129,0.18); color: #34D399; border: 1px solid rgba(16,185,129,0.45); }}
-  .pill-type.t-vai   {{ background: rgba(192,132,252,0.18); color: #D8B4FE; border: 1px solid rgba(192,132,252,0.45); }}
-  .pill-ok {{
-    font-family: var(--font-mono, monospace); font-size: 10.5px; padding: 2px 7px; border-radius: 5px;
-    background: rgba(34, 197, 94, 0.14); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35);
-  }}
-  .scene-name {{ font-size: 15.5px; font-weight: 760; }}
-  .scene-time {{ font-family: var(--font-mono, monospace); font-size: 11.5px; color: #9aa3b2; }}
-  .trans-badge {{
-    font-family: var(--font-mono, monospace); font-size: 11.5px; padding: 3px 10px; border-radius: 99px;
-    border: 1px dashed {accent_hex}; color: {accent_hex}; white-space: nowrap;
-  }}
-  .scene-sub {{ font-size: 12.5px; color: #a7b0bf; }}
+  .inspect-btn:hover {{ border-color: var(--gold); color: var(--gold); }}
 
-  /* Block A: Verbatim Scene Copy Callout */
-  .script-box {{
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-left: 3px solid {accent_hex};
-    border-radius: 8px;
-    padding: 10px 13px;
-    display: flex; flex-direction: column; gap: 4px;
-  }}
-  .script-label {{
-    font-family: var(--font-mono, monospace); font-size: 10.5px; font-weight: 700;
-    color: {accent_hex}; letter-spacing: 0.06em; text-transform: uppercase;
-  }}
-  .script-text {{
-    font-size: 14px; color: #f4f6fa; line-height: 1.62; white-space: pre-wrap;
+  /* Quiet 1-2 line script excerpt (full text lives cleanly in Inspector Drawer!) */
+  .sc-excerpt {{
+    font-size: 12.5px; color: var(--text-2);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    padding-left: 10px; border-left: 2px solid var(--line-2);
   }}
 
-  /* Block B: Per-Scene Asset Inventory Strip (🟢 ready / 🟡 to_generate / 🔵 to_fetch / 🟣 user_drop) */
-  .scene-assets-wrap {{
-    display: flex; flex-direction: column; gap: 7px;
-    background: rgba(0, 0, 0, 0.22);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 9px;
-    padding: 10px 12px;
+  /* Large Crisp 16:9 Keyframe Visual Grid (fits 4-up cleanly on 1440px+ desktop!) */
+  .kf-grid {{
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: 13px;
   }}
-  .scene-assets-head {{
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+  .kf-grid.compact {{
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px;
   }}
-  .scene-assets-grid {{
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 9px;
+  .shell.phone-mode .kf-grid {{ display: flex; overflow-x: auto; gap: 14px; padding-bottom: 6px; }}
+  .kf-tile {{
+    background: var(--bg-2); border: 1px solid var(--line); border-radius: 11px;
+    overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
+    transition: border-color 0.15s ease, transform 0.15s ease;
   }}
-  .ast-card {{
-    background: #171c27; border: 1px solid rgba(255,255,255,0.10);
-    border-left: 3.5px solid #9aa3b2; border-radius: 8px;
-    padding: 8px 10px; display: flex; gap: 9px; align-items: flex-start;
+  .shell.phone-mode .kf-tile {{ flex: 0 0 390px; max-width: 100%; border-color: rgba(230, 207, 152, 0.45); }}
+  .kf-tile:hover {{ border-color: var(--line-2); transform: translateY(-2px); }}
+  .kf-media {{
+    position: relative; width: 100%; aspect-ratio: 16 / 9; background: #090a0a;
+    overflow: hidden; display: flex; align-items: center; justify-content: center;
   }}
-  .ast-card.clickable {{ cursor: pointer; }}
-  .ast-card.clickable:hover {{ border-color: {accent_hex}; }}
-  .ast-card.st-ready {{ border-left-color: #22c55e; }}
-  .ast-card.st-to_generate {{ border-left-color: #f59e0b; }}
-  .ast-card.st-to_fetch {{ border-left-color: #38bdf8; }}
-  .ast-card.st-user_drop {{ border-left-color: #c084fc; }}
-  .ast-thumb {{
-    width: 68px; height: 56px; border-radius: 5px; object-fit: contain;
-    background: #ececeb; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.14);
+  .kf-media img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+  .kf-shot-tag {{
+    position: absolute; top: 8px; left: 8px;
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em;
+    padding: 2px 7px; border-radius: 5px;
+    background: rgba(13, 14, 14, 0.78); border: 1px solid rgba(255,255,255,0.14); color: var(--gold);
   }}
-  .ast-info {{ display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }}
-  .ast-top {{ display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }}
-  .ast-badge {{
-    font-family: var(--font-mono, monospace); font-size: 9.5px; font-weight: 700;
-    padding: 1.5px 6px; border-radius: 4px;
+  .kf-t-tag {{
+    position: absolute; top: 8px; right: 8px;
+    font-family: var(--font-mono); font-size: 10px;
+    padding: 2px 7px; border-radius: 5px;
+    background: rgba(13, 14, 14, 0.78); color: var(--text-2);
   }}
-  .ast-badge.st-ready {{ background: rgba(34,197,94,0.18); color: #4ade80; }}
-  .ast-badge.st-to_generate {{ background: rgba(245,158,11,0.18); color: #fbbf24; }}
-  .ast-badge.st-to_fetch {{ background: rgba(56,189,248,0.18); color: #38bdf8; }}
-  .ast-badge.st-user_drop {{ background: rgba(192,132,252,0.18); color: #d8b4fe; }}
-  .ast-kind {{ font-family: var(--font-mono, monospace); font-size: 10px; color: #9aa3b2; }}
-  .ast-name {{ font-size: 12.5px; font-weight: 700; color: #f3f6fb; word-break: break-word; }}
-  .ast-path {{ font-family: var(--font-mono, monospace); font-size: 10px; color: #7dd3fc; word-break: break-all; }}
-  .ast-note {{ font-size: 11px; color: #a7b0bf; line-height: 1.38; }}
+  .kf-meta {{ padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; }}
+  .kf-top-inline {{ display: flex; justify-content: space-between; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }}
+  .kf-top-inline b {{ color: var(--gold); font-weight: 600; }}
+  .kf-clause {{ font-size: 13px; font-weight: 560; color: var(--text); }}
+  .kf-motion {{ font-family: var(--font-mono); font-size: 11px; color: var(--text-2); }}
 
-  /* Early 3D Modeling Blueprint & Video Background Card */
-  .blueprint-box {{
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px;
-    background: rgba(0, 0, 0, 0.24); border: 1px dashed rgba(255,255,255,0.22);
-    border-radius: 9px; padding: 12px 14px;
+  /* Clean Inline Strip for 3D Plan or Video AI First-Frame Plate + Prompt */
+  .media-split {{
+    display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 14px; align-items: stretch;
   }}
-  .bp-item {{ display: flex; flex-direction: column; gap: 4px; }}
-  .bp-k {{ font-family: var(--font-mono, monospace); font-size: 10.5px; color: #9aa3b2; text-transform: uppercase; letter-spacing: 0.06em; }}
-  .bp-v {{ font-size: 13px; color: #f1f4f9; }}
-  .bp-v code {{ font-family: var(--font-mono, monospace); font-size: 11.5px; color: #7dd3fc; }}
+  @media (max-width: 900px) {{ .media-split {{ grid-template-columns: 1fr; }} }}
+  .plate-frame {{
+    background: #0a0b0b; border: 1px solid var(--line); border-radius: 11px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }}
+  .plate-frame.clickable {{ cursor: pointer; }}
+  .plate-frame.clickable:hover {{ border-color: var(--line-2); }}
+  .plate-canvas {{
+    width: 100%; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center;
+    background: #090a0a; overflow: hidden;
+  }}
+  .plate-canvas img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+  .plate-empty {{
+    padding: 18px; text-align: center; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted);
+  }}
+  .plate-foot {{ padding: 9px 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; }}
+  .plate-foot-title {{ font-size: 11.5px; color: var(--gold); }}
 
-  /* Side-by-Side AI First-Frame Ref Plate + Omni 1.2 Flash I2V Prompt */
-  .ai-studio-grid {{
-    grid-column: 1 / -1;
-    display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 12px; align-items: stretch;
+  .prompt-panel {{
+    background: rgba(13, 14, 14, 0.72); border: 1px solid var(--line); border-radius: 11px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; justify-content: space-between;
   }}
-  @media (max-width: 860px) {{ .ai-studio-grid {{ grid-template-columns: 1fr; }} }}
-  .ref-plate-card {{
-    background: #0d1018; border: 1px solid rgba(192,132,252,0.45); border-radius: 8px;
-    overflow: hidden; display: flex; flex-direction: column;
+  .prompt-head {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }}
+  .prompt-label {{ font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }}
+  .prompt-body {{
+    font-family: var(--font-mono); font-size: 11.8px; color: var(--text); line-height: 1.6;
+    white-space: pre-wrap; word-break: break-word;
   }}
-  .ref-plate-card.has-img {{ cursor: pointer; }}
-  .ref-plate-card.has-img:hover {{ border-color: {accent_hex}; }}
-  .ref-plate-img {{
-    width: 100%; aspect-ratio: 16 / 9; background: #08090c;
-    display: flex; align-items: center; justify-content: center; overflow: hidden;
-  }}
-  .ref-plate-img img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
-  .ref-plate-cap {{ padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }}
-  .style-lock-pill {{
-    display: inline-block; align-self: flex-start;
-    font-family: var(--font-mono, monospace); font-size: 10px; font-weight: 700;
-    padding: 2px 7px; border-radius: 4px;
-    background: rgba(192,132,252,0.20); color: #e9d5ff; border: 1px solid rgba(192,132,252,0.45);
-  }}
-  .prompt-box {{
-    background: #0d1018; border: 1px solid rgba(192,132,252,0.40); border-radius: 8px;
-    padding: 10px 12px; display: flex; flex-direction: column; gap: 7px;
-  }}
-  .prompt-box.full-span {{ grid-column: 1 / -1; }}
-  .prompt-top {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }}
-  .prompt-code {{
-    font-family: var(--font-mono, monospace); font-size: 12px; color: #e9d5ff;
-    white-space: pre-wrap; word-break: break-word; line-height: 1.55;
+  .warn-banner {{
+    font-size: 11.5px; color: var(--rose);
+    padding: 6px 10px; border-radius: 7px;
+    background: rgba(255, 115, 133, 0.08); border: 1px solid rgba(255, 115, 133, 0.28);
   }}
   .copy-btn {{
-    appearance: none; border: 1px solid rgba(192,132,252,0.6); background: rgba(192,132,252,0.16);
-    color: #f3e8ff; font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line-2); background: rgba(255,255,255,0.04); color: var(--text);
+    font-size: 11px; padding: 4px 11px; border-radius: 999px; transition: all 0.14s ease;
   }}
-  .copy-btn:hover {{ background: rgba(192,132,252,0.32); }}
-  .cand-list {{
-    grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px;
-    background: rgba(16,185,129,0.07); border: 1px solid rgba(16,185,129,0.28);
-    border-radius: 8px; padding: 9px 11px;
-  }}
-  .cand-item {{ font-size: 12px; color: #d1fae5; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }}
-  .cand-item code {{ font-family: var(--font-mono, monospace); font-size: 11px; color: #6ee7b7; }}
+  .copy-btn:hover {{ border-color: var(--gold); color: var(--gold); }}
 
-  /* Spacious Keyframe Grid & Compact Step-1 Beat Cards */
-  .kf-strip {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; align-items: start; }}
-  .kf-strip.compact-beats {{ grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 9px; }}
-  .sb-wrap.phone-mode .kf-strip {{ display: flex; overflow-x: auto; gap: 14px; padding-bottom: 6px; }}
-  .kf-card {{
-    background: var(--secondary, #1a1f2b); border: 1px solid rgba(255,255,255,0.10);
-    border-radius: 9px; overflow: hidden; cursor: pointer;
-    transition: border-color 0.15s ease, transform 0.15s ease; display: flex; flex-direction: column;
+  .plan-grid {{
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px;
+    padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,0.02); border: 1px solid var(--line);
   }}
-  .sb-wrap.phone-mode .kf-card {{ flex: 0 0 390px; max-width: 100%; border: 2px solid {accent_hex}; }}
-  .kf-card:hover {{ border-color: {accent_hex}; transform: translateY(-2px); }}
-  .kf-bar {{
-    display: flex; justify-content: space-between; align-items: center; gap: 6px;
-    padding: 6px 9px; background: rgba(0, 0, 0, 0.30);
-    border-bottom: 1px solid rgba(255,255,255,0.08);
-    font-family: var(--font-mono, monospace); font-size: 11px; color: #9aa3b2;
-  }}
-  .kf-bar b {{ color: #fff; font-weight: 700; }}
-  .kf-shot {{ color: #fbbf24; font-weight: 700; }}
-  .kf-img-box {{ width: 100%; aspect-ratio: 16 / 9; background: #08090c; overflow: hidden; display: flex; align-items: center; justify-content: center; }}
-  .kf-img-box img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
-  .kf-placeholder {{
-    padding: 14px; text-align: center; font-family: var(--font-mono, monospace);
-    font-size: 11.5px; color: #9aa3b2; line-height: 1.5;
-  }}
-  .kf-body {{ padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 4px; }}
-  .kf-clause {{ font-size: 13px; font-weight: 680; color: #f6f8fc; }}
-  .kf-motion {{ font-family: var(--font-mono, monospace); font-size: 11px; color: {accent_hex}; }}
-  .kf-z {{ font-family: var(--font-mono, monospace); font-size: 10.5px; color: #93c5fd; }}
-  .kf-props {{ font-size: 11px; color: #6ee7b7; }}
-  .kf-tags {{ font-size: 11px; color: #9aa3b2; line-height: 1.35; }}
+  .plan-cell {{ display: flex; flex-direction: column; gap: 3px; }}
+  .plan-k {{ font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }}
+  .plan-v {{ font-size: 12.5px; color: var(--text); }}
 
+  /* Quiet Compact Asset Dots Footer on Scene Card */
+  .sc-foot {{
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding-top: 8px; border-top: 1px solid var(--line);
+    font-size: 11.5px; color: var(--muted);
+  }}
+  .sc-asset-chips {{ display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }}
+  .ast-mini {{
+    display: inline-flex; align-items: center; gap: 6px; color: var(--text-2);
+    font-size: 11.5px; cursor: pointer;
+  }}
+  .ast-mini:hover {{ color: var(--text); }}
+  .ast-mini img {{ width: 22px; height: 22px; border-radius: 4px; object-fit: contain; background: #ececeb; border: 1px solid var(--line); }}
+
+  /* Dedicated Assets & Craft Views */
+  .section-block {{ padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }}
+  .eyebrow {{ font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.18em; color: var(--gold); text-transform: uppercase; }}
+  .asset-gallery {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 12px; }}
+  .asset-tile {{
+    background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px;
+    overflow: hidden; cursor: pointer; display: flex; flex-direction: column; transition: border-color 0.15s ease;
+  }}
+  .asset-tile:hover {{ border-color: var(--line-2); }}
+  .asset-tile img {{ width: 100%; height: 132px; object-fit: contain; background: #ececeb; display: block; }}
+  .asset-tile-cap {{ padding: 9px 10px; display: flex; flex-direction: column; gap: 2px; }}
+  .asset-tile-cap b {{ font-size: 12px; font-weight: 560; color: var(--text); word-break: break-word; }}
+  .asset-tile-cap span {{ font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }}
+
+  .std-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }}
+  .std-card {{ padding: 14px 16px; background: rgba(255,255,255,0.02); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; gap: 5px; }}
+  .std-card b {{ font-family: var(--font-mono); font-size: 11px; color: var(--gold); letter-spacing: 0.06em; }}
+  .std-card p {{ font-size: 12.5px; color: var(--text-2); }}
+
+  /* Right-Side Frosted Glass Inspector Drawer */
+  .drawer-backdrop {{
+    display: none; position: fixed; inset: 0; z-index: 70;
+    background: rgba(5, 6, 6, 0.54);
+  }}
+  .drawer-backdrop.open {{ display: block; }}
+  .inspector-drawer {{
+    position: fixed; top: 14px; right: 14px; bottom: 14px; width: 490px; max-width: calc(100% - 28px);
+    z-index: 80; display: none; flex-direction: column; overflow: hidden;
+  }}
+  .inspector-drawer.open {{ display: flex; }}
+  .drawer-head {{
+    padding: 16px 18px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }}
+  .drawer-body {{
+    padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; flex: 1;
+  }}
+  .drawer-sec {{ display: flex; flex-direction: column; gap: 7px; }}
+  .drawer-script {{
+    font-size: 14px; line-height: 1.82; color: var(--text);
+    padding: 12px 14px; border-radius: 10px;
+    background: rgba(255,255,255,0.03); border: 1px solid var(--line);
+    white-space: pre-wrap;
+  }}
+  .drawer-ast {{
+    display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px;
+    border-radius: 9px; background: rgba(255,255,255,0.025); border: 1px solid var(--line);
+  }}
+  .drawer-ast.clickable {{ cursor: pointer; }}
+  .drawer-ast.clickable:hover {{ border-color: var(--line-2); }}
+  .drawer-ast img {{ width: 64px; height: 52px; object-fit: contain; background: #ececeb; border-radius: 5px; flex-shrink: 0; }}
+
+  /* Lightbox Modal (ZERO vh units!) */
   .modal-bg {{
-    display: none; position: fixed; inset: 0; background: rgba(6, 7, 10, 0.90);
-    z-index: 99; align-items: center; justify-content: center; padding: 20px;
+    display: none; position: fixed; inset: 0; z-index: 95;
+    background: rgba(6, 7, 7, 0.88);
+    align-items: center; justify-content: center; padding: 20px;
   }}
   .modal-bg.open {{ display: flex; }}
   .modal-box {{
-    width: 100%; max-width: 1180px; background: #141821;
-    border: 1.5px solid {accent_hex}; border-radius: 12px; overflow: hidden;
+    width: 100%; max-width: 1120px; background: #141515;
+    border: 1px solid var(--line-2); border-radius: 14px; overflow: hidden;
   }}
-  .modal-box img {{ width: 100%; max-height: 640px; display: block; object-fit: contain; background: #08090c; }}
-  .modal-info {{ padding: 14px 18px; display: flex; flex-direction: column; gap: 7px; }}
+  .modal-box img {{ width: 100%; max-height: 620px; display: block; object-fit: contain; background: #090a0a; }}
+  .modal-info {{ padding: 14px 18px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); }}
   .modal-top {{ display: flex; justify-content: space-between; align-items: center; }}
-  .modal-close {{
-    border: 1px solid rgba(255,255,255,0.22); background: #1e2433;
-    color: #fff; font-size: 12.5px; padding: 4px 11px; border-radius: 6px; cursor: pointer;
-  }}
 </style>
 </head>
 <body>
-<div class="sb-wrap" id="sbWrap">
-  <div class="sb-header">
-    <div class="sb-header-top">
-      <div class="sb-title-block">
-        <div class="sb-kicker">{kicker_txt}</div>
-        <div class="sb-h1">{safe_title}</div>
-        <div class="sb-meta">
-          <span>{len(scenes_out)} 场景（一行一幕一形态）· {total_kf} 分镜节拍</span>
-          <span class="swatch-row">色板: {swatch_html}</span>
-          {asset_summary_html}
-          {extra_meta}
-        </div>
-      </div>
-      <div class="sb-controls">
-        <button class="sb-btn active" data-filter="all" onclick="setFilter('all', this)">全部场景</button>
-        <button class="sb-btn" data-filter="3d" onclick="setFilter('3d', this)">3D 建模</button>
-        <button class="sb-btn" data-filter="2d_paper" onclick="setFilter('2d_paper', this)">浅色 2D</button>
-        <button class="sb-btn" data-filter="2d_noir" onclick="setFilter('2d_noir', this)">深色 2D</button>
-        <button class="sb-btn" data-filter="video_real" onclick="setFilter('video_real', this)">真实视频</button>
-        <button class="sb-btn" data-filter="video_ai" onclick="setFilter('video_ai', this)">Flow AI 视频</button>
-        <button class="sb-btn" id="btnPhone" onclick="togglePhone()">390px 手机实看</button>
-      </div>
-    </div>
-    <div class="step-bar">
-      <span class="{s1_cls}">{'✓ ' if stage == 'step2_visuals' else ''}STEP 1 · 架构拆分与素材盘点（零建模/零生图）</span>
-      <span class="step-arrow">→</span>
-      <span class="{s2_cls}">STEP 2 · 静态定妆、2D关键帧与AI首帧垫图确认</span>
-      <span class="step-arrow">→</span>
-      <span class="step-pill">STEP 3 · 3D 建模渲染、视频接入与成片交付</span>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">V7</div>
+    <div class="brand-text">
+      <div class="brand-title">{safe_title}</div>
+      <div class="brand-sub"><b>{step_label}</b> · {len(scenes_out)} 幕 · {total_kf} 分镜节拍</div>
     </div>
   </div>
-  <div id="stdRoot"></div>
-  <div id="ipRoot"></div>
-  <div id="propsRoot"></div>
-  <div id="rowsRoot"></div>
-</div>
+  <nav class="nav-pills" role="tablist">
+    <button class="active" data-view="board" onclick="switchView('board', this)">故事板 <em>BOARD</em></button>
+    <button data-view="assets" onclick="switchView('assets', this)">资产库 <em>ASSETS</em></button>
+    <button data-view="craft" onclick="switchView('craft', this)">工艺规范 <em>CRAFT</em></button>
+  </nav>
+  <div class="top-right">
+    <button class="pill-btn" id="btnPhone" onclick="togglePhone()">390px 手机实看</button>
+  </div>
+</header>
+
+<main class="shell" id="sbWrap">
+  <!-- Compact Overview & Proportional Timeline -->
+  <section class="glass overview-bar">
+    <div class="overview-top">
+      <div class="meta-line">
+        <span class="swatch-row">色板 {swatch_html}</span>
+        <span class="meta-sep"></span>
+        <span class="stat-pair"><i class="dot dot-ready"></i>已就绪 {asset_counts["ready"]}</span>
+        <span class="stat-pair"><i class="dot dot-to_generate"></i>待生成 {asset_counts["to_generate"]}</span>
+        <span class="stat-pair"><i class="dot dot-to_fetch"></i>待抓取 {asset_counts["to_fetch"]}</span>
+        <span class="stat-pair"><i class="dot dot-user_drop"></i>待投放 {asset_counts["user_drop"]}</span>
+      </div>
+      <div class="filter-group">
+        <button class="f-chip active" data-filter="all" onclick="setFilter('all', this)">全部</button>
+        <button class="f-chip" data-filter="3d" onclick="setFilter('3d', this)">3D</button>
+        <button class="f-chip" data-filter="2d_paper" onclick="setFilter('2d_paper', this)">浅色 2D</button>
+        <button class="f-chip" data-filter="2d_noir" onclick="setFilter('2d_noir', this)">深色 2D</button>
+        <button class="f-chip" data-filter="video_real" onclick="setFilter('video_real', this)">实拍</button>
+        <button class="f-chip" data-filter="video_ai" onclick="setFilter('video_ai', this)">AI 视频</button>
+      </div>
+    </div>
+    <div class="timeline-ribbon" id="timelineRibbon"></div>
+  </section>
+
+  <!-- VIEW 1: Visual-First Storyboard Gallery -->
+  <section class="view-panel active" id="view-board"></section>
+
+  <!-- VIEW 2: Unified Asset Studio (Custom IP + 2D Props + Per-Scene Inventory) -->
+  <section class="view-panel" id="view-assets"></section>
+
+  <!-- VIEW 3: 9-Point Pro Animation Standards -->
+  <section class="view-panel" id="view-craft"></section>
+</main>
+
+<!-- Frosted Glass Right Inspector Drawer -->
+<div class="drawer-backdrop" id="drawerBg" onclick="closeDrawer()"></div>
+<aside class="glass inspector-drawer" id="inspectorDrawer">
+  <div class="drawer-head">
+    <div>
+      <div class="eyebrow" id="drEyebrow">SCENE DETAIL</div>
+      <div class="sc-title" id="drTitle"></div>
+    </div>
+    <button class="pill-btn" onclick="closeDrawer()">关闭 ✕</button>
+  </div>
+  <div class="drawer-body" id="drBody"></div>
+</aside>
+
+<!-- Click-to-Zoom Lightbox -->
 <div class="modal-bg" id="modalBg" onclick="if(event.target===this) closeModal()">
   <div class="modal-box">
     <img id="mImg" src="" alt="" />
     <div class="modal-info">
       <div class="modal-top">
-        <span class="pill-id" id="mMeta"></span>
-        <button class="modal-close" onclick="closeModal()">关闭 ✕</button>
+        <span class="eyebrow" id="mMeta"></span>
+        <button class="pill-btn" onclick="closeModal()">关闭 ✕</button>
       </div>
-      <div class="sb-h1" id="mClause"></div>
+      <div class="sc-title" id="mClause"></div>
       <div class="kf-motion" id="mMotion"></div>
-      <div class="sb-meta" id="mDetail"></div>
+      <div class="sc-time" id="mDetail"></div>
     </div>
   </div>
 </div>
+
 <script>
 const BOARD_STAGE = {_safe_json(stage)};
+const BADGES = {_safe_json(badges)};
 const STANDARDS = {_safe_json(standards)};
 const CUSTOM_IP = {_safe_json(custom_ip_out)};
 const PROPS_2D = {_safe_json(props_out)};
@@ -644,286 +739,333 @@ function esc(v) {{
   return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }}
 
-const ASSET_STATUS_META = {{
-  ready:       {{ label: '🟢 已有现成',     cls: 'st-ready' }},
-  to_generate: {{ label: '🟡 待 Step 2 生成', cls: 'st-to_generate' }},
-  to_fetch:    {{ label: '🔵 待抓取 yt-dlp',  cls: 'st-to_fetch' }},
-  user_drop:   {{ label: '🟣 待用户投放',    cls: 'st-user_drop' }},
+const TYPE_META = {{
+  '2d_paper':    {{ short: '2D 纸白',   label: '2.5D 浅色纸白 · 一镜到底', dot: 'dot-ready' }},
+  '2d_noir':     {{ short: '2D 暗黑',   label: '2.5D 深色暗黑 · 一镜到底', dot: 'dot-ice' }},
+  '3d_plan':     {{ short: '3D 规划',   label: '3D 微体素建模规划卡',     dot: 'dot-to_generate' }},
+  '3d_rendered': {{ short: '3D 实景',   label: '3D 微体素实景',           dot: 'dot-to_generate' }},
+  'video_real':  {{ short: '官方实拍',  label: '真实视频 (yt-dlp / 本地)', dot: 'dot-to_fetch' }},
+  'video_ai':    {{ short: 'AI 视频',   label: 'Flow AI (Omni 1.2 Flash)', dot: 'dot-user_drop' }},
 }};
 
-if (STANDARDS && STANDARDS.length) {{
-  const el = document.getElementById('stdRoot');
-  el.innerHTML = `
-    <section class="std-panel">
-      <div class="scene-left">
-        <span class="pill-id">9-POINT PRO STANDARDS</span>
-        <span class="scene-name">本片启用的专业动画与视听工业标准（开工前明示）</span>
-      </div>
-      <div class="std-chips">${{STANDARDS.map(s =>
-        typeof s === 'string'
-          ? `<span class="std-chip">${{esc(s)}}</span>`
-          : `<span class="std-chip"><b>${{esc(s.category || '')}}</b>${{esc(s.detail || '')}}</span>`
-      ).join('')}}</div>
-    </section>
-  `;
-}}
+const STATUS_META = {{
+  ready:       {{ label: '已就绪', dot: 'dot-ready' }},
+  to_generate: {{ label: '待生成', dot: 'dot-to_generate' }},
+  to_fetch:    {{ label: '待抓取', dot: 'dot-to_fetch' }},
+  user_drop:   {{ label: '待投放', dot: 'dot-user_drop' }},
+}};
 
+// 1. Render Proportional Timeline Ribbon
+const ribbon = document.getElementById('timelineRibbon');
+const totalDur = SCENES.reduce((acc, s) => acc + Math.max(2, s.duration_s || 8), 0) || 1;
+SCENES.forEach((sc, si) => {{
+  const tm = TYPE_META[sc.scene_type] || TYPE_META['2d_noir'];
+  const seg = document.createElement('div');
+  seg.className = `tl-seg${{sc.is_hook ? ' is-hook' : ''}}`;
+  seg.style.flex = String(Math.max(2, sc.duration_s || 8));
+  seg.title = `${{sc.id}} · ${{sc.title}} (${{sc.time}})`;
+  seg.innerHTML = `<span class="tl-idx">${{String(sc.idx).padStart(2, '0')}}${{sc.is_hook ? ' · HOOK' : ''}}</span><span class="tl-kind">${{esc(tm.short)}}</span>`;
+  seg.onclick = () => {{
+    switchView('board', document.querySelector('.nav-pills button[data-view="board"]'));
+    const card = document.getElementById(`scene_card_${{si}}`);
+    if (card) card.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+    openDrawer(si);
+  }};
+  ribbon.appendChild(seg);
+}});
+
+// 2. Render Visual-First Storyboard Rows
+const boardRoot = document.getElementById('view-board');
+SCENES.forEach((sc, si) => {{
+  const tm = TYPE_META[sc.scene_type] || TYPE_META['2d_noir'];
+  const card = document.createElement('article');
+  card.id = `scene_card_${{si}}`;
+  card.className = `glass scene-card${{sc.is_hook ? ' is-hook' : ''}}`;
+  card.dataset.sceneType = sc.scene_type;
+
+  const is3d = sc.scene_type === '3d_plan' || sc.scene_type === '3d_rendered';
+  const isAi = sc.scene_type === 'video_ai';
+  const hookSuffix = sc.is_hook ? (is3d ? ' · HOOK 0-10s 3D 高张力' : ' · HOOK 0-10s') : '';
+
+  // Primary visual body: keyframes OR 16:9 AI ref plate + dynamic prompt OR clean 3D blueprint
+  let mainVisualHtml = '';
+  if (isAi && sc.video_plan) {{
+    const v = sc.video_plan;
+    const pid = `prompt_${{si}}`;
+    mainVisualHtml += `
+      <div class="media-split">
+        <div class="plate-frame${{v.ref_frame_img_uri ? ' clickable' : ''}}" ${{v.ref_frame_img_uri ? `onclick="openRefPlateModal(${{si}})"` : ''}}>
+          <div class="plate-canvas">
+            ${{v.ref_frame_img_uri
+              ? `<img src="${{v.ref_frame_img_uri}}" alt="AI First-Frame Ref Plate" />`
+              : `<div class="plate-empty">待 Step 2 生成 16:9 手绘赛璐璐首帧垫图<br/>${{esc(v.ref_frame_path_display || 'assets/video_ai/ref_frames/ai_01_first.png')}}</div>`
+            }}
+          </div>
+          <div class="plate-foot">
+            <div class="plate-foot-title">${{esc(v.style_lock || '手绘暗墨赛璐璐 · 动态运镜')}}</div>
+            <code>${{esc(v.target_path || 'assets/video_ai/ai_01.mp4')}}</code>
+          </div>
+        </div>
+        <div class="prompt-panel">
+          <div class="prompt-head">
+            <span class="prompt-label">Flow · Omni 1.2 Flash 动态运镜 I2V 提示词</span>
+            <button class="copy-btn" onclick="copyPrompt('${{pid}}', this)">复制提示词</button>
+          </div>
+          ${{v.static_cam_warning ? `<div class="warn-banner">${{esc(v.static_cam_warning)}}</div>` : ''}}
+          <div class="prompt-body" id="${{pid}}">${{esc(v.flow_prompt || '')}}</div>
+        </div>
+      </div>
+    `;
+  }} else if (sc.plan_3d && !sc.frames.some(f => Boolean(f.img))) {{
+    const p = sc.plan_3d;
+    mainVisualHtml += `
+      <div class="plan-grid">
+        <div class="plan-cell"><span class="plan-k">3D 空间世界</span><span class="plan-v">${{esc(p.world || '')}}</span></div>
+        <div class="plan-cell"><span class="plan-k">核心物理道具</span><span class="plan-v">${{esc(p.props || '')}}</span></div>
+        <div class="plan-cell"><span class="plan-k">动态运镜轨迹</span><span class="plan-v">${{esc(p.camera || '')}}</span></div>
+      </div>
+    `;
+  }}
+
+  const refUri = (sc.video_plan && sc.video_plan.ref_frame_img_uri) || '';
+  const hasDistinctFrameImg = sc.frames.some(f => Boolean(f.img) && (!isAi || f.img !== refUri));
+  if (sc.frames.length) {{
+    const compact = !hasDistinctFrameImg;
+    mainVisualHtml += `
+      <div class="kf-grid${{compact ? ' compact' : ''}}">
+        ${{sc.frames.map((f, fi) => `
+          <div class="kf-tile" onclick="openModal(${{si}}, ${{fi}})">
+            ${{!compact ? `
+              <div class="kf-media">
+                ${{f.img ? `<img src="${{f.img}}" alt="${{esc(f.id)}}" />` : `<div class="plate-empty">${{esc(f.id)}}</div>`}}
+                ${{f.shot_size ? `<span class="kf-shot-tag">${{esc(f.shot_size)}}</span>` : ''}}
+                <span class="kf-t-tag">${{esc(f.t)}}</span>
+              </div>
+            ` : ''}}
+            <div class="kf-meta">
+              ${{compact ? `<div class="kf-top-inline"><b>${{esc(f.shot_size || f.id)}}</b><span>${{esc(f.t)}}</span></div>` : ''}}
+              <div class="kf-clause">${{esc(f.clause)}}</div>
+              ${{f.motion ? `<div class="kf-motion">${{esc(f.motion)}}</div>` : ''}}
+            </div>
+          </div>
+        `).join('')}}
+      </div>
+    `;
+  }}
+
+  const astChips = (sc.assets || []).map((a, ai) => {{
+    const sm = STATUS_META[a.status] || STATUS_META.to_generate;
+    return `
+      <span class="ast-mini" onclick="${{a.img ? `openSceneAssetModal(${{si}}, ${{ai}})` : `openDrawer(${{si}})`}}" title="${{esc(a.path || a.note)}}">
+        <i class="dot ${{sm.dot}}"></i>
+        ${{a.img ? `<img src="${{a.img}}" alt="" />` : ''}}
+        <span>${{esc(a.name || a.kind)}}</span>
+      </span>
+    `;
+  }}).join('');
+
+  card.innerHTML = `
+    <div class="sc-head">
+      <div class="sc-head-left">
+        <span class="sc-num">${{String(sc.idx).padStart(2, '0')}}</span>
+        <span class="sc-mode"><i class="dot ${{sc.is_hook ? 'dot-accent' : tm.dot}}"></i>${{esc(tm.short)}}${{hookSuffix}}</span>
+        <h2 class="sc-title">${{esc(sc.title)}}</h2>
+        <span class="sc-time">${{esc(sc.time)}}</span>
+      </div>
+      <div class="sc-head-right">
+        <span class="sc-trans">${{esc(sc.transition_out)}}</span>
+        <button class="inspect-btn" onclick="openDrawer(${{si}})">文案与详情 →</button>
+      </div>
+    </div>
+    ${{sc.script_text ? `<div class="sc-excerpt">${{esc(sc.script_text)}}</div>` : ''}}
+    ${{mainVisualHtml}}
+    <div class="sc-foot">
+      <div class="sc-asset-chips">${{astChips || '<span>无额外外部素材</span>'}}</div>
+      <span>${{esc(sc.camera_continuity || tm.label)}}</span>
+    </div>
+  `;
+  boardRoot.appendChild(card);
+}});
+
+// 3. Render Dedicated Assets View (CUSTOM IP + 2D VISUAL PROPS + All Scene Assets)
+const assetsRoot = document.getElementById('view-assets');
+let assetsHtml = '';
 if (CUSTOM_IP) {{
-  const ipRoot = document.getElementById('ipRoot');
   let tiles = (CUSTOM_IP.poses || []).map((p, idx) => `
-    <div class="ip-tile" onclick="openIpModal(${{idx}})">
-      ${{p.img ? `<img src="${{p.img}}" alt="${{esc(p.name)}}" />` : '<div class="kf-placeholder">🟡 待 Step 2 生成<br/>定制 2×2 IP</div>'}}
-      <div class="ip-cap"><b>${{esc(p.name)}}</b><span>${{esc(p.mouth)}}</span></div>
+    <div class="asset-tile" onclick="openIpModal(${{idx}})">
+      ${{p.img ? `<img src="${{p.img}}" alt="${{esc(p.name)}}" />` : '<div class="plate-empty">待 Step 2 生成</div>'}}
+      <div class="asset-tile-cap"><b>${{esc(p.name)}}</b><span>${{esc(p.mouth)}}</span></div>
     </div>
   `).join('');
   if (CUSTOM_IP.qa_lipsync_img) {{
     tiles += `
-      <div class="ip-tile" onclick="openRawModal('4-STATE LIP-SYNC QA', '定制 IP 自动嘴型校准 4 态复核', 'closed / small / open / wide_o', CUSTOM_IP.qa_lipsync_img)">
+      <div class="asset-tile" onclick="openRawModal('4-STATE LIP-SYNC QA', '定制 IP 自动嘴型 4 态校准复核', 'closed / small / open / wide_o', CUSTOM_IP.qa_lipsync_img)">
         <img src="${{CUSTOM_IP.qa_lipsync_img}}" alt="lip-sync QA" />
-        <div class="ip-cap"><b>4 态嘴型复核</b><span>点击放大查对位</span></div>
+        <div class="asset-tile-cap"><b>4 态嘴型校准复核</b><span>点击放大查对位</span></div>
       </div>
     `;
   }}
-  ipRoot.innerHTML = `
-    <section class="asset-panel">
-      <div class="scene-head">
-        <div class="scene-left">
-          <span class="pill-id">CUSTOM IP</span>
-          <span class="scene-name">本片专属定制 IP 姿势 & 自动嘴型校准</span>
-        </div>
-        <span class="pill-ok">${{(CUSTOM_IP.poses || []).length}} 个定制姿势 · 4 态口型自动校准</span>
-      </div>
-      <div class="scene-sub">${{esc(CUSTOM_IP.summary || '')}}</div>
-      <div class="ip-grid">${{tiles}}</div>
-    </section>
+  assetsHtml += `
+    <div class="glass section-block">
+      <div class="eyebrow">CUSTOM IP · 本片专属定制角色与 4 态口型</div>
+      <div class="sc-time">${{esc(CUSTOM_IP.summary || '')}}</div>
+      <div class="asset-gallery">${{tiles}}</div>
+    </div>
   `;
 }}
-
 if (PROPS_2D && PROPS_2D.length) {{
-  const prRoot = document.getElementById('propsRoot');
-  prRoot.innerHTML = `
-    <section class="asset-panel">
-      <div class="scene-head">
-        <div class="scene-left">
-          <span class="pill-id">2D VISUAL PROPS</span>
-          <span class="scene-name">2D 场景视觉道具资产（告别纯文字+小图标）</span>
-        </div>
-        <span class="pill-ok">${{PROPS_2D.length}} 件视觉道具 · 前/中/后景分层</span>
-      </div>
-      <div class="ip-grid">${{PROPS_2D.map((p, idx) => `
-        <div class="ip-tile" onclick="openPropModal(${{idx}})">
-          ${{p.img ? `<img src="${{p.img}}" alt="${{esc(p.name)}}" />` : `<div class="kf-placeholder">🟡 待生成<br/>${{esc(p.name)}}</div>`}}
-          <div class="ip-cap"><b>${{esc(p.name)}}</b><span>${{esc(p.layer)}} · ${{esc(p.role)}}</span></div>
+  assetsHtml += `
+    <div class="glass section-block">
+      <div class="eyebrow">2D VISUAL PROPS · 实体视觉道具库 (${{PROPS_2D.length}})</div>
+      <div class="asset-gallery">${{PROPS_2D.map((p, idx) => `
+        <div class="asset-tile" onclick="openPropModal(${{idx}})">
+          ${{p.img ? `<img src="${{p.img}}" alt="${{esc(p.name)}}" />` : `<div class="plate-empty">${{esc(p.name)}}</div>`}}
+          <div class="asset-tile-cap"><b>${{esc(p.name)}}</b><span>${{esc(p.layer)}} · ${{esc(p.role)}}</span></div>
         </div>
       `).join('')}}</div>
-    </section>
+    </div>
   `;
 }}
-
-const TYPE_META = {{
-  '2d_paper':    {{ label: '2.5D 浅色场景 · PAPER', cls: 't-paper', cam: '同色系一镜到底 · 景别推拉/视差（禁止切页）' }},
-  '2d_noir':     {{ label: '2.5D 深色场景 · NOIR',  cls: 't-noir',  cam: '同色系一镜到底 · 景别推拉/视差（禁止切页）' }},
-  '3d_plan':     {{ label: '3D 建模规划卡（审批后建模）', cls: 't-3d', cam: '前期仅占位确认 · 省 Token 不提前建模' }},
-  '3d_rendered': {{ label: '3D 微体素实景',          cls: 't-3d',    cam: 'Blender 3D 连续一镜到底 · 0 遮挡射线通过' }},
-  'video_real':  {{ label: '真实视频场景 (yt-dlp / 本地实拍)', cls: 't-vreal', cam: '真实视频底图 + 上层 2D 动态排版叠字' }},
-  'video_ai':    {{ label: 'Flow AI 视频 (Omni 1.2 Flash 图生视频)', cls: 't-vai', cam: 'IP 手绘赛璐璐首帧垫图 + Omni 1.2 Flash I2V' }},
-}};
-
-const root = document.getElementById('rowsRoot');
+// Scene-grouped asset inventory table
+const allSceneAssets = [];
 SCENES.forEach((sc, si) => {{
-  const tm = TYPE_META[sc.scene_type] || TYPE_META['2d_noir'];
-  const row = document.createElement('section');
-  row.className = `scene-row type-${{sc.scene_type}}${{sc.is_hook ? ' hook-row' : ''}}`;
-  row.dataset.sceneType = sc.scene_type;
-
-  const is3d = sc.scene_type === '3d_plan' || sc.scene_type === '3d_rendered';
-  const hookLabel = sc.is_hook
-    ? (is3d ? '🔥 HOOK 0-10s · 3D 高张力首帧即动' : 'HOOK 0-10s · 首帧即动')
-    : '';
-
-  // Block A: Verbatim Spoken Copy
-  const scriptHtml = sc.script_text ? `
-    <div class="script-box">
-      <div class="script-label">本幕口播原文（逐字锁定）</div>
-      <div class="script-text">${{esc(sc.script_text)}}</div>
-    </div>
-  ` : '';
-
-  // Block B: Per-Scene Asset Inventory Strip (🟢 ready / 🟡 to_generate / 🔵 to_fetch / 🟣 user_drop)
-  let assetsHtml = '';
-  if (sc.assets && sc.assets.length) {{
-    const cnt = {{ ready: 0, to_generate: 0, to_fetch: 0, user_drop: 0 }};
-    sc.assets.forEach(a => {{ cnt[a.status] = (cnt[a.status] || 0) + 1; }});
-    assetsHtml = `
-      <div class="scene-assets-wrap">
-        <div class="scene-assets-head">
-          <span class="bp-k" style="color:#e2e8f0;">本幕素材盘点（共 ${{sc.assets.length}} 项 · 已有 vs 待生成 vs 待抓取/投放）</span>
-          <div class="scene-left">
-            ${{cnt.ready ? `<span class="inv-pill inv-ready">🟢 已有 ${{cnt.ready}}</span>` : ''}}
-            ${{cnt.to_generate ? `<span class="inv-pill inv-gen">🟡 待生成 ${{cnt.to_generate}}</span>` : ''}}
-            ${{cnt.to_fetch ? `<span class="inv-pill inv-fetch">🔵 待抓取 ${{cnt.to_fetch}}</span>` : ''}}
-            ${{cnt.user_drop ? `<span class="inv-pill inv-drop">🟣 待投放 ${{cnt.user_drop}}</span>` : ''}}
+  (sc.assets || []).forEach((a, ai) => allSceneAssets.push({{ sc, si, a, ai }}));
+}});
+if (allSceneAssets.length) {{
+  assetsHtml += `
+    <div class="glass section-block">
+      <div class="eyebrow">SCENE ASSET INVENTORY · 分幕素材状态总表 (${{allSceneAssets.length}})</div>
+      <div class="std-grid">${{allSceneAssets.map(x => {{
+        const sm = STATUS_META[x.a.status] || STATUS_META.to_generate;
+        return `
+          <div class="drawer-ast${{x.a.img ? ' clickable' : ''}}" ${{x.a.img ? `onclick="openSceneAssetModal(${{x.si}}, ${{x.ai}})"` : ''}}>
+            ${{x.a.img ? `<img src="${{x.a.img}}" alt="" />` : ''}}
+            <div class="plan-cell">
+              <span class="stat-pair"><i class="dot ${{sm.dot}}"></i>${{esc(x.sc.id)}} · ${{sm.label}} · ${{esc(x.a.kind)}}</span>
+              <span class="plan-v">${{esc(x.a.name)}}</span>
+              ${{x.a.path ? `<code>${{esc(x.a.path)}}</code>` : ''}}
+              ${{x.a.note ? `<span class="sc-time">${{esc(x.a.note)}}</span>` : ''}}
+            </div>
           </div>
-        </div>
-        <div class="scene-assets-grid">
-          ${{sc.assets.map((a, ai) => {{
-            const sm = ASSET_STATUS_META[a.status] || ASSET_STATUS_META.to_generate;
-            const clickAttr = a.img ? `onclick="openSceneAssetModal(${{si}}, ${{ai}})"` : '';
-            return `
-              <div class="ast-card ${{sm.cls}}${{a.img ? ' clickable' : ''}}" ${{clickAttr}}>
-                ${{a.img ? `<img class="ast-thumb" src="${{a.img}}" alt="${{esc(a.name)}}" />` : ''}}
-                <div class="ast-info">
-                  <div class="ast-top">
-                    <span class="ast-badge ${{sm.cls}}">${{sm.label}}</span>
-                    <span class="ast-kind">${{esc(a.kind)}}</span>
-                  </div>
-                  <div class="ast-name">${{esc(a.name)}}</div>
-                  ${{a.path ? `<div class="ast-path">${{esc(a.path)}}</div>` : ''}}
-                  ${{a.note ? `<div class="ast-note">${{esc(a.note)}}</div>` : ''}}
-                </div>
-              </div>
-            `;
-          }}).join('')}}
-        </div>
+        `;
+      }}).join('')}}</div>
+    </div>
+  `;
+}}
+assetsRoot.innerHTML = assetsHtml || '<div class="glass section-block"><div class="sc-time">暂无外部资产记录</div></div>';
+
+// 4. Render Dedicated Craft / 9-Point Standards View
+const craftRoot = document.getElementById('view-craft');
+craftRoot.innerHTML = `
+  <div class="glass section-block">
+    <div class="eyebrow">9-POINT PRO STANDARDS · 本片启用的视听与动效工业规范</div>
+    <div class="std-grid">
+      ${{(STANDARDS || []).map(s => typeof s === 'string'
+        ? `<div class="std-card"><p>${{esc(s)}}</p></div>`
+        : `<div class="std-card"><b>${{esc(s.category || '')}}</b><p>${{esc(s.detail || '')}}</p></div>`
+      ).join('')}}
+    </div>
+  </div>
+`;
+
+// 5. Right-Side Frosted Glass Inspector Drawer
+function openDrawer(si) {{
+  const sc = SCENES[si];
+  const tm = TYPE_META[sc.scene_type] || TYPE_META['2d_noir'];
+  document.getElementById('drEyebrow').textContent = `${{sc.id}} · ${{tm.label}} · ${{sc.time}}`;
+  document.getElementById('drTitle').textContent = sc.title;
+
+  let body = '';
+  if (sc.script_text) {{
+    body += `<div class="drawer-sec"><div class="eyebrow">本幕逐字口播文案</div><div class="drawer-script">${{esc(sc.script_text)}}</div></div>`;
+  }}
+  if (sc.summary || sc.camera_continuity) {{
+    body += `
+      <div class="drawer-sec">
+        <div class="eyebrow">运镜与跨幕契约</div>
+        <div class="plan-cell"><span class="plan-k">镜头连续性</span><span class="plan-v">${{esc(sc.camera_continuity || '')}}</span></div>
+        <div class="plan-cell"><span class="plan-k">跨幕出口</span><span class="plan-v">${{esc(sc.transition_out || '')}}</span></div>
+        ${{sc.summary ? `<div class="sc-time">${{esc(sc.summary)}}</div>` : ''}}
       </div>
     `;
   }}
-
-  // Block C: 3D Blueprint & Video Plan (with 16:9 First-Frame Plate + Omni 1.2 Flash I2V Copyable Prompt!)
-  let blueprintHtml = '';
   if (sc.plan_3d) {{
     const p = sc.plan_3d;
-    const statusText = p.status_note || (
-      BOARD_STAGE === 'step1_blueprint'
-        ? '🟡 Step 1 仅确认架构与镜头规划；Step 2 过审后再启动 Blender 3D 建模（零浪费 Token）'
-        : '✅ Step 2 规划占位，确认本版故事板后立即并行启动 Blender 3D 建模与 0 遮挡校验'
-    );
-    blueprintHtml += `
-      <div class="blueprint-box">
-        <div class="bp-item"><div class="bp-k">3D 空间世界与材质</div><div class="bp-v">${{esc(p.world || '')}}</div></div>
-        <div class="bp-item"><div class="bp-k">核心物理道具与因果动作</div><div class="bp-v">${{esc(p.props || '')}}</div></div>
-        <div class="bp-item"><div class="bp-k">镜头景别与运镜轨迹</div><div class="bp-v">${{esc(p.camera || '')}}</div></div>
-        <div class="bp-item"><div class="bp-k">当前建模状态</div><div class="bp-v">${{esc(statusText)}}</div></div>
+    body += `
+      <div class="drawer-sec">
+        <div class="eyebrow">3D 建模规划</div>
+        <div class="plan-cell"><span class="plan-k">空间与材质</span><span class="plan-v">${{esc(p.world || '')}}</span></div>
+        <div class="plan-cell"><span class="plan-k">物理道具</span><span class="plan-v">${{esc(p.props || '')}}</span></div>
+        <div class="plan-cell"><span class="plan-k">运镜轨迹</span><span class="plan-v">${{esc(p.camera || '')}}</span></div>
       </div>
     `;
   }}
   if (sc.video_plan) {{
     const v = sc.video_plan;
-    const promptId = `prompt_${{si}}`;
-    const isAi = sc.scene_type === 'video_ai';
-    let aiStudioHtml = '';
-    if (isAi || v.flow_prompt || v.ref_frame_img_uri) {{
-      const refPlateHtml = isAi ? `
-        <div class="ref-plate-card${{v.ref_frame_img_uri ? ' has-img' : ''}}" ${{v.ref_frame_img_uri ? `onclick="openRefPlateModal(${{si}})"` : ''}}>
-          <div class="ref-plate-img">
-            ${{v.ref_frame_img_uri
-              ? `<img src="${{v.ref_frame_img_uri}}" alt="AI First-Frame Ref Plate" />`
-              : `<div class="kf-placeholder">🟡 待 Step 2 生成 16:9 首帧垫图<br/>（锚定白毛 IP 手绘暗墨赛璐璐）<br/>${{esc(v.ref_frame_path_display || 'assets/video_ai/ref_frames/ai_01_first.png')}}</div>`
-            }}
+    const pid = `dr_prompt_${{si}}`;
+    body += `
+      <div class="drawer-sec">
+        <div class="eyebrow">视频素材与提示词</div>
+        <div class="plan-cell"><span class="plan-k">投放 / 抓取路径</span><code>${{esc(v.target_path || '')}}</code></div>
+        ${{v.overlay_2d ? `<div class="plan-cell"><span class="plan-k">上层 2D 叠字</span><span class="plan-v">${{esc(v.overlay_2d)}}</span></div>` : ''}}
+        ${{v.flow_prompt ? `
+          <div class="prompt-panel">
+            <div class="prompt-head">
+              <span class="prompt-label">Omni 1.2 Flash I2V Prompt</span>
+              <button class="copy-btn" onclick="copyPrompt('${{pid}}', this)">复制提示词</button>
+            </div>
+            ${{v.static_cam_warning ? `<div class="warn-banner">${{esc(v.static_cam_warning)}}</div>` : ''}}
+            <div class="prompt-body" id="${{pid}}">${{esc(v.flow_prompt)}}</div>
           </div>
-          <div class="ref-plate-cap">
-            <span class="style-lock-pill">${{esc(v.style_lock || '画风锁定：白毛 IP 手绘赛璐璐')}}</span>
-            <div class="ast-path">${{esc(v.ref_frame_path_display || 'assets/video_ai/ref_frames/...')}}</div>
-          </div>
-        </div>
-      ` : '';
-      const promptBlockHtml = v.flow_prompt ? `
-        <div class="prompt-box${{!isAi ? ' full-span' : ''}}">
-          <div class="prompt-top">
-            <span class="bp-k" style="color:#d8b4fe;">Flow · Omni 1.2 Flash 图生视频 (I2V) 可复制提示词</span>
-            <button class="copy-btn" onclick="copyPrompt('${{promptId}}', this)">📋 复制提示词</button>
-          </div>
-          <div class="prompt-code" id="${{promptId}}">${{esc(v.flow_prompt)}}</div>
-        </div>
-      ` : '';
-      if (isAi) {{
-        aiStudioHtml = `<div class="ai-studio-grid">${{refPlateHtml}}${{promptBlockHtml}}</div>`;
-      }} else {{
-        aiStudioHtml = promptBlockHtml;
-      }}
-    }}
-
-    const candHtml = (v.candidates && v.candidates.length) ? `
-      <div class="cand-list">
-        <div class="bp-k" style="color:#34d399;">yt-dlp 候选实拍视频（可直接抓取裁切）</div>
-        ${{v.candidates.map(c => `
-          <div class="cand-item">
-            <b>${{esc(c.title || '')}}</b>
-            ${{c.duration ? `<span>(${{esc(c.duration)}})</span>` : ''}}
-            ${{c.url ? `<code>${{esc(c.url)}}</code>` : ''}}
-            ${{c.note ? `<span>— ${{esc(c.note)}}</span>` : ''}}
-          </div>
-        `).join('')}}
-      </div>
-    ` : '';
-
-    blueprintHtml += `
-      <div class="blueprint-box">
-        <div class="bp-item"><div class="bp-k">视频来源方式</div><div class="bp-v">${{esc(v.source_mode || sc.scene_type)}}</div></div>
-        <div class="bp-item"><div class="bp-k">成片素材投放 / 抓取路径</div><div class="bp-v"><code>${{esc(v.target_path || (isAi ? 'assets/video_ai/ai_01.mp4' : 'assets/video_real/clip_01.mp4'))}}</code></div></div>
-        <div class="bp-item"><div class="bp-k">检索词 / 参考链接 / 时长</div><div class="bp-v">${{esc(v.query_or_url || v.duration || '')}}</div></div>
-        <div class="bp-item"><div class="bp-k">上层 2D 排版与叠字设计</div><div class="bp-v">${{esc(v.overlay_2d || '')}}</div></div>
-        ${{candHtml}}
-        ${{aiStudioHtml}}
+        ` : ''}}
+        ${{(v.candidates && v.candidates.length) ? v.candidates.map(c => `
+          <div class="drawer-ast"><div class="plan-cell"><span class="plan-v">${{esc(c.title || '')}} (${{esc(c.duration || '')}})</span><code>${{esc(c.url || '')}}</code><span class="sc-time">${{esc(c.note || '')}}</span></div></div>
+        `).join('') : ''}}
       </div>
     `;
   }}
-
-  // Block D: Keyframe Strip (Step 2 shows full 16:9 images; Step 1 renders sleek compact beat cards when no image yet)
-  const hasAnyFrameImg = sc.frames.some(f => Boolean(f.img));
-  const compactMode = (BOARD_STAGE === 'step1_blueprint') && !hasAnyFrameImg;
-  const kfHtml = sc.frames.length ? `
-    <div class="kf-strip${{compactMode ? ' compact-beats' : ''}}">
-      ${{sc.frames.map((f, fi) => `
-        <article class="kf-card" onclick="openModal(${{si}}, ${{fi}})">
-          <div class="kf-bar">
-            <b>${{esc(f.id)}}</b>
-            ${{f.shot_size ? `<span class="kf-shot">${{esc(f.shot_size)}}</span>` : ''}}
-            <span>${{esc(f.t)}}</span>
-          </div>
-          ${{!compactMode ? `
-            <div class="kf-img-box">
-              ${{f.img ? `<img src="${{f.img}}" alt="${{esc(f.id)}}" />` : `<div class="kf-placeholder">[${{esc(tm.label)}}]<br/>${{esc(f.clause || f.id)}}</div>`}}
+  if (sc.assets && sc.assets.length) {{
+    body += `
+      <div class="drawer-sec">
+        <div class="eyebrow">本幕素材清单 (${{sc.assets.length}})</div>
+        ${{sc.assets.map((a, ai) => {{
+          const sm = STATUS_META[a.status] || STATUS_META.to_generate;
+          return `
+            <div class="drawer-ast${{a.img ? ' clickable' : ''}}" ${{a.img ? `onclick="openSceneAssetModal(${{si}}, ${{ai}})"` : ''}}>
+              ${{a.img ? `<img src="${{a.img}}" alt="" />` : ''}}
+              <div class="plan-cell">
+                <span class="stat-pair"><i class="dot ${{sm.dot}}"></i>${{sm.label}} · ${{esc(a.kind)}}</span>
+                <span class="plan-v">${{esc(a.name)}}</span>
+                ${{a.path ? `<code>${{esc(a.path)}}</code>` : ''}}
+                ${{a.note ? `<span class="sc-time">${{esc(a.note)}}</span>` : ''}}
+              </div>
             </div>
-          ` : ''}}
-          <div class="kf-body">
-            <div class="kf-clause">${{esc(f.clause)}}</div>
-            ${{f.motion ? `<div class="kf-motion">↗ ${{esc(f.motion)}}</div>` : ''}}
-            ${{f.z_layers ? `<div class="kf-z">Z: ${{esc(f.z_layers)}}</div>` : ''}}
-            ${{f.props ? `<div class="kf-props">道具: ${{esc(f.props)}}</div>` : ''}}
-            <div class="kf-tags">${{f.dof ? '景深: ' + esc(f.dof) + '<br/>' : ''}}${{f.ip ? 'IP: ' + esc(f.ip) : ''}}</div>
-          </div>
-        </article>
-      `).join('')}}
-    </div>
-  ` : '';
-
-  row.innerHTML = `
-    <div class="scene-head">
-      <div class="scene-left">
-        ${{hookLabel ? `<span class="pill-hook">${{hookLabel}}</span>` : ''}}
-        <span class="pill-id">${{esc(sc.id)}}</span>
-        <span class="pill-type ${{tm.cls}}">${{tm.label}}</span>
-        <span class="scene-name">${{esc(sc.title)}}</span>
-        <span class="scene-time">${{esc(sc.time)}}</span>
-        <span class="pill-ok">${{esc(sc.camera_continuity || tm.cam)}}</span>
-        ${{sc.sightline ? `<span class="pill-ok">${{esc(sc.sightline)}}</span>` : ''}}
+          `;
+        }}).join('')}}
       </div>
-      <span class="trans-badge">跨幕出口: ${{esc(sc.transition_out)}}</span>
-    </div>
-    ${{sc.summary ? `<div class="scene-sub">${{esc(sc.summary)}}</div>` : ''}}
-    ${{scriptHtml}}
-    ${{assetsHtml}}
-    ${{blueprintHtml}}
-    ${{kfHtml}}
-  `;
-  root.appendChild(row);
-}});
+    `;
+  }}
+  document.getElementById('drBody').innerHTML = body;
+  document.getElementById('drawerBg').classList.add('open');
+  document.getElementById('inspectorDrawer').classList.add('open');
+}}
+function closeDrawer() {{
+  document.getElementById('drawerBg').classList.remove('open');
+  document.getElementById('inspectorDrawer').classList.remove('open');
+}}
+
+function switchView(viewId, btn) {{
+  document.querySelectorAll('.nav-pills button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+  const target = document.getElementById('view-' + viewId);
+  if (target) target.classList.add('active');
+}}
 
 function setFilter(f, btn) {{
-  document.querySelectorAll('.sb-btn[data-filter]').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.f-chip[data-filter]').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  document.querySelectorAll('.scene-row').forEach(r => {{
+  document.querySelectorAll('.scene-card').forEach(r => {{
     const st = r.dataset.sceneType || '';
     const match = f === 'all'
       || (f === '3d' && (st === '3d_plan' || st === '3d_rendered'))
@@ -932,17 +1074,20 @@ function setFilter(f, btn) {{
     r.classList.toggle('hidden-by-filter', !match);
   }});
 }}
+
 function togglePhone() {{
   const wrap = document.getElementById('sbWrap');
   const active = wrap.classList.toggle('phone-mode');
   document.getElementById('btnPhone').classList.toggle('active', active);
 }}
+
 function copyPrompt(id, btn) {{
-  const txt = document.getElementById(id).textContent;
-  if (navigator.clipboard) navigator.clipboard.writeText(txt);
-  btn.textContent = '✅ 已复制';
-  setTimeout(() => {{ btn.textContent = '📋 复制提示词'; }}, 1500);
+  const el = document.getElementById(id);
+  if (el && navigator.clipboard) navigator.clipboard.writeText(el.textContent);
+  btn.textContent = '已复制 ✓';
+  setTimeout(() => {{ btn.textContent = '复制提示词'; }}, 1400);
 }}
+
 function openRawModal(meta, clause, motion, img, detail) {{
   const imgEl = document.getElementById('mImg');
   imgEl.style.display = img ? 'block' : 'none';
@@ -963,7 +1108,7 @@ function openPropModal(idx) {{
 }}
 function openSceneAssetModal(si, ai) {{
   const sc = SCENES[si], a = sc.assets[ai];
-  const sm = ASSET_STATUS_META[a.status] || ASSET_STATUS_META.to_generate;
+  const sm = STATUS_META[a.status] || STATUS_META.to_generate;
   openRawModal(`${{sc.id}} · ${{sm.label}} · ${{a.kind}}`, a.name, a.path || '', a.img, a.note || '');
 }}
 function openRefPlateModal(si) {{
@@ -971,7 +1116,7 @@ function openRefPlateModal(si) {{
   openRawModal(
     `${{sc.id}} · AI 首帧垫图 (16:9)`,
     v.ref_frame_path_display || 'AI First-Frame Conditioning Plate',
-    v.style_lock || 'IP 手绘赛璐璐画风锁定',
+    v.style_lock || '',
     v.ref_frame_img_uri || '',
     v.flow_prompt || ''
   );
@@ -980,13 +1125,16 @@ function openModal(si, fi) {{
   const sc = SCENES[si], f = sc.frames[fi];
   openRawModal(
     `${{sc.id}} · ${{f.id}} (${{f.t}})${{f.shot_size ? ' · ' + f.shot_size : ''}}`,
-    `逗号口播：「${{f.clause}}」`,
-    `动效 / 运镜：${{f.motion}}   |   跨幕出口：${{sc.transition_out}}`,
+    `「${{f.clause}}」`,
+    `${{f.motion}}   |   ${{sc.transition_out}}`,
     f.img,
-    `${{f.z_layers ? 'Z层级：' + f.z_layers + '   ·   ' : ''}}${{f.props ? '视觉道具：' + f.props + '   ·   ' : ''}}${{f.dof ? '景深：' + f.dof : ''}}   ${{f.ip ? '·   IP：' + f.ip : ''}}`
+    `${{f.z_layers ? 'Z层级：' + f.z_layers + '   ·   ' : ''}}${{f.props ? '道具：' + f.props + '   ·   ' : ''}}${{f.dof ? '景深：' + f.dof : ''}}   ${{f.ip ? '·   IP：' + f.ip : ''}}`
   );
 }}
 function closeModal() {{ document.getElementById('modalBg').classList.remove('open'); }}
+document.addEventListener('keydown', (e) => {{
+  if (e.key === 'Escape') {{ closeModal(); closeDrawer(); }}
+}});
 </script>
 </body>
 </html>
@@ -994,10 +1142,10 @@ function closeModal() {{ document.getElementById('modalBg').classList.remove('op
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Build Visual-First full-screen browser storyboard HTML (v6.1.0).")
+    ap = argparse.ArgumentParser(description="Build Minimal Obsidian Glass Director Storyboard HTML (v7.0.0).")
     ap.add_argument("--spec", required=True, help="JSON manifest describing Step 1 blueprint or Step 2 real visuals")
     ap.add_argument("--out", required=True, help="Output self-contained HTML path")
-    ap.add_argument("--thumb-w", type=int, default=840, help="Thumbnail width px (default 840 for crisp full-screen browser view)")
+    ap.add_argument("--thumb-w", type=int, default=840, help="Thumbnail width px (default 840)")
     ap.add_argument("--open", action="store_true", help="Open generated storyboard HTML in default macOS browser immediately")
     args = ap.parse_args()
 

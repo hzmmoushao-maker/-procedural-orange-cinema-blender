@@ -92,6 +92,7 @@
 
     var wrap = document.createElement('div');
     wrap.className = 'stage-ip-host';
+    if (wrap.dataset) wrap.dataset.stageIp = '1';
     var heightPx = opts.heightPx || 780;
     Object.assign(wrap.style, {
       position: 'absolute',
@@ -153,10 +154,11 @@
         anchor: opts.anchor || 'bottom-center',
         dofScale: opts.dofScale != null ? opts.dofScale : 1.0,
         depthDim: opts.depthDim !== false,
+        isIP: true,
       });
     }
 
-    return {
+    var ctrl = {
       wrap: wrap,
       inner: inner,
       bodyImg: bodyImg,
@@ -172,6 +174,9 @@
       camera: opts.camera || null,
       layer: spatialLayer,
     };
+    root.__STAGE_IPS__ = root.__STAGE_IPS__ || [];
+    root.__STAGE_IPS__.push(ctrl);
+    return ctrl;
   }
 
   function setIPState(ctrl, t, state) {

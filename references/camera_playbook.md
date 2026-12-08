@@ -1,27 +1,26 @@
-# True Film Cinematography (3D + 2.5D), Mandatory 3D Hook & Same-Color Continuity Playbook (`v6.1.0`)
+# True Film Cinematography (3D Auto-Framing + 2.5D Spatial Z-Dive), Mandatory 3D Hook & Dynamic AI Camera Playbook (`v7.0.0`)
 
-You are **shooting a high-retention, film-grade 4-scene visual cinema piece**, NOT flipping flat PowerPoint slides!
-**STRICTLY BANNED**:
-- **Flat 2D `0–10s` Opening Hooks**: `SCENE 01` (`0–10s`, `is_hook: true`) MUST ALWAYS be a **High-Tension Blender 3D Cinema Scene** with immediate `0.0s` kinetic camera motion (whip push-in, low-angle crane surge, rapid orbit, or Vertigo dolly-zoom) + dramatic physical spatial depth!
-- **Same-color PPT page-swaps or whip-jumps**: Two consecutive beats in the SAME color family (`2d_noir` -> `2d_noir`, or `2d_paper` -> `2d_paper`) MUST share ONE `CinemaCamera25D` continuous space — NEVER hard-cut or whip-swap between disconnected black/white screens!
-- **Static `1.0x` overview framing where everything dumps on screen at once**: Always vary **Shot Sizes (`WIDE → MEDIUM → MEDIUM_CLOSE → CLOSEUP`)** via **`cam.addFocusZoom()`** so the lens pushes tight onto whatever the narrator is stressing right now!
-- **Dead/static opening (`0.0–2.0s` motionless)** or weak `0–10s` hook sequences (auto-blocked by `audit_voxel_cinema.py` `opening_hook_impact`!).
-- **Blocked center-frame 3D sightlines** (auto-caught by `CinemaDirectorRig.bake(..., audit_sightlines=True, strict_sightlines=True)`!).
+You are **shooting a high-retention, film-grade 4-scene visual cinema piece**, NOT flipping flat horizontal PowerPoint slides!
+**HARD-BLOCKED BY AUTOMATED COMPILER/AUDITOR GATES**:
+- **Blind 3D coordinate guessing that clips/drops hero objects off-screen**: ALWAYS use **`rig.add_frame_subject(...)`** / **`rig.add_follow_object(...)`** and pass **`rig.bake(..., strict_sightlines=True, strict_framing=True)`** (`[SIGHTLINE_PASS]` + `[FRAMING_PASS]`!).
+- **1D Horizontal 2.5D Conveyor Pans (`x += 2100, y = 540, zoom = 1.05, focusZ = 0`)**: Hard-rejected by **`scripts/audit_stage_25d.py`**! Mix **`addZCorridorDive`**, **`addOcclusionWipe`**, **`addShotSizePunch`** (`WIDE 0.80x ↔ CLOSEUP 1.65x ↔ EXTREME_CLOSE 2.02x`), **`addCraneVertical`**, **`addDiagonalArc`**, and **`addRackFocusBeat`** (`|ΔfocusZ| >= 120`)!
+- **Static/Locked-Off Flow AI Video Prompts**: Banned (`static camera`, `locked-off`, `freezes mid-step`, `subtle slow push-in` auto-flagged in storyboard!). Every Omni 1.2 Flash I2V prompt MUST choreograph bold dynamic camera motion (FPV swoop, low-angle crane surge, rapid tracking whip, dolly-orbit w/ foreground parallax occlusion) + shot-size change + exit momentum!
+- **IP-Masked Static Frames & Premature Text Spoilers**: Hard-rejected by **`audit_stage_25d.py`** (pre-render, hides IP + subtitles!) AND **`audit_voxel_cinema.py`** (post-render Dual-Channel IP-Masked 2.0s freeze + 3.0s structural stagnation!).
+- **Flat 2D `0–10s` Opening Hooks**: `SCENE 01` (`0–10s`, `is_hook: true`) MUST ALWAYS be a **High-Tension Blender 3D Cinema Scene** moving immediately at `t = 0.0s`!
 
 ---
 
-## 0. The Mandatory 3D Hook, Same-Color Continuity & Disney-12 Motion Constitution (`v6.1.0`)
+## 0. The Hard-Gated Spatial Cinematography Constitution (`v7.0.0`)
 
-1. **Mandatory High-Tension 3D `0–10s` Opening Hook (`SCENE 01`, `is_hook: true`)**:
-   - Frame 1 (`t = 0.0s`) opens INSIDE a bold Blender 3D cinema world ALREADY in kinetic motion (`opening_hook_impact` verified — zero frozen `0–2s` open, never a flat 2D black/white intro card!).
-2. **Same-Color Continuity vs Cross-Scene Transitions**:
-   - **Within ONE Color Family (`Paper` OR `Noir`)**: Use ONE `CinemaCamera25D` continuous canvas — glide, push tight onto current detail (`addFocusZoom(..., { shotSize: 'CLOSEUP' })`), rack focus across Z layers (`addRackFocus`), zoom through (`addZoomThrough`), or parallax-track (`addParallaxGlide`)!
-   - **Across Color Families or Dimensions (`Paper ↔ Noir ↔ 3D ↔ Video`)**: Use high-tension designed transitions (`mask_wipe_transition`, `morph_zoom_transition`, `optical_whip_bridge`, Match Cut) paired with `0.15–0.30s` **J-cut / L-cut** audio breath!
-3. **2.5D Disney-12 Motion Craft + Velocity Shutter Motion Blur (`engine/camera_25d.js` + `engine/kinetic_type.js`)**:
-   - **`motionBlur: true`** (default ON in `CinemaCamera25D`) measures instantaneous camera velocity `(vx, vy, vZoom)` and applies parallax-scaled shutter blur during brisk whips/pushes automatically!
-   - Use **`anticipation_burst`** / **`KineticType.applyAnticipationPop()`** (wind-up squash before launch + overshoot settle) and **`applyFollowThroughGroup()`** (secondary badges/captions/props trail parent motion by 50–90ms — Overlapping Action!).
-4. **Zero-Occlusion 3D Sightline Raycast (`audit_sightlines=True`) + Exact Clause-Action Lock (`±0.15s`) + Comma Pacing (`0.8–2.2s`)**:
-   - Every 3D Blender script passes `strict_sightlines=True` with `0` blocked rays (with `motion_blur_position="START"` preventing Frame-1 sequence shutter misses!).
+1. **Mandatory High-Tension 3D `0–10s` Opening Hook + Bounding-Box Framing (`SCENE 01`, `is_hook: true`)**:
+   - Frame 1 (`t = 0.0s`) opens INSIDE a bold Blender 3D world ALREADY in kinetic motion; EVERY hero station and moving prop is locked via `add_frame_subject()` / `add_follow_object()` and verified by `audit_subject_framing(strict=True)`!
+2. **Same-Color 2.5D Continuity (Spatial 3D Canvas, NEVER 1D X-Conveyor!) vs Cross-Scene Transitions**:
+   - **Within ONE Color Family (`Paper` OR `Noir`)**: Compose across X, Y, AND Z using `addZCorridorDive`, `addOcclusionWipe`, `addShotSizePunch`, `addCraneVertical`, `addDiagonalArc`, and `addRackFocusBeat` — passing `scripts/audit_stage_25d.py` 5/5 BEFORE rendering!
+   - **Across Color Families or Dimensions (`Paper ↔ Noir ↔ 3D ↔ Video`)**: Use designed transitions (`mask_wipe_transition`, `morph_zoom_transition`, `optical_whip_bridge`, `addOcclusionWipe`, Match Cut) paired with `0.15–0.30s` **J-cut / L-cut** audio breath!
+3. **2.5D Disney-12 Motion Craft + Word-Locked Zero-Spoiler Timing (`word_sync.js` + `kinetic_type.js`)**:
+   - Keep `motionBlur: true` enabled on `CinemaCamera25D`; bind every reveal to `WordSync.start()` + `applyAnticipationPop()` / `applyFollowThroughGroup()` / `applyMaskSlide()` / `applyPopStamp()` / `applyOdometer()` (strictly `visibility: hidden` before spoken cue!).
+4. **Zero-Occlusion 3D Sightlines (`audit_sightlines=True`) + Exact Frustum Framing (`audit_framing=True`) + Comma Pacing (`0.8–2.2s`)**:
+   - Every 3D Blender script passes `strict_sightlines=True` (`0` blocked rays) AND `strict_framing=True` (`0` clipped/subtitle-buried heroes), with `motion_blur_position="START"`.
 
 ---
 

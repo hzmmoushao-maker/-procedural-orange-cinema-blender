@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Ruthless Technical QA Verifier & Promoter for procedural-orange-cinema-blender (v5.1.0).
+"""Ruthless Technical QA Verifier & Promoter for procedural-orange-cinema-blender (v7.0.0).
 
-NO MORE FAKE 10/10 PASSES! Directly catches and BLOCKS all 6 cinema failure modes:
+NO MORE FAKE 10/10 PASSES! Directly catches and BLOCKS all 7 cinema failure modes:
   1. `no_void_collapse`: Blocks collapsed floating LEGO slabs exposing blank uniform void borders.
   2. `color_harmony_discipline`: Blocks garish rainbow clutter AND red/orange + cyan/blue dual-RGB clashes.
   3. `opening_hook_impact`: Blocks dead/static first 2.0s openings & sluggish 0-10s hook sequences!
   4. `kinetic_whip_cadence`: Verifies TRUE 30fps fluidity (even in 480p draft!) AND crisp cinema speed-graph contrast.
-  5. `no_static_stalls` & `no_dead_frames`: Blocks any >= 1.8s visual freeze / flat 2D PPT hold.
+  5. `no_static_stalls` (DUAL-CHANNEL IP-MASKED v7.0.0!) & `no_dead_frames`: Blocks BOTH full-frame freezes (>=1.8s)
+     AND IP-masked / subtitle-masked core-stage freezes (>=2.0s where only the corner IP talks/swaps poses over a dead canvas!).
   6. `transition_easing_craft`, `no_aimless_pingpong`, `no_highlight_clip`, `audio_master`.
 """
 
@@ -159,7 +160,11 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
     p90_motion = float(np.percentile(maes, 90)) if maes else 0.0
     speed_dynamic_ratio = p90_motion / max(0.5, p25_motion)
 
-    # Static stall / flat PPT slide detector (>= 1.8s with minimal camera/spatial shift — comma-paced!)
+    # Static stall / flat PPT slide detector — DUAL-CHANNEL v7.0.0:
+    #   Channel A: Full-frame stall (>= 1.8s)
+    #   Channel B: Core-Stage IP-Masked & Subtitle-Masked stall (>= 2.0s)!
+    #     Masks out bottom subtitle strip (y >= 146) AND right/left IP bays so an IP talking or
+    #     swapping poses over a frozen background (e.g. a motionless certificate/card) CANNOT cheat QA!
     stall_spans = []
     win_n = max(4, int(round(1.8 / step_s)))
     i = 0
@@ -168,10 +173,83 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
         corr = float(np.corrcoef(g0.ravel(), g1.ravel())[0, 1]) if np.std(g0) > 1 and np.std(g1) > 1 else 1.0
         span_mae = float(np.mean(np.abs(g1 - g0)))
         if corr > 0.962 and span_mae < 7.0:
-            stall_spans.append({"start_s": round(times[i], 2), "end_s": round(times[i + win_n], 2), "corr": round(corr, 3)})
+            stall_spans.append({"start_s": round(times[i], 2), "end_s": round(times[i + win_n], 2), "corr": round(corr, 3), "channel": "full"})
             i += win_n
         else:
             i += 2
+
+    core_stall_spans = []
+    win_core = max(5, int(round(2.0 / step_s)))
+    win_struct = max(8, int(round(3.0 / step_s)))
+    slices = [
+        ("left_stage_ip_masked", (slice(14, 146), slice(14, 214))),
+        ("right_stage_ip_masked", (slice(14, 146), slice(106, 306))),
+    ]
+    # Channel B1: Hard frozen Core Stage ROI >= 2.0s (IP & subtitle masked)
+    i = 0
+    while i + win_core < len(grays):
+        g0, gm, g1 = grays[i], grays[i + win_core // 2], grays[i + win_core]
+        hit_roi = None
+        for rname, sl in slices:
+            a_roi, m_roi_img, b_roi = g0[sl], gm[sl], g1[sl]
+            if np.std(a_roi) > 5.0 and np.std(b_roi) > 5.0 and np.std(m_roi_img) > 5.0:
+                c_end = float(np.corrcoef(a_roi.ravel(), b_roi.ravel())[0, 1])
+                c_mid = float(np.corrcoef(a_roi.ravel(), m_roi_img.ravel())[0, 1])
+                m_end = float(np.mean(np.abs(b_roi - a_roi)))
+                m_mid = float(np.mean(np.abs(m_roi_img - a_roi)))
+                if c_end > 0.970 and c_mid > 0.970 and m_end < 5.0 and m_mid < 4.5:
+                    step_maes = [float(np.mean(np.abs(grays[k + 1][sl] - grays[k][sl]))) for k in range(i, i + win_core)]
+                    med_step = float(np.median(step_maes))
+                    if med_step < 1.8:
+                        hit_roi = (rname, c_end, m_end, med_step)
+                        break
+        if hit_roi is not None:
+            core_stall_spans.append({
+                "start_s": round(times[i], 2),
+                "end_s": round(times[i + win_core], 2),
+                "corr": round(hit_roi[1], 3),
+                "mae": round(hit_roi[2], 2),
+                "med_step": round(hit_roi[3], 2),
+                "channel": hit_roi[0],
+            })
+            i += win_core
+        else:
+            i += 2
+
+    # Channel B2: Low-frequency (24x16) Structural Stagnation >= 3.0s on IP-masked Core Stage ROI!
+    # Defeats "fake 5% micro-drift / subtle Ken-Burns cheat over an unchanged static slide"!
+    if len(grays) > win_struct:
+        tiny_rois = {
+            rname: [cv2.resize(g[sl], (24, 16), interpolation=cv2.INTER_AREA) for g in grays]
+            for rname, sl in slices
+        }
+        i = 0
+        while i + win_struct < len(grays):
+            hit_struct = None
+            for rname, tlist in tiny_rois.items():
+                ta, tm, tb = tlist[i], tlist[i + win_struct // 2], tlist[i + win_struct]
+                if np.std(ta) > 5.0 and np.std(tm) > 5.0 and np.std(tb) > 5.0:
+                    ce = float(np.corrcoef(ta.ravel(), tb.ravel())[0, 1])
+                    cm = float(np.corrcoef(ta.ravel(), tm.ravel())[0, 1])
+                    me = float(np.mean(np.abs(tb - ta)))
+                    if ce > 0.945 and cm > 0.955 and me < 15.0:
+                        # Also verify intermediate step motion isn't rapid periodic travel
+                        sl = dict(slices)[rname]
+                        step_maes = [float(np.mean(np.abs(grays[k + 1][sl] - grays[k][sl]))) for k in range(i, i + win_struct)]
+                        if float(np.median(step_maes)) < 8.0:
+                            hit_struct = (rname + "_structural_3s", ce, me)
+                            break
+            if hit_struct is not None:
+                core_stall_spans.append({
+                    "start_s": round(times[i], 2),
+                    "end_s": round(times[i + win_struct], 2),
+                    "corr": round(hit_struct[1], 3),
+                    "mae": round(hit_struct[2], 2),
+                    "channel": hit_struct[0],
+                })
+                i += win_struct
+            else:
+                i += 4
 
     # Transition & easing craft + kinetic whip bursts
     raw_cuts = 0
@@ -249,7 +327,7 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
         {"name": "no_black_flashes", "pass": black_flashes == 0, "detail": f"{black_flashes} dark flash frames"},
         {"name": "opening_hook_impact", "pass": hook_ok, "detail": f"0-2s mean={hook2_mean:.2f} (>=1.6), max={hook2_max:.2f} (>=3.2), frozen={hook2_frozen_pct:.1f}% (<=25%); 0-10s p85={hook10_p85:.2f} (>=4.2), stalls={hook10_stalls}"},
         {"name": "no_dead_frames", "pass": frozen_pct <= 16.0 and hold_drift >= 0.45, "detail": f"frozen={frozen_pct:.1f}%, drift={hold_drift:.2f}"},
-        {"name": "no_static_stalls", "pass": len(stall_spans) == 0, "detail": f"{len(stall_spans)} static stalls >=1.8s"},
+        {"name": "no_static_stalls", "pass": len(stall_spans) == 0 and len(core_stall_spans) == 0, "detail": f"{len(stall_spans)} full stalls >=1.8s, {len(core_stall_spans)} IP-masked core-stage stalls >=2.0s" + (f" (sample: {(stall_spans + core_stall_spans)[:3]})" if (stall_spans or core_stall_spans) else "")},
         {"name": "cinema_easing_dynamics", "pass": p90_motion >= 5.5 and speed_dynamic_ratio >= 1.55, "detail": f"p25_mae={p25_motion:.2f}, p90_mae={p90_motion:.2f} (>=5.5), speed_ratio={speed_dynamic_ratio:.2f}x (>=1.55x)"},
         {"name": "transition_easing_craft", "pass": hard_cut_ratio <= 0.40, "detail": f"raw_cuts={raw_cuts}, ramped={ramped}, ratio={hard_cut_ratio:.3f}"},
         {"name": "no_aimless_pingpong", "pass": len(pingpong_spans) == 0, "detail": f"{len(pingpong_spans)} aimless >=3-rev wobble spans"},
@@ -273,9 +351,9 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
 def run_self_test():
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
-        good_p, frz_p, rainbow_p, dual_rgb_p, void_p, dead_hook_p = (
+        good_p, frz_p, rainbow_p, dual_rgb_p, void_p, dead_hook_p, ip_stall_p = (
             td / "good.mp4", td / "frz.mp4", td / "rainbow.mp4",
-            td / "dual_rgb.mp4", td / "void.mp4", td / "dead_hook.mp4",
+            td / "dual_rgb.mp4", td / "void.mp4", td / "dead_hook.mp4", td / "ip_stall.mp4",
         )
 
         def mk(out_p, mode, n=90):
@@ -308,6 +386,18 @@ def run_self_test():
                         col = (108, 98, 88) if ((gx // 70) % 2 == 0) else (76, 68, 60)
                         cv2.rectangle(img, (x, 0), (x + 48, 480), col, -1)
                         cv2.rectangle(img, (x + 8, 90), (x + 36, 150), (30, 85, 220), -1)
+                elif mode == "ip_stall":
+                    # Frozen voucher/card on left-center stage while corner IP & bottom subtitle bounce wildly!
+                    img = np.full((480, 854, 3), (24, 26, 32), dtype=np.uint8)
+                    # Static left-center hero voucher (ZERO camera or stage motion!)
+                    cv2.rectangle(img, (80, 90), (490, 355), (240, 240, 238), -1)
+                    cv2.rectangle(img, (110, 140), (460, 210), (22, 24, 28), -1)
+                    cv2.circle(img, (430, 305), 36, (20, 81, 242), -1)
+                    # Wildly moving right-bay IP + flashing subtitle bar trying to cheat global MAE!
+                    ip_y = 180 + int(35 * math.sin(f * 0.45))
+                    cv2.rectangle(img, (610, ip_y), (820, 470), (235, 235, 235) if (f // 6) % 2 == 0 else (180, 190, 210), -1)
+                    cv2.rectangle(img, (210, 418), (644, 466), (12, 14, 18), -1)
+                    cv2.rectangle(img, (230 + (f * 9) % 240, 432), (350 + (f * 9) % 240, 452), (240, 240, 240), -1)
                 else:
                     # World-filled architectural neutral + kinetic opening push-in -> brisk mid whip -> silky settle!
                     img = np.full((480, 854, 3), (48, 42, 38), dtype=np.uint8)
@@ -325,6 +415,7 @@ def run_self_test():
 
         mk(good_p, "good", 90); mk(frz_p, "frozen", 90); mk(rainbow_p, "rainbow", 90)
         mk(dual_rgb_p, "dual_rgb", 90); mk(void_p, "void", 90); mk(dead_hook_p, "dead_hook", 120)
+        mk(ip_stall_p, "ip_stall", 90)
         r_good = analyze_video(good_p, "draft")
         assert r_good["all_pass"], f"good clip should PASS: {r_good}"
         assert not analyze_video(frz_p, "draft")["all_pass"], "frozen clip should FAIL"
@@ -336,7 +427,9 @@ def run_self_test():
         assert not next(c for c in r_vd["checks"] if c["name"] == "no_void_collapse")["pass"], "floating slab void clip should FAIL no_void_collapse"
         r_dh = analyze_video(dead_hook_p, "draft")
         assert not next(c for c in r_dh["checks"] if c["name"] == "opening_hook_impact")["pass"], "dead 0-2s opening clip should FAIL opening_hook_impact"
-        print("AUDIT_V2_SELF_TEST: PASS (6/6 verified: good=PASS, frozen=FAIL, rainbow=FAIL, dual_rgb=FAIL, void_collapse=FAIL, dead_hook=FAIL)")
+        r_ip = analyze_video(ip_stall_p, "draft")
+        assert not next(c for c in r_ip["checks"] if c["name"] == "no_static_stalls")["pass"], f"IP-masked static stage should FAIL no_static_stalls: {r_ip}"
+        print("AUDIT_V2_SELF_TEST: PASS (7/7 verified: good=PASS, frozen=FAIL, rainbow=FAIL, dual_rgb=FAIL, void_collapse=FAIL, dead_hook=FAIL, ip_masked_stall=FAIL)")
 
 
 def main():
