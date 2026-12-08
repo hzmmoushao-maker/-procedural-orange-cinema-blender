@@ -1,8 +1,8 @@
-# 16:9 Editorial Monochrome UI, Anti-Card-Spam & Unified In-DOM IP Constitution (`v5.0.0`)
+# 16:9 Editorial Monochrome UI, 2.5D Virtual Camera & Free Z-Layer IP Constitution (`v5.1.0`)
 
-Single Source of Truth: [`../engine/design_tokens.py`](../engine/design_tokens.py) · [`../engine/kinetic_type.js`](../engine/kinetic_type.js) · [`../engine/stage_ip_bridge.js`](../engine/stage_ip_bridge.js).
+Single Source of Truth: [`../engine/design_tokens.py`](../engine/design_tokens.py) · [`../engine/camera_25d.js`](../engine/camera_25d.js) · [`../engine/kinetic_type.js`](../engine/kinetic_type.js) · [`../engine/stage_ip_bridge.js`](../engine/stage_ip_bridge.js).
 
-> **ANTI-TEMPLATE & ANTI-CARD-SPAM IRON RULE**: This specification locks **surfaces, typography, border weights, kinetic text physics, in-DOM lip-synced IP coupling, and safe zones** — NEVER rigid card-box templates! Boxed `.ed-card` layouts MUST stay **`<= 30%`** of 2.5D beats; **`>= 70%`** MUST use frameless kinetic typography, full-bleed split duels, giant stat takeovers, bare SVG diagrams, or IP-pulled curtains!
+> **ANTI-TEMPLATE & FREE-LAYERING IRON RULE**: This specification locks **surfaces, typography, border weights, `CinemaCamera25D` optical Z-DOF/parallax physics, kinetic text physics, and auto-calibrated lip-sync** — NEVER rigid card-box layouts or hardcoded IP gimmick templates! Boxed `.ed-card` layouts MUST stay **`<= 30%`** of 2.5D beats (`>= 70%` frameless!), and the IP MUST participate freely on the **Z depth axis** as an equal spatial compositional element!
 
 ---
 
@@ -66,21 +66,19 @@ All 2D/2.5D editorial interfaces, 3D-mounted signage cards, overlays, and photog
 
 ---
 
-## 3. Unified In-DOM 2.5D IP + Live 4-State Audio Lip-Sync (`v5.0.0`)
+## 3. Free Z-Layer Spatial IP + Auto-Calibrated Custom-Pose Lip-Sync (`v5.1.0`)
 
-- **MANDATORY 4-State Audio Lip-Sync on EVERY Speaking Shot (人物嘴巴实时跟音动起来!)**:
-  - Extract frame-accurate mouth codes once in Stage 1:
-    `python3 scripts/extract_lipsync.py --audio <vo> --fps 30 --out-json build/lipSync.json --out-browser-js build/lipSync_browser.js`
-  - **3D & Mixed Scenes (Python)**: Pass `lip_sync_path="build/lipSync.json"` into `MultiPoseIPHost(custom_dir, target_height_1080=680, fallback_default=True, lip_sync_path=...)` — composites `assets/default_ip/mouths/mouth_{closed,small,open,wide_o}.png` using calibrated `mouthAnchor` entries in `manifest.json` (`v2.0.0`) BEFORE horizontal flipping!
-  - **Pure 2D / 2.5D HTML Stages (In-DOM Unified Engine — ZERO Split-Brain Post-Paste!)**:
-    - **NEVER** render a 2.5D stage without IP and slap PNGs on top in Python afterward!
-    - ALWAYS load `lipSync_browser.js` + `engine/stage_ip_bridge.js` directly inside the HTML stage, call `StageIPBridge.mountStageIP(stageEl, {ipDir, heightPx: 780})`, drive coupled physical springs (`ipPushElement`, `ipPullCurtain`, `ipDealPair`, `ipPointHighlight`, `ipImpactRecoil`), and set `ip_baked_in_stage: true` on those cues in Python `compose_film.py`!
-- **Commanding Host Proportions (`SAFE_16X9`) — NEVER a Timid `35%` Corner Sticker!**:
-  - **3D & Mixed Scenes (`ip_bay_left` / `ip_bay_right`, `520×720`)**: Default IP height = **`58–68%` of 1080p height (`630–735px`, `target_height_1080=680`)** with natural inward pointing (`pose_point`) and pre-planned 3D breathing space.
-  - **Pure 2D / 2.5D Stages (`ip_stage_half_left` / `ip_stage_half_right` / `ip_stage_center`, `880×840`)**: Scale IP up to **`68–80%` of 1080p height (`740–860px`)** with true DOM `z-index` layering behind/in-front-of `.ed-curtain-panel`, `.ed-bare-stage` headlines, and `.ed-split-duel` seams!
-  - **Mobile-Clear Centered Subtitle Zone (`subtitle_zone`, `x: 200..1720, y: 932..1054`)**: Bold `56px` high-contrast translucent pill sitting cleanly centered near the bottom edge (just in front of the IP's lower torso hem).
-- **Built-In IP Library + Mandatory Dynamic Custom Pose Thinking**: Start from the built-in 11-pose illustrated white-hair host in `assets/default_ip/` (`manifest.json` v2.0.0; NEVER draw crude Python/PIL/SVG geometric faces!). For EVERY new script, audit key beats and optionally generate `1–4` topic-interactive poses as ONE `2×2` chroma-green sheet anchored to `front.png` + `point_up_eureka.png` -> `scripts/key_ip_poses.py` -> `<project>/assets/ip_custom/` (`MultiPoseIPHost(custom_dir, fallback_default=True)`).
-- **Top Frameless Tag Zone**: `y: 42..130` (`left x: 72..692` or `right x: 1228..1848`) — sculpted `50px` `Cochin Italic` + `46px` `HouZunSongTi`. Keep `backdrop_veil=False` on pure 2.5D stages and **`backdrop_veil=True`** over textured 3D Blender scenes!
+- **IP IS A FREE SPATIAL ELEMENT — NEVER A HARDCODED TOP-LAYER STICKER OR FIXED TEMPLATE!**
+  - In **2D / 2.5D stages**, ALWAYS mount the IP inside **`CinemaCamera25D`** (`engine/camera_25d.js`) via `StageIPBridge.mountStageIP(stageEl, { camera, ipDir, customDir, heightPx: 780, z: 0 })` and mark those cues **`ip_baked_in_stage: true`** in Python!
+  - Because `CinemaCamera25D` derives `zIndex = 1000 + z`, optical `blur(|z - focusZ|)`, and perspective parallax from `z`, **freely compose depth hierarchy per beat without hardcoding any fixed trick**:
+    - Enlarge the IP at midground `z = 0` with monumental `220–320px` headline typography placed behind it (`z = -120`) so the IP silhouette cleanly half-occludes the type (editorial magazine depth!);
+    - Sweep blurred foreground framing elements or keywords (`z = +160`) across in front of the IP;
+    - Rack optical focus (`focusZ`) smoothly between foreground graphic -> IP -> giant background stat/diagram, with all layers shearing in real parallax!
+- **MANDATORY PER-SCRIPT CUSTOM `2×2` POSES + AUTOMATIC 4-STATE LIP-SYNC CALIBRATION**:
+  - In Stage 1, generate **ONE `2×2` chroma-green (`#00FF00`) sheet of 4 bespoke poses/expressions** tailored to the script (anchored to `assets/default_ip/front.png` + `point_up_eureka.png`).
+  - Run `python3 scripts/key_ip_poses.py --sheet <sheet.png> --names p1,p2,p3,p4 --out-dir assets/ip_custom` — automatically detects nose-bridge blush & mouth geometry (`<= 2.1%` error), emits **`manifest.json`** (3D Python `MultiPoseIPHost`) + **`manifest_browser.js`** (`window.IP_CUSTOM_MANIFEST` for 2.5D `StageIPBridge`) + **`qa_lipsync.png`** (4-state visual check — inspect via `read_file` and include in Stage 2 Storyboard `custom_ip` strip!).
+  - Run `python3 scripts/extract_lipsync.py --audio <vo> --fps 30 --out-json build/lipSync.json --out-browser-js build/lipSync_browser.js` so EVERY default AND custom speaking pose talks crisply on all frames!
+- **Generous Proportions & Safe Zones**: `58–68%` height (`680px` default) in 3D, `68–85%+` dynamic scale in 2.5D; bold `56px` mobile subtitle in `SAFE_16X9["subtitle_zone"]`; top frameless tag (`backdrop_veil=False` on 2.5D, `backdrop_veil=True` on 3D).
 
 ---
 

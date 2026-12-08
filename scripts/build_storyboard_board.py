@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Stage 2 Static Keyframe Storyboard Board Generator (v5.0.0 — Figma/AE Scene-Row × Keyframe Matrix).
+"""Stage 2 Static Keyframe Storyboard Board Generator (v5.1.0 — Figma/AE Scene-Row × Keyframe Matrix).
 
 Renders a self-contained, interactive HTML storyboard board BEFORE rendering a single second of video:
+  - Dedicated Top Custom IP Cast & 4-State Lip-Sync QA Strip (`custom_ip` poses + `qa_lipsync_image`)
+  - Highlighted `0-10s` Opening Hook Sequence Row (`is_hook: true` — 4-6 dense keyframes from 0.0s!)
   - Horizontal Scene Rows bounded by transitions (covers BOTH 3D Blender `--mode stills` AND 2.5D Chrome keyframes)
   - External Figma artboard label bars ABOVE each thumbnail (zero pixel overlap on artwork)
-  - Exact motion/camera terminology (`snappy_station_whip`, `in-out circ`, `match cut`, `rack focus`, `IP push`)
+  - Exact motion/camera terms + 2.5D Z-Layer & Focal Plane (`z_layers`: fg / mid / bg + IP Z-layer)
   - One-click `390px` Smartphone Legibility Audit toggle + Click-to-Zoom Lightbox inspector
-  - Automatic 3D Sightline Raycast status badge + 2.5D Anti-Card-Spam ratio badge
 
 Usage:
   python3 scripts/build_storyboard_board.py --spec storyboard_spec.json --out build/storyboard_board.html
@@ -21,8 +22,15 @@ from pathlib import Path
 from PIL import Image
 
 
-def encode_thumb(img_path: Path, max_w: int = 560, quality: int = 82) -> str:
-    im = Image.open(img_path).convert("RGB")
+def encode_thumb(img_path: Path, max_w: int = 560, quality: int = 84) -> str:
+    im = Image.open(img_path)
+    if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
+        bg = Image.new("RGB", im.size, (236, 236, 235))
+        im_rgba = im.convert("RGBA")
+        bg.paste(im_rgba, mask=im_rgba.split()[3])
+        im = bg
+    else:
+        im = im.convert("RGB")
     if im.width > max_w:
         th = max(1, int(round(im.height * (max_w / float(im.width)))))
         im = im.resize((max_w, th), Image.Resampling.LANCZOS)
@@ -31,12 +39,43 @@ def encode_thumb(img_path: Path, max_w: int = 560, quality: int = 82) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+def _resolve_img(raw_img: str, base_dir: Path, max_w: int = 560) -> str:
+    if not raw_img:
+        return ""
+    if raw_img.startswith("data:"):
+        return raw_img
+    p = Path(raw_img)
+    if not p.is_absolute():
+        p = base_dir / p
+    return encode_thumb(p, max_w=max_w)
+
+
 def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 560) -> str:
     title = spec.get("title", "Stage 2 · 静态关键帧故事板")
-    subtitle = spec.get("subtitle", "按转场分行 × 逗号关键帧矩阵（点击放大 · 一键切 390px 手机实看）")
     accent_hex = spec.get("accent_hex", "#F25114")
     swatches = spec.get("swatches", ["#ECECEB", "#08090C", "#C8C3B9", accent_hex])
     badges = spec.get("badges", [])
+
+    # Optional bespoke per-script custom IP cast & 4-state lip-sync QA strip
+    custom_ip_raw = spec.get("custom_ip") or None
+    custom_ip_out = None
+    if isinstance(custom_ip_raw, dict):
+        poses_out = []
+        for po in custom_ip_raw.get("poses", []):
+            poses_out.append({
+                "name": po.get("name", "custom_pose"),
+                "use": po.get("use", ""),
+                "mouth": po.get("mouth", "4-state auto-calibrated"),
+                "img": _resolve_img(str(po.get("image", "")), base_dir, max_w=360),
+            })
+        qa_uri = _resolve_img(str(custom_ip_raw.get("qa_lipsync_image", "")), base_dir, max_w=720)
+        if poses_out or qa_uri:
+            custom_ip_out = {
+                "summary": custom_ip_raw.get("summary", "本片按文案新生成的定制 IP 动作与自动 4 态口型校准复核（点击放大）"),
+                "poses": poses_out,
+                "qa_lipsync_img": qa_uri,
+            }
+
     scenes_out = []
     total_kf = 0
 
@@ -44,26 +83,20 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 560) -> str
         frames_out = []
         for fr in sc.get("frames", []):
             total_kf += 1
-            raw_img = str(fr.get("image", ""))
-            if raw_img.startswith("data:"):
-                img_uri = raw_img
-            else:
-                p = Path(raw_img)
-                if not p.is_absolute():
-                    p = base_dir / p
-                img_uri = encode_thumb(p, max_w=thumb_w)
             frames_out.append({
                 "id": fr.get("id", f"KF {total_kf:02d}"),
                 "t": fr.get("t", "00.0s"),
-                "img": img_uri,
+                "img": _resolve_img(str(fr.get("image", "")), base_dir, max_w=thumb_w),
                 "clause": fr.get("clause", ""),
                 "motion": fr.get("motion", ""),
+                "z_layers": fr.get("z_layers", ""),
                 "dof": fr.get("dof", ""),
                 "ip": fr.get("ip", ""),
             })
         scenes_out.append({
             "id": sc.get("id", f"SCENE {len(scenes_out) + 1:02d}"),
             "accent_tag": sc.get("tag", sc.get("kind", "SCENE")),
+            "is_hook": bool(sc.get("is_hook", False)),
             "title": sc.get("title", ""),
             "time": sc.get("time", ""),
             "transition_out": sc.get("transition_out", "8f Optical Whip →"),
@@ -112,11 +145,30 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 560) -> str
     transition: all 0.16s ease;
   }}
   .sb-btn.active {{ background: {accent_hex}; border-color: {accent_hex}; color: #fff; }}
+  .ip-panel {{
+    background: var(--card, #14171f);
+    border: 1px solid color-mix(in srgb, {accent_hex} 35%, var(--border, rgba(255,255,255,0.12)));
+    border-radius: var(--radius, 10px);
+    padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
+  }}
+  .ip-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; align-items: stretch; }}
+  .ip-tile {{
+    background: var(--secondary, #1a1e28); border: 1px solid var(--border, rgba(255,255,255,0.10));
+    border-radius: 7px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
+  }}
+  .ip-tile:hover {{ border-color: {accent_hex}; }}
+  .ip-tile img {{ width: 100%; height: 96px; object-fit: contain; background: #ececeb; display: block; }}
+  .ip-tile .ip-cap {{ padding: 5px 7px; font-size: 10.5px; color: var(--foreground, #eef0f4); }}
+  .ip-tile .ip-cap span {{ display: block; font-family: var(--font-mono, monospace); font-size: 9.5px; color: {accent_hex}; }}
   .scene-row {{
     background: var(--card, #14171f);
     border: 1px solid var(--border, rgba(255,255,255,0.10));
     border-radius: var(--radius, 10px);
     padding: 12px; display: flex; flex-direction: column; gap: 9px;
+  }}
+  .scene-row.hook-row {{
+    border: 1.5px solid {accent_hex};
+    box-shadow: 0 0 0 1px color-mix(in srgb, {accent_hex} 22%, transparent);
   }}
   .scene-head {{
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
@@ -126,6 +178,10 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 560) -> str
   .pill-id {{
     font-family: var(--font-mono, monospace); font-size: 11px; font-weight: 700; padding: 2px 7px;
     border-radius: 5px; background: color-mix(in srgb, {accent_hex} 18%, transparent); color: {accent_hex}; border: 1px solid color-mix(in srgb, {accent_hex} 40%, transparent);
+  }}
+  .pill-hook {{
+    font-family: var(--font-mono, monospace); font-size: 10.5px; font-weight: 700; padding: 2px 7px;
+    border-radius: 5px; background: {accent_hex}; color: #fff;
   }}
   .pill-kind {{
     font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px;
@@ -163,6 +219,7 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 560) -> str
   .kf-body {{ padding: 7px 8px 8px; display: flex; flex-direction: column; gap: 3px; }}
   .kf-clause {{ font-size: 11.5px; font-weight: 650; color: var(--foreground, #f2f4f8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
   .kf-motion {{ font-family: var(--font-mono, monospace); font-size: 10px; color: {accent_hex}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .kf-z {{ font-family: var(--font-mono, monospace); font-size: 9.5px; color: #93c5fd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
   .kf-tags {{ font-size: 10px; color: var(--muted-foreground, #8e96a6); line-height: 1.3; }}
   .modal-bg {{
     display: none; position: fixed; inset: 0; background: rgba(6, 7, 10, 0.86);
@@ -173,7 +230,7 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 560) -> str
     width: 100%; max-width: 680px; background: var(--card, #14171f);
     border: 1px solid {accent_hex}; border-radius: 12px; overflow: hidden;
   }}
-  .modal-box img {{ width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; }}
+  .modal-box img {{ width: 100%; max-height: 440px; display: block; object-fit: contain; background: #0b0d12; }}
   .modal-info {{ padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }}
   .modal-top {{ display: flex; justify-content: space-between; align-items: center; }}
   .modal-close {{
@@ -187,7 +244,7 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 560) -> str
 <div class="sb-wrap" id="sbWrap">
   <div class="sb-header">
     <div class="sb-title-block">
-      <div class="sb-kicker">STAGE 2 · STATIC KEYFRAME STORYBOARD GATE</div>
+      <div class="sb-kicker">STAGE 2 · STATIC KEYFRAME STORYBOARD GATE (v5.1.0)</div>
       <div class="sb-h1">{title}</div>
       <div class="sb-meta">
         <span>{len(scenes_out)} 场景 · {total_kf} 关键帧</span>
@@ -200,6 +257,7 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 560) -> str
       <button class="sb-btn" id="btnPhone" onclick="setMode('phone')">390px 手机实看</button>
     </div>
   </div>
+  <div id="ipRoot"></div>
   <div id="rowsRoot"></div>
 </div>
 <div class="modal-bg" id="modalBg" onclick="if(event.target===this) closeModal()">
@@ -217,15 +275,52 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 560) -> str
   </div>
 </div>
 <script>
+const CUSTOM_IP = {json.dumps(custom_ip_out, ensure_ascii=False)};
 const SCENES = {json.dumps(scenes_out, ensure_ascii=False)};
+
+if (CUSTOM_IP) {{
+  const ipRoot = document.getElementById('ipRoot');
+  const sec = document.createElement('section');
+  sec.className = 'ip-panel';
+  let tiles = (CUSTOM_IP.poses || []).map((p, idx) => `
+    <div class="ip-tile" onclick="openIpModal(${{idx}})">
+      <img src="${{p.img}}" alt="${{p.name}}" />
+      <div class="ip-cap"><b>${{p.name}}</b><span>${{p.mouth}}</span></div>
+    </div>
+  `).join('');
+  if (CUSTOM_IP.qa_lipsync_img) {{
+    tiles += `
+      <div class="ip-tile" onclick="openRawModal('4-STATE LIP-SYNC QA', '定制 IP 自动嘴型校准 4 态复核', 'closed / small / open / wide_o', CUSTOM_IP.qa_lipsync_img)">
+        <img src="${{CUSTOM_IP.qa_lipsync_img}}" alt="lip-sync QA" />
+        <div class="ip-cap"><b>4 态嘴型复核</b><span>点击放大查对位</span></div>
+      </div>
+    `;
+  }}
+  sec.innerHTML = `
+    <div class="scene-head">
+      <div class="scene-left">
+        <span class="pill-id">CUSTOM IP</span>
+        <span class="scene-name">本片专属定制 IP 姿势 & 自动嘴型校准</span>
+      </div>
+      <span class="pill-ok">${{(CUSTOM_IP.poses || []).length}} 个新生成姿势 · 4 态口型就绪</span>
+    </div>
+    <div class="scene-sub">${{CUSTOM_IP.summary || ''}}</div>
+    <div class="ip-grid">${{tiles}}</div>
+  `;
+  ipRoot.appendChild(sec);
+}}
+
 const root = document.getElementById('rowsRoot');
 SCENES.forEach((sc, si) => {{
   const row = document.createElement('section');
-  row.className = 'scene-row';
-  const cols = Math.min(4, Math.max(2, sc.frames.length));
+  row.className = 'scene-row' + (sc.is_hook ? ' hook-row' : '');
+  const cols = sc.is_hook
+    ? Math.min(3, Math.max(2, sc.frames.length >= 5 ? 3 : sc.frames.length))
+    : Math.min(4, Math.max(2, sc.frames.length));
   row.innerHTML = `
     <div class="scene-head">
       <div class="scene-left">
+        ${{sc.is_hook ? '<span class="pill-hook">HOOK 0-10s · 首帧即动</span>' : ''}}
         <span class="pill-id">${{sc.id}}</span>
         <span class="pill-kind">${{sc.accent_tag}}</span>
         <span class="scene-name">${{sc.title}}</span>
@@ -243,6 +338,7 @@ SCENES.forEach((sc, si) => {{
           <div class="kf-body">
             <div class="kf-clause">${{f.clause}}</div>
             <div class="kf-motion">↗ ${{f.motion}}</div>
+            ${{f.z_layers ? `<div class="kf-z">Z: ${{f.z_layers}}</div>` : ''}}
             <div class="kf-tags">${{f.dof ? '景深: ' + f.dof + '<br/>' : ''}}${{f.ip ? 'IP: ' + f.ip : ''}}</div>
           </div>
         </article>
@@ -257,14 +353,27 @@ function setMode(m) {{
   document.getElementById('btnGrid').classList.toggle('active', m === 'grid');
   document.getElementById('btnPhone').classList.toggle('active', m === 'phone');
 }}
+function openRawModal(meta, clause, motion, img, detail) {{
+  document.getElementById('mImg').src = img;
+  document.getElementById('mMeta').textContent = meta;
+  document.getElementById('mClause').textContent = clause;
+  document.getElementById('mMotion').textContent = motion;
+  document.getElementById('mDetail').textContent = detail || '';
+  document.getElementById('modalBg').classList.add('open');
+}}
+function openIpModal(idx) {{
+  const p = CUSTOM_IP.poses[idx];
+  openRawModal('CUSTOM IP POSE', p.name, p.mouth, p.img, p.use || '');
+}}
 function openModal(si, fi) {{
   const sc = SCENES[si], f = sc.frames[fi];
-  document.getElementById('mImg').src = f.img;
-  document.getElementById('mMeta').textContent = `${{sc.id}} · ${{f.id}} (${{f.t}}) · ${{sc.accent_tag}}`;
-  document.getElementById('mClause').textContent = `逗号口播：「${{f.clause}}」`;
-  document.getElementById('mMotion').textContent = `动效 / 运镜：${{f.motion}}   |   本幕出口：${{sc.transition_out}}`;
-  document.getElementById('mDetail').textContent = `${{f.dof ? '空间景深：' + f.dof : ''}}   ${{f.ip ? '·   IP 调度：' + f.ip : ''}}`;
-  document.getElementById('modalBg').classList.add('open');
+  openRawModal(
+    `${{sc.id}} · ${{f.id}} (${{f.t}}) · ${{sc.accent_tag}}`,
+    `逗号口播：「${{f.clause}}」`,
+    `动效 / 运镜：${{f.motion}}   |   本幕出口：${{sc.transition_out}}`,
+    f.img,
+    `${{f.z_layers ? 'Z层级：' + f.z_layers + '   ·   ' : ''}}${{f.dof ? '空间景深：' + f.dof : ''}}   ${{f.ip ? '·   IP 调度：' + f.ip : ''}}`
+  );
 }}
 function closeModal() {{ document.getElementById('modalBg').classList.remove('open'); }}
 </script>
@@ -275,7 +384,7 @@ function closeModal() {{ document.getElementById('modalBg').classList.remove('op
 
 def main():
     ap = argparse.ArgumentParser(description="Build Stage 2 interactive static keyframe storyboard HTML.")
-    ap.add_argument("--spec", required=True, help="JSON manifest describing scenes and keyframe image paths")
+    ap.add_argument("--spec", required=True, help="JSON manifest describing scenes, custom IP, and keyframes")
     ap.add_argument("--out", required=True, help="Output self-contained HTML path")
     ap.add_argument("--thumb-w", type=int, default=560)
     args = ap.parse_args()

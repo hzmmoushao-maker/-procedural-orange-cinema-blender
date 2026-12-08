@@ -1,19 +1,15 @@
 /**
- * Unified 2D/2.5D In-DOM White-Hair IP + Live 4-State Lip-Sync + Causal Stage Interaction Engine (v5.0.0)
+ * Unified 2D/2.5D In-DOM White-Hair IP + Live 4-State Audio Lip-Sync Spatial Element (v5.1.0)
  *
- * SOLVES THE SPLIT-BRAIN "站桩" BUG AT THE ROOT CAUSE:
- *   Instead of blind-pasting a PNG host on top of a pre-rendered 2.5D video in post, mount the IP
- *   DIRECTLY inside the 2.5D HTML stage DOM so IP hands/body, live talking mouth, z-index layers,
- *   curtains, kinetic words, and UI elements share ONE deterministic frame clock and coordinate space!
- *
- * Exports `window.StageIPBridge`:
- *   - mountStageIP(container, opts)        : Mounts calibrated IP + 4-state mouth stack inside stage DOM
- *   - setIPState(ctrl, t, state)           : Updates pose, live lip-sync mouth, scale, x/y, flip, rotation
- *   - ipPushElement(ctrl, targetEl, u, o)  : Coupled spring: IP shifts & physically pushes target element
- *   - ipPullCurtain(ctrl, curtainEl, u, o) : Coupled spring: IP emerges from edge pulling curtain into frame
- *   - ipDealPair(ctrl, leftEl, rightEl, u) : Center-stage IP deals two opposing elements left & right
- *   - ipPointHighlight(ctrl, targetEl, u)  : IP leans in pointing while target pops focus + glow
- *   - ipImpactRecoil(ctrl, impactEl, u, o) : Heavy slam/stamp hits at u=0 while IP recoils in lockstep
+ * ANTI-OVERLAY / FREE Z-LAYER ARCHITECTURE:
+ *   The IP is NO LONGER a hardcoded top-layer widget (`zIndex: 40`) trapped in fixed canned moves!
+ *   Treat the IP as a first-class spatial element inside `CinemaCamera25D` (or any 2.5D stage):
+ *     - Place the IP at ANY `z` depth (`z = 0` midground hero occluding `z = -120` monumental
+ *       headline text behind it; or `z = -40` behind blurred `z = +160` foreground kinetic graphics;
+ *       or racking optical focus seamlessly between IP and background typography!).
+ *     - Automatically merges custom per-script poses & auto-calibrated `mouthAnchor` maps from
+ *       `window.IP_CUSTOM_MANIFEST` (emitted by `scripts/key_ip_poses.py --auto-mouth`) so newly
+ *       generated topic poses talk with live 4-state lip-sync out of the box!
  */
 (function (root) {
   'use strict';
@@ -42,6 +38,13 @@
     var c3 = c1 + 1;
     return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
   }
+  function springTo(u, from, to, overshoot) {
+    return lerp(from, to, overshoot ? easeOutBack(u, overshoot) : easeOutExpo(u));
+  }
+  function dampedRecoil(u, decay) {
+    u = clamp01(u);
+    return Math.sin(clamp01(u / 0.22) * Math.PI * 0.5) * Math.exp(-Math.max(0, u - 0.18) * (decay || 5.2));
+  }
 
   function mouthCodeAtTime(lipSync, t, fps) {
     if (!lipSync) return 0;
@@ -52,25 +55,56 @@
     return arr[idx] || 0;
   }
 
+  function mergeManifestAnchors(baseAnchors, manifestObj, customDir, customPosesOut) {
+    if (!manifestObj) return baseAnchors;
+    var merged = Object.assign({}, baseAnchors);
+    var groups = [manifestObj.base_poses, manifestObj.custom_poses];
+    groups.forEach(function (grp) {
+      if (!grp) return;
+      Object.keys(grp).forEach(function (name) {
+        var cfg = grp[name];
+        if (!cfg) return;
+        if (cfg.mouthAnchor) {
+          merged[name] = Object.assign({}, cfg.mouthAnchor, {
+            mouthEnabled: cfg.mouthEnabled !== false,
+          });
+        } else if (cfg.mouthEnabled === false) {
+          merged[name] = { x: 0.5, y: 0.5, widthRatio: 0.15, rotateDeg: 0, mouthEnabled: false };
+        }
+        if (customDir && customPosesOut && !customPosesOut[name]) {
+          customPosesOut[name] = customDir + '/' + name + '.png';
+        }
+      });
+    });
+    return merged;
+  }
+
   function mountStageIP(container, opts) {
     opts = opts || {};
     var ipDir = String(opts.ipDir || '').replace(/\/+$/, '');
     var customDir = opts.customDir ? String(opts.customDir).replace(/\/+$/, '') : '';
     var mouthDir = String(opts.mouthDir || (ipDir + '/mouths')).replace(/\/+$/, '');
-    var anchors = Object.assign({}, DEFAULT_ANCHORS, opts.anchors || {});
+    var customPoses = Object.assign({}, opts.customPoses || {});
+    var customManifest = opts.customManifest || root.IP_CUSTOM_MANIFEST || null;
+
+    var anchors = mergeManifestAnchors(DEFAULT_ANCHORS, customManifest, customDir, customPoses);
+    if (opts.anchors) anchors = Object.assign({}, anchors, opts.anchors);
 
     var wrap = document.createElement('div');
     wrap.className = 'stage-ip-host';
+    var heightPx = opts.heightPx || 780;
     Object.assign(wrap.style, {
       position: 'absolute',
       left: '0px',
-      bottom: '0px',
-      height: (opts.heightPx || 780) + 'px',
+      bottom: opts.camera ? 'auto' : '0px',
+      height: heightPx + 'px',
       transformOrigin: 'center bottom',
       pointerEvents: 'none',
-      zIndex: String(opts.zIndex != null ? opts.zIndex : 40),
-      willChange: 'transform, opacity',
+      willChange: 'transform, opacity, filter',
     });
+    if (!opts.camera && opts.zIndex != null) {
+      wrap.style.zIndex = String(opts.zIndex);
+    }
 
     var inner = document.createElement('div');
     Object.assign(inner.style, {
@@ -107,6 +141,21 @@
     wrap.appendChild(inner);
     container.appendChild(wrap);
 
+    // Optional native registration as a free Z-depth spatial layer inside CinemaCamera25D!
+    var spatialLayer = null;
+    if (opts.camera && typeof opts.camera.registerLayer === 'function') {
+      spatialLayer = opts.camera.registerLayer(wrap, {
+        x: opts.x != null ? opts.x : 960,
+        y: opts.y != null ? opts.y : 1080,
+        z: opts.z != null ? opts.z : 0,
+        scale: opts.scale != null ? opts.scale : 1.0,
+        rot: opts.rot != null ? opts.rot : 0.0,
+        anchor: opts.anchor || 'bottom-center',
+        dofScale: opts.dofScale != null ? opts.dofScale : 1.0,
+        depthDim: opts.depthDim !== false,
+      });
+    }
+
     return {
       wrap: wrap,
       inner: inner,
@@ -117,9 +166,11 @@
       anchors: anchors,
       lipSync: opts.lipSync || root.LIP_SYNC || null,
       fps: opts.fps || 30,
-      heightPx: opts.heightPx || 780,
+      heightPx: heightPx,
       curPose: '',
-      customPoses: opts.customPoses || {},
+      customPoses: customPoses,
+      camera: opts.camera || null,
+      layer: spatialLayer,
     };
   }
 
@@ -132,21 +183,37 @@
       ctrl.curPose = pose;
     }
 
-    var x = state.x != null ? state.x : 80;
-    var y = state.y != null ? state.y : 0; // offset from bottom (+ moves down, - moves up)
-    var sc = state.scale != null ? state.scale : 1.0;
-    var rot = state.rot != null ? state.rot : 0.0;
     var flip = !!state.flip;
-    var opacity = state.opacity != null ? state.opacity : 1.0;
     var breath = state.settleStill ? 0 : Math.sin(t * 2.4) * 1.8;
-
-    ctrl.wrap.style.opacity = String(opacity);
-    if (state.zIndex != null) ctrl.wrap.style.zIndex = String(state.zIndex);
-    ctrl.wrap.style.transform =
-      'translate3d(' + x.toFixed(1) + 'px, ' + (y + breath).toFixed(1) + 'px, 0) ' +
-      'scale(' + sc.toFixed(4) + ') rotate(' + rot.toFixed(2) + 'deg)';
     ctrl.inner.style.transform = flip ? 'scaleX(-1)' : 'none';
 
+    // When mounted inside CinemaCamera25D, update its spatial layer coordinates (x, y, z, scale, rot)!
+    if (ctrl.layer) {
+      if (state.x != null) ctrl.layer.x = state.x;
+      if (state.y != null) ctrl.layer.y = state.y + breath;
+      if (state.z != null) ctrl.layer.z = state.z;
+      if (state.scale != null) ctrl.layer.scale = state.scale;
+      if (state.rot != null) ctrl.layer.rot = state.rot;
+      if (state.opacity != null) ctrl.layer.opacity = state.opacity;
+      if (state.visible != null) ctrl.layer.visible = state.visible;
+    } else {
+      var x = state.x != null ? state.x : 80;
+      var y = state.y != null ? state.y : 0;
+      var sc = state.scale != null ? state.scale : 1.0;
+      var rot = state.rot != null ? state.rot : 0.0;
+      var opacity = state.opacity != null ? state.opacity : 1.0;
+      ctrl.wrap.style.opacity = String(opacity);
+      if (state.zIndex != null) {
+        ctrl.wrap.style.zIndex = String(state.zIndex);
+      } else if (state.z != null) {
+        ctrl.wrap.style.zIndex = String(Math.round(1000 + state.z));
+      }
+      ctrl.wrap.style.transform =
+        'translate3d(' + x.toFixed(1) + 'px, ' + (y + breath).toFixed(1) + 'px, 0) ' +
+        'scale(' + sc.toFixed(4) + ') rotate(' + rot.toFixed(2) + 'deg)';
+    }
+
+    // Live 4-state audio lip-sync mouth update (works identically on default + custom auto-calibrated poses!)
     var anc = ctrl.anchors[pose];
     var mCode = state.mouthCode != null
       ? state.mouthCode
@@ -168,10 +235,11 @@
     });
   }
 
+  // Optional non-prescriptive physical helpers (use freely or compose custom z-layer scenes!)
   function ipPushElement(ctrl, targetEl, u, opts) {
     opts = opts || {};
     var e = easeOutExpo(u);
-    var dir = opts.dir || -1; // -1 = push left, +1 = push right
+    var dir = opts.dir || -1;
     var ipX = lerp(opts.ipX0 != null ? opts.ipX0 : 720, opts.ipX1 != null ? opts.ipX1 : 90, e);
     var ipTilt = Math.sin(clamp01(u) * Math.PI) * (dir * 6.5);
     setIPState(ctrl, opts.t || 0, Object.assign({}, opts.ipState || {}, {
@@ -215,7 +283,6 @@
   function ipDealPair(ctrl, leftEl, rightEl, u, opts) {
     opts = opts || {};
     var e = easeOutBack(u, 1.35);
-    var spread = opts.spreadPx || 520;
     setIPState(ctrl, opts.t || 0, Object.assign({}, opts.ipState || {}, {
       pose: opts.pose || 'shrug_both_hands',
       x: opts.centerX != null ? opts.centerX : 680,
@@ -252,7 +319,7 @@
   function ipImpactRecoil(ctrl, impactEl, u, opts) {
     opts = opts || {};
     var dir = opts.dir || 1;
-    var k = Math.sin(clamp01(u / 0.22) * Math.PI * 0.5) * Math.exp(-Math.max(0, u - 0.18) * 5.2);
+    var k = dampedRecoil(u, 5.2);
     setIPState(ctrl, opts.t || 0, Object.assign({}, opts.ipState || {}, {
       pose: opts.pose || 'shocked_cheeks',
       x: (opts.baseX != null ? opts.baseX : 760) + dir * 56 * k,
@@ -271,6 +338,8 @@
     DEFAULT_ANCHORS: DEFAULT_ANCHORS,
     MOUTH_STATES: MOUTH_STATES,
     mouthCodeAtTime: mouthCodeAtTime,
+    springTo: springTo,
+    dampedRecoil: dampedRecoil,
     mountStageIP: mountStageIP,
     setIPState: setIPState,
     ipPushElement: ipPushElement,

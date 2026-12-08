@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Ruthless Technical QA Verifier & Promoter for procedural-orange-cinema-blender (v2.0.0).
+"""Ruthless Technical QA Verifier & Promoter for procedural-orange-cinema-blender (v5.1.0).
 
-NO MORE FAKE 10/10 PASSES! Directly catches and BLOCKS all 5 cinema failure modes:
+NO MORE FAKE 10/10 PASSES! Directly catches and BLOCKS all 6 cinema failure modes:
   1. `no_void_collapse`: Blocks collapsed floating LEGO slabs exposing blank uniform void borders.
-  2. `color_harmony_discipline`: Blocks garish Fisher-Price rainbow neon clutter (excessive
-     high-saturation pixel area or >= 3 clashing primary neon hue buckets simultaneously).
-  3. `kinetic_whip_cadence`: Verifies TRUE 30fps fluidity (even in 480p draft!) AND crisp
-     AE snap-whip camera bursts (blocks sluggish glacial crawling & static PPT slide decks).
-  4. `no_static_stalls` & `no_dead_frames`: Blocks any >= 2.0s visual freeze / flat 2D PPT hold.
-  5. `transition_easing_craft`, `no_aimless_pingpong`, `no_highlight_clip`, `audio_master`.
+  2. `color_harmony_discipline`: Blocks garish rainbow clutter AND red/orange + cyan/blue dual-RGB clashes.
+  3. `opening_hook_impact`: Blocks dead/static first 2.0s openings & sluggish 0-10s hook sequences!
+  4. `kinetic_whip_cadence`: Verifies TRUE 30fps fluidity (even in 480p draft!) AND crisp cinema speed-graph contrast.
+  5. `no_static_stalls` & `no_dead_frames`: Blocks any >= 1.8s visual freeze / flat 2D PPT hold.
+  6. `transition_easing_craft`, `no_aimless_pingpong`, `no_highlight_clip`, `audio_master`.
 """
 
 import argparse
@@ -223,6 +222,23 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
     audio_m = measure_audio(path) if astream else {"lufs": None, "true_peak_db": None}
     min_h = 460 if tier == "draft" else 1060
 
+    # 4. Opening Hook Impact Gate (v5.1.0): First 0-2s MUST move immediately (zero dead opening!)
+    #    AND full 0-10s hook sequence MUST sustain visual momentum with zero static stalls!
+    hook2_maes = [maes[k] for k in range(len(maes)) if times[k + 1] <= 2.05] or maes
+    hook10_maes = [maes[k] for k in range(len(maes)) if times[k + 1] <= 10.05] or maes
+    hook2_mean = float(np.mean(hook2_maes)) if hook2_maes else 0.0
+    hook2_max = float(np.max(hook2_maes)) if hook2_maes else 0.0
+    hook2_frozen_pct = 100.0 * sum(1 for m in hook2_maes if m < 0.25) / max(1, len(hook2_maes))
+    hook10_p85 = float(np.percentile(hook10_maes, 85)) if hook10_maes else 0.0
+    hook10_stalls = sum(1 for sp in stall_spans if sp["start_s"] < 10.0)
+    hook_ok = (
+        hook2_mean >= 1.6
+        and hook2_max >= 3.2
+        and hook2_frozen_pct <= 25.0
+        and hook10_p85 >= 4.2
+        and hook10_stalls == 0
+    )
+
     checks = [
         {"name": "resolution_tier", "pass": H >= min_h, "detail": f"{W}x{H} (tier={tier}, min_h={min_h})"},
         {"name": "aspect_match", "pass": abs(ar - target_ar) < 0.03, "detail": f"{ar:.4f} vs {aspect}"},
@@ -231,6 +247,7 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
         {"name": "color_harmony_discipline", "pass": high_sat_med <= 22.0 and high_sat_p90 <= 32.0 and rainbow_clash_pct <= 15.0 and dual_rgb_pct <= 12.0, "detail": f"vivid_med={high_sat_med:.1f}% (<=22%), vivid_p90={high_sat_p90:.1f}% (<=32%), rainbow={rainbow_clash_pct:.1f}% (<=15%), dual_rgb={dual_rgb_pct:.1f}% (<=12%)"},
         {"name": "no_highlight_clip", "pass": p95_med <= 248.0 and p95_max <= 254.0, "detail": f"P95 med={p95_med:.1f}, max={p95_max:.1f}"},
         {"name": "no_black_flashes", "pass": black_flashes == 0, "detail": f"{black_flashes} dark flash frames"},
+        {"name": "opening_hook_impact", "pass": hook_ok, "detail": f"0-2s mean={hook2_mean:.2f} (>=1.6), max={hook2_max:.2f} (>=3.2), frozen={hook2_frozen_pct:.1f}% (<=25%); 0-10s p85={hook10_p85:.2f} (>=4.2), stalls={hook10_stalls}"},
         {"name": "no_dead_frames", "pass": frozen_pct <= 16.0 and hold_drift >= 0.45, "detail": f"frozen={frozen_pct:.1f}%, drift={hold_drift:.2f}"},
         {"name": "no_static_stalls", "pass": len(stall_spans) == 0, "detail": f"{len(stall_spans)} static stalls >=1.8s"},
         {"name": "cinema_easing_dynamics", "pass": p90_motion >= 5.5 and speed_dynamic_ratio >= 1.55, "detail": f"p25_mae={p25_motion:.2f}, p90_mae={p90_motion:.2f} (>=5.5), speed_ratio={speed_dynamic_ratio:.2f}x (>=1.55x)"},
@@ -256,8 +273,9 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
 def run_self_test():
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
-        good_p, frz_p, rainbow_p, dual_rgb_p, void_p = (
-            td / "good.mp4", td / "frz.mp4", td / "rainbow.mp4", td / "dual_rgb.mp4", td / "void.mp4",
+        good_p, frz_p, rainbow_p, dual_rgb_p, void_p, dead_hook_p = (
+            td / "good.mp4", td / "frz.mp4", td / "rainbow.mp4",
+            td / "dual_rgb.mp4", td / "void.mp4", td / "dead_hook.mp4",
         )
 
         def mk(out_p, mode, n=90):
@@ -275,19 +293,28 @@ def run_self_test():
                         x0 = (k * 170 + shift) % 854
                         cv2.rectangle(img, (x0, 0), (min(854, x0 + 165), 480), col, -1)
                 elif mode == "dual_rgb":
-                    # Tacky RGB gamer server-rack: dark background + glowing neon orange/red + glowing neon cyan/blue strips
                     img = np.full((480, 854, 3), (28, 22, 18), dtype=np.uint8)
                     shift = (f * 10) % 240
                     for gx in range(-120, 960, 120):
                         x = gx + shift
-                        cv2.rectangle(img, (x, 40), (x + 28, 440), (20, 80, 245), -1)    # Neon red-orange
-                        cv2.rectangle(img, (x + 42, 40), (x + 70, 440), (240, 215, 35), -1)  # Neon electric cyan-blue
+                        cv2.rectangle(img, (x, 40), (x + 28, 440), (20, 80, 245), -1)
+                        cv2.rectangle(img, (x + 42, 40), (x + 70, 440), (240, 215, 35), -1)
+                elif mode == "dead_hook":
+                    # First 2.0s (60 frames) completely frozen, then active motion 2.0-4.0s!
+                    img = np.full((480, 854, 3), (48, 42, 38), dtype=np.uint8)
+                    dx = 0 if f < 60 else int(round(((f - 60) / float(max(1, n - 60))) ** 1.4 * 900))
+                    for gx in range(-200, 1400, 70):
+                        x = (gx - dx) % 1054 - 100
+                        col = (108, 98, 88) if ((gx // 70) % 2 == 0) else (76, 68, 60)
+                        cv2.rectangle(img, (x, 0), (x + 48, 480), col, -1)
+                        cv2.rectangle(img, (x + 8, 90), (x + 36, 150), (30, 85, 220), -1)
                 else:
-                    # World-filled muted architectural neutral + true S-curve film acceleration (slow-in -> fast -> slow-out)
+                    # World-filled architectural neutral + kinetic opening push-in -> brisk mid whip -> silky settle!
                     img = np.full((480, 854, 3), (48, 42, 38), dtype=np.uint8)
                     u = f / float(max(1, n - 1))
-                    s_curve = (u ** 3) / (u ** 3 + (1.0 - u) ** 3 + 1e-6)
-                    dx = 0 if mode == "frozen" else int(round(s_curve * 1450))
+                    # Immediate kinetic motion at frame 0 (fast-in -> mid surge -> gentle hold)
+                    curve = 0.28 * (1.0 - (1.0 - min(1.0, u * 3.0)) ** 2.4) + 0.72 * ((u ** 2.6) / (u ** 2.6 + (1.0 - u) ** 2.6 + 1e-6))
+                    dx = 0 if mode == "frozen" else int(round(curve * 1450))
                     for gx in range(-200, 1400, 70):
                         x = (gx - dx) % 1054 - 100
                         col = (108, 98, 88) if ((gx // 70) % 2 == 0) else (76, 68, 60)
@@ -296,8 +323,10 @@ def run_self_test():
                 vw.write(img)
             vw.release()
 
-        mk(good_p, "good", 90); mk(frz_p, "frozen", 90); mk(rainbow_p, "rainbow", 90); mk(dual_rgb_p, "dual_rgb", 90); mk(void_p, "void", 90)
-        assert analyze_video(good_p, "draft")["all_pass"], "good clip should PASS"
+        mk(good_p, "good", 90); mk(frz_p, "frozen", 90); mk(rainbow_p, "rainbow", 90)
+        mk(dual_rgb_p, "dual_rgb", 90); mk(void_p, "void", 90); mk(dead_hook_p, "dead_hook", 120)
+        r_good = analyze_video(good_p, "draft")
+        assert r_good["all_pass"], f"good clip should PASS: {r_good}"
         assert not analyze_video(frz_p, "draft")["all_pass"], "frozen clip should FAIL"
         r_rb = analyze_video(rainbow_p, "draft")
         assert not next(c for c in r_rb["checks"] if c["name"] == "color_harmony_discipline")["pass"], "rainbow clip should FAIL color_harmony"
@@ -305,7 +334,9 @@ def run_self_test():
         assert not next(c for c in r_drgb["checks"] if c["name"] == "color_harmony_discipline")["pass"], "dual-RGB red+cyan clip should FAIL color_harmony"
         r_vd = analyze_video(void_p, "draft")
         assert not next(c for c in r_vd["checks"] if c["name"] == "no_void_collapse")["pass"], "floating slab void clip should FAIL no_void_collapse"
-        print("AUDIT_V2_SELF_TEST: PASS (5/5 verified: good=PASS, frozen=FAIL, rainbow=FAIL, dual_rgb=FAIL, void_collapse=FAIL)")
+        r_dh = analyze_video(dead_hook_p, "draft")
+        assert not next(c for c in r_dh["checks"] if c["name"] == "opening_hook_impact")["pass"], "dead 0-2s opening clip should FAIL opening_hook_impact"
+        print("AUDIT_V2_SELF_TEST: PASS (6/6 verified: good=PASS, frozen=FAIL, rainbow=FAIL, dual_rgb=FAIL, void_collapse=FAIL, dead_hook=FAIL)")
 
 
 def main():

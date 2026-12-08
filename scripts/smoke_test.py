@@ -201,7 +201,7 @@ render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
         assert master_png.exists() and master_png.stat().st_size > 50_000
         print(f"[3/5] World-scale v2.0 dual-tier render verified: 480p@30fps MB draft ({draft_mp4.stat().st_size // 1024} KB) + 1080p AgX master still ({master_png.stat().st_size // 1024} KB)")
 
-        # Step 2b: Verify v5.0.0 Editorial Tokens, 6 Non-Card CSS Classes, JS Engines & Mobile-First Type Floors
+        # Step 2b: Verify v5.1.0 Editorial Tokens, 6 Non-Card CSS Classes, CinemaCamera25D, Free Z-Layer IP & Type Floors
         assert sightline_json.exists() and json.loads(sightline_json.read_text(encoding="utf-8"))["blocked_count"] == 0
         assert "paper" in SURFACES and "noir" in SURFACES
         assert "orange" in ACCENTS and "klein" in ACCENTS and len(ICON_SVG) >= 8
@@ -212,10 +212,84 @@ render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
         assert "#ECECEB" in css_out and "#08090C" in css_out and "#F25114" in css_out and "--fs-subtitle: 54px" in css_out
         for cls in (".ed-bare-stage", ".ed-split-duel", ".ed-stat-takeover", ".ed-highlight-bar", ".ed-diagram-bare", ".ed-curtain-panel"):
             assert cls in css_out, f"Missing non-card CSS class {cls}"
+        subprocess.run(["node", "--check", str(SKILL_ROOT / "engine" / "camera_25d.js")], check=True)
         subprocess.run(["node", "--check", str(SKILL_ROOT / "engine" / "kinetic_type.js")], check=True)
         subprocess.run(["node", "--check", str(SKILL_ROOT / "engine" / "stage_ip_bridge.js")], check=True)
 
-        # Step 3: Live 4-State Audio Lip-Sync + Commanding Interactive IP + Storyboard CLI + Bouncy Funk Audio
+        # Verify CinemaCamera25D optical Z-DOF Rack Focus, Z-index sandwich occlusion & perspective parallax in Node!
+        cam25d_probe = f"""
+const fs = require('fs');
+const vm = require('vm');
+function mkEl(tag) {{
+  return {{
+    tag, style: {{}}, children: [], attrs: {{}},
+    getAttribute(k) {{ return this.attrs[k] || null; }},
+    appendChild(c) {{ this.children.push(c); return c; }},
+  }};
+}}
+const ctx = {{
+  Math, Number, String, Object, Array,
+  document: {{ createElement: mkEl }},
+  IP_CUSTOM_MANIFEST: {{ custom_poses: {{ bespoke_hero: {{ mouthEnabled: true, mouthAnchor: {{ x: 0.48, y: 0.33, widthRatio: 0.22, rotateDeg: -2 }} }} }} }},
+  LIP_SYNC: {{ fps: 30, mouthCodes: [0, 1, 2, 3, 2, 1] }},
+}};
+ctx.window = ctx;
+ctx.globalThis = ctx;
+vm.runInNewContext(fs.readFileSync({str(SKILL_ROOT / "engine" / "camera_25d.js")!r}, 'utf8'), ctx);
+vm.runInNewContext(fs.readFileSync({str(SKILL_ROOT / "engine" / "stage_ip_bridge.js")!r}, 'utf8'), ctx);
+
+const stage = mkEl('div');
+const cam = ctx.CinemaCamera25D.create(stage, {{ startX: 960, startY: 540, startFocusZ: 0, breathPx: 0 }});
+const bgWord = mkEl('div');
+const fgBar = mkEl('div');
+cam.registerLayer(bgWord, {{ x: 960, y: 540, z: -140 }});
+const ip = ctx.StageIPBridge.mountStageIP(stage, {{ camera: cam, ipDir: '/ip', customDir: '/custom', x: 960, y: 1080, z: 0 }});
+cam.registerLayer(fgBar, {{ x: 960, y: 540, z: 160 }});
+
+// Shot 1: focus on IP (z=0), pan right by +400px; Shot 2: rack focus from IP (0) -> bgWord (-140)!
+cam.addParallaxGlide(0.0, 1.0, {{ x1: 1360, focusZ1: 0 }})
+   .addRackFocus(1.0, 2.0, {{ focusZ0: 0, focusZ1: -140 }});
+
+ctx.StageIPBridge.setIPState(ip, 0.1, {{ pose: 'bespoke_hero', mouthCode: 3 }});
+if (!ip.anchors.bespoke_hero) throw new Error('custom manifest anchor not merged');
+if (ip.mouthImgs.wide_o.style.display !== 'block') throw new Error('custom pose mouth not active');
+
+cam.applyFrame(0.5);
+// 1. Natural sandwich z-index: bgWord (860) < IP (1000) < fgBar (1160)
+if (!(Number(bgWord.style.zIndex) < Number(ip.wrap.style.zIndex) && Number(ip.wrap.style.zIndex) < Number(fgBar.style.zIndex))) {{
+  throw new Error('z-index sandwich failed: ' + bgWord.style.zIndex + '/' + ip.wrap.style.zIndex + '/' + fgBar.style.zIndex);
+}}
+// 2. Optical DOF at focusZ=0: IP sharp (none), bgWord & fgBar blurred!
+if (ip.wrap.style.filter !== 'none') throw new Error('IP should be sharp at focusZ=0: ' + ip.wrap.style.filter);
+if (!bgWord.style.filter.includes('blur(') || !fgBar.style.filter.includes('blur(')) throw new Error('fg/bg bokeh missing');
+// 3. True perspective parallax shear: fg moves further left than IP, which moves further left than bgWord!
+const tx = (el) => parseFloat(el.style.transform.match(/translate3d\\(([-0-9.]+)px/)[1]);
+if (!(tx(fgBar) < tx(ip.wrap) && tx(ip.wrap) < tx(bgWord))) throw new Error('parallax shear ordering wrong');
+
+// 4. Rack focus to bgWord (z=-140): bgWord snaps sharp, IP now blurs!
+cam.applyFrame(2.0);
+if (bgWord.style.filter !== 'none') throw new Error('bgWord should snap sharp after rack focus: ' + bgWord.style.filter);
+if (!ip.wrap.style.filter.includes('blur(')) throw new Error('IP should blur after rack focus to bgWord');
+console.log('CAMERA_25D_ZLAYER_OK');
+"""
+        probe_out = subprocess.check_output(["node", "-e", cam25d_probe], text=True)
+        assert "CAMERA_25D_ZLAYER_OK" in probe_out
+
+        # Verify key_ip_poses.py --calibrate-only auto-mouth calibration on custom poses!
+        custom_ip_dir = td / "ip_custom"
+        custom_ip_dir.mkdir(parents=True, exist_ok=True)
+        for sample_pose in ("fist_pump_hype", "jaw_drop_awe"):
+            shutil.copy2(DEFAULT_IP_DIR / f"{sample_pose}.png", custom_ip_dir / f"custom_{sample_pose}.png")
+        subprocess.run([
+            sys.executable, str(SKILL_ROOT / "scripts" / "key_ip_poses.py"),
+            "--calibrate-only", "--out-dir", str(custom_ip_dir),
+        ], check=True)
+        assert (custom_ip_dir / "manifest.json").exists()
+        assert (custom_ip_dir / "manifest_browser.js").exists()
+        assert (custom_ip_dir / "qa_lipsync.png").exists()
+        subprocess.run(["node", "--check", str(custom_ip_dir / "manifest_browser.js")], check=True)
+
+        # Step 3: Live 4-State Audio Lip-Sync (Default + Auto-Calibrated Custom Poses!) + Storyboard v5.1 + Bouncy Funk Audio
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "extract_lipsync.py"), "--self-test"], check=True)
         wav_out = td / "bgm.wav"
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "audio_upbeat_mix.py"),
@@ -232,10 +306,14 @@ render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
 
         bg = Image.new("RGBA", (1920, 1080), (8, 9, 12, 255))
         assert DEFAULT_IP_DIR.exists() and (DEFAULT_IP_DIR / "manifest.json").exists()
-        ip_host = MultiPoseIPHost(tex_dir, fallback_default=True, lip_sync_path=lip_json)
+        ip_host = MultiPoseIPHost(custom_ip_dir, extra_ip_dirs=[tex_dir], fallback_default=True, lip_sync_path=lip_json)
         assert ip_host.target_h >= 640 and len(ip_host.mouth_sprites) == 4
         assert ip_host.mouth_state_at(0.5) in ("closed", "small", "open", "wide_o")
-        # Verify mouth compositing changes pixels between closed vs wide_o (both unflipped & right-bay flipped!)
+        # Verify auto-calibrated custom pose ACTUALLY moves mouth pixels between closed vs wide_o!
+        c_closed = np.asarray(ip_host.get_pose("custom_fist_pump_hype", flip=False, mouth_state="closed"))
+        c_wide = np.asarray(ip_host.get_pose("custom_fist_pump_hype", flip=False, mouth_state="wide_o"))
+        assert c_closed.shape == c_wide.shape and int(np.abs(c_closed.astype(int) - c_wide.astype(int)).sum()) > 1000
+        # Verify default poses + flipped right-bay parity
         p_closed = np.asarray(ip_host.get_pose("point_up_eureka", flip=False, mouth_state="closed"))
         p_wide = np.asarray(ip_host.get_pose("point_up_eureka", flip=False, mouth_state="wide_o"))
         p_flip_open = np.asarray(ip_host.get_pose("pose_point", flip=True, mouth_state="open"))
@@ -246,7 +324,7 @@ render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
         ip_host.composite_rich(bg, [{"t0": 0.0, "ip_baked_in_stage": True, "caption": "in-dom"}], 0.25)
 
         avail = ip_host.list_available_poses()
-        assert "actor" in avail and "point_up_eureka" in avail and "front" in avail
+        assert "actor" in avail and "point_up_eureka" in avail and "front" in avail and "custom_fist_pump_hype" in avail
         resolved = ip_host.resolve_cues(
             [
                 {"t0": 0.0, "pose": "missing_custom_pose", "mode": "corner", "x": 1820, "scale": 1.0},
@@ -260,7 +338,7 @@ render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
         assert resolved[2]["ip_baked_in_stage"] is True
         for m in ("corner", "center_stage", "slide_track", "scale_push", "peek_edge", "recoil_dodge", "interactive_move", "edge_pull"):
             pose = "point_up_eureka" if m in ("corner", "interactive_move", "edge_pull") else "actor"
-            ip_host.composite_rich(bg, [{"t0": 0.0, "pose": pose, "mode": m, "edge": "top", "caption": "v50", "vfx": {"kind": "idea"}}], 0.25)
+            ip_host.composite_rich(bg, [{"t0": 0.0, "pose": pose, "mode": m, "edge": "top", "caption": "v51", "vfx": {"kind": "idea"}}], 0.25)
         draw_frameless_tag(bg, "架构跃迁", 72, 44, t=0.5, t0=0.0, t1=3.0, index_str="01.", surface="noir", accent="orange")
         draw_frameless_tag(bg, "三维托底", 72, 130, t=0.5, t0=0.0, t1=3.0, index_str="02.", surface="paper", accent="orange", backdrop_veil=True)
         draw_pixel_tag(bg, "克莱因蓝切换", 1600, 64, t=0.5, t0=0.0, t1=3.0, accent="klein", surface="paper")
@@ -268,44 +346,52 @@ render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
         draw_bottom_caption(bg, "核心测试通过", en_text="mobile-first bold subtitle check", surface="noir")
         mob = make_mobile_preview(bg, phone_w=390)
         assert mob.size == (390, 219)
-        scard = draw_summary_card(480, 230, "V5.0", "手机大字", "清晰可读零蚂蚁字", progress=0.8, bar_color="klein", surface="paper")
+        scard = draw_summary_card(480, 230, "V5.1", "手机大字", "清晰可读零蚂蚁字", progress=0.8, bar_color="klein", surface="paper")
         composite_depth_sandwich(bg, lambda c: None, scard.resize((1920, 1080)))
         a = np.zeros((480, 854, 3), dtype=np.uint8)
         b = np.full((480, 854, 3), 180, dtype=np.uint8)
         assert optical_whip_bridge(a, b, 0.5, axis="x").shape == (480, 854, 3)
         assert optical_whip_bridge(a, b, 0.5, axis="y").shape == (480, 854, 3)
 
-        # Verify Stage 2 Static Keyframe Storyboard Board CLI
+        # Verify Stage 2 Static Keyframe Storyboard Board CLI v5.1.0 (Custom IP strip + 0-10s Hook row + Z-layer tags)
         sb_spec = td / "storyboard_spec.json"
         sb_html = td / "storyboard_board.html"
         sb_spec.write_text(json.dumps({
-            "title": "Smoke Test Stage 2 Storyboard",
+            "title": "Smoke Test Stage 2 Storyboard v5.1.0",
             "accent_hex": "#F25114",
-            "badges": ["Sightline 0 Blocked", "Cards <= 25%"],
+            "badges": ["Sightline 0 Blocked", "Cards <= 25%", "Hook 0-10s Kinetic"],
+            "custom_ip": {
+                "summary": "2x2 bespoke custom poses auto-calibrated for 4-state talking mouth",
+                "qa_lipsync_image": str(custom_ip_dir / "qa_lipsync.png"),
+                "poses": [
+                    {"name": "custom_fist_pump_hype", "image": str(custom_ip_dir / "custom_fist_pump_hype.png"), "use": "Opening hook punch", "mouth": "auto-calibrated 4-state"},
+                ],
+            },
             "scenes": [{
                 "id": "SCENE 01",
-                "tag": "3D WORLD",
-                "title": "Animated Screen & Reveal",
-                "time": "00:00 - 00:03",
+                "tag": "HOOK · 3D + 2.5D",
+                "is_hook": True,
+                "title": "0-10s Kinetic Hook Sequence",
+                "time": "00:00 - 00:10",
                 "sightline": "0 BLOCKED",
                 "transition_out": "8f Optical Whip ->",
                 "frames": [
-                    {"id": "KF 01", "t": "01.5s", "image": str(master_png), "clause": "核心测试通过", "motion": "snappy_station_whip", "dof": "f/2.0", "ip": "lip-sync live"},
+                    {"id": "KF 01", "t": "00.2s", "image": str(master_png), "clause": "首帧即动钩子", "motion": "snappy_station_whip", "z_layers": "fg(+160) > IP(0) > 巨字(-140)", "dof": "focusZ=0", "ip": "custom lip-sync live"},
                 ],
             }],
         }, ensure_ascii=False), encoding="utf-8")
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "build_storyboard_board.py"), "--spec", str(sb_spec), "--out", str(sb_html)], check=True)
         sb_text = sb_html.read_text(encoding="utf-8")
-        assert "390px" in sb_text and "data:image/jpeg;base64," in sb_text and "0 BLOCKED" in sb_text
-        print("[4/5] Live lip-sync IP, kinetic JS, non-card CSS, Stage 2 Storyboard CLI & bouncy_funk audio verified")
+        assert "390px" in sb_text and "HOOK 0-10s" in sb_text and "CUSTOM IP" in sb_text and "fg(+160)" in sb_text
+        print("[4/5] CinemaCamera25D Z-DOF/parallax, auto-mouth custom IP, Storyboard v5.1 & bouncy_funk audio verified")
 
-        # Step 4: Ruthless v5.0 QA self-test + audit PASS on our freshly rendered 480p@30fps draft!
+        # Step 4: Ruthless v5.1 QA 6/6 self-test (including dead_hook=FAIL) + full audit PASS on 480p@30fps draft!
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "audit_voxel_cinema.py"), "--self-test"], check=True)
         subprocess.run([
             sys.executable, str(SKILL_ROOT / "scripts" / "audit_voxel_cinema.py"),
             str(draft_mp4), "--tier", "draft", "--aspect", "16:9",
         ], check=True)
-        print("[5/5] ALL v5.0.0 WORLD-SCALE CONTINUOUS CINEMA SMOKE TESTS PASSED 100%!")
+        print("[5/5] ALL v5.1.0 WORLD-SCALE 3D + 2.5D VIRTUAL CINEMA SMOKE TESTS PASSED 100%!")
 
 
 if __name__ == "__main__":

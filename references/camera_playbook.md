@@ -1,33 +1,29 @@
-# True Film Cinematography, 3D Sightline Safety & Comma-Beat Pacing Playbook (`v5.0.0` — `CinemaDirectorRig`)
+# True Film Cinematography (3D + 2.5D), `0–10s` Hook Dynamics & Sightline Playbook (`v5.1.0`)
 
-You are **shooting a high-retention, film-grade 3D/2.5D visual cinema piece**, NOT slowly drifting across an After Effects slide!
+You are **shooting a high-retention, film-grade 3D/2.5D visual cinema piece**, NOT slowly drifting across a flat PowerPoint slide!
 **STRICTLY BANNED**:
-- **Blocked center-frame sightlines** (foreground pillars, arches, or dark walls standing in front of hero plaques/text — auto-caught by `CinemaDirectorRig.bake(..., audit_sightlines=True, strict_sightlines=True)`!).
-- **Delayed subject-action mismatch** (camera staring at a wall/prop while the narrator talks about a hazard whose animation does not start until 3–4 seconds later!).
-- **Static frame-1 3D text plaques** (use `place_animated_screen_in_3d()` or `animate_3d_reveal(obj, f0, f1, style=...)` so 3D titles/props reveal right on their spoken word!).
-- **Sentence-level sluggishness (`4–8s` slow flat drifts)** where one camera glide drags lazily across an entire paragraph while the audience waits for something to happen.
-- **Aimless mechanical wobble** ("左移右移 / 上下晃动" with zero narrative subject change).
-- Flat constant-velocity linear crawling or rigid `TRACK_TO` roll-locked camera tracks.
-
-Every shot MUST be built via **`CinemaDirectorRig`** (`engine/cinema_camera.py`) and obey the **Comma-Clause & Sightline Constitution**:
+- **Dead/static opening (`0.0–2.0s` motionless)** or weak `0–10s` hook sequences (auto-blocked by `audit_voxel_cinema.py` `opening_hook_impact`!).
+- **Flat 2D slide-swaps with zero 2.5D camera, zero Z-DOF blur, and zero parallax** — ALL 2.5D acts MUST run inside **`CinemaCamera25D`** (`engine/camera_25d.js`)!
+- **Blocked center-frame 3D sightlines** (auto-caught by `CinemaDirectorRig.bake(..., audit_sightlines=True, strict_sightlines=True)`!).
+- **Delayed subject-action mismatch** or static frame-1 3D text plaques.
+- **Sentence-level sluggishness (`4–8s` flat drifts)** or aimless mechanical left-right wobble.
 
 ---
 
-## 0. The Sightline, Clause-Lock & Comma-Pacing Constitution (`v5.0.0`)
+## 0. The `0–10s` Opening Hook, Sightline & 2.5D Virtual Camera Constitution (`v5.1.0`)
 
-1. **Zero-Occlusion 3D Sightline Raycast (`audit_sightlines=True`, MANDATORY!)**:
-   - Every 3D Blender script MUST call `rig.bake(fps=30, total_frames=N, audit_sightlines=True, strict_sightlines=True)` (and pass `[SIGHTLINE_PASS]` with `0` blocked center-frame rays BEFORE Stage 2 Storyboard export!).
-   - Foreground bokeh framing props MUST sit on the **outer `<= 15%` screen edges ONLY** — NEVER park a structural pillar, beam, or wall inside the center `3×3` ray cone between camera and hero target!
-2. **Exact Clause-to-Action Timestamp Lock (`t_spoken == t_action ± 0.15s`)**:
-   - Map EVERY comma clause's exact audio timestamp `(t0, t1)` directly to: (a) the camera station looking cleanly at that clause's hero object, AND (b) the exact keyframe `(f0, f1)` when that hero prop/plaque moves, cracks, slips, or reveals (`animate_3d_reveal` / `place_animated_screen_in_3d`)!
-3. **Split by COMMAS (`0.8–2.2s`), NOT Periods (`4–8s`)!**
-   - A "line" is a **comma-delimited clause (`逗号短句`, `0.8–2.2s`)**, NOT a full period sentence!
-   - Target **`0.9–1.8` meaningful visual/camera events per second**, landing right on the stressed spoken word (`~0.0s` offset)!
-4. **Brisk Station Transfer (`0.20–0.45s`) + Intentional Alive Hold (`0.8–1.8s`)**:
-   - **Never drift sluggishly from A to B over 4 seconds!** Hop between spatial stations in **`0.20–0.45s`** using **`snappy_station_whip`** (shutter motion blur + `±3.5°` crane banking), then land smoothly into a **`comma_push`** (`1–1.5%/s` forward/arc drift)!
-   - Pair with lighthearted bouncy BGM (`audio_upbeat_mix.py --style bouncy_funk` @ `122–126 BPM` + brief `0.3s` silence-drop stingers before punchlines)!
-5. **True High-Craft Film Depth: One-Take Continuity × 3-Layer DOF Bokeh × Parallax**:
-   - Pre-stage an act's stations in ONE coherent 3D world so upcoming stations foreshadow softly in defocused background; compose EVERY 3D shot with outer-edge foreground bokeh (`<=15%` edge, `f/1.8–2.2`) + razor-sharp midground hero + dim defocused background so oblique camera moves shear in genuine parallax!
+1. **`0–10s` Opening Hook Choreography (首帧即动 + 前 10 秒爆发递进!)**:
+   - Frame 1 (`t = 0.0s`) MUST ALREADY be in kinetic motion — e.g. immediate `comma_push` / `snappy_station_whip` dive, live rolling odometer number starting at `t = 0.0s`, foreground-to-hero Rack Focus, or enlarged midground IP occluding sweeping monumental title text behind it!
+   - Never park static for 2 seconds waiting for the narrator to finish the first clause; design the full `0–10s` as a 4–6 beat escalating sequence with zero stalls (`opening_hook_impact` verified!).
+2. **True 2.5D Film Virtual Camera (`engine/camera_25d.js` — `CinemaCamera25D`)**:
+   - Give EVERY 2.5D act true cinema depth parity with 3D:
+     - **One-Take Continuous Space**: Lay out all beats of a 2.5D act across `(x, y, z)` coordinates and travel seamlessly via `cam.addStationHop()`, `cam.addRackFocus()`, `cam.addParallaxGlide()`, `cam.addZoomThrough()`, and `cam.addImpactPunch()`.
+     - **3-Layer Z-Depth & Automatic Parallax Shear**: Register Foreground bokeh frames/accents (`z = +120..+260`), Midground hero (`z = 0`), and Background monumental bleed words/diagrams (`z = -120..-320`) — pinhole perspective automatically shears foreground faster than midground and background!
+     - **Live Optical 2.5D Rack Focus (`focusZ`)**: Animate `focusZ` smoothly across layers (e.g. `z=+160 -> z=0 (IP) -> z=-120 (giant text behind IP)`) so `CinemaCamera25D` computes exact optical `blur(|z - focusZ| * aperture)` per frame!
+3. **Zero-Occlusion 3D Sightline Raycast (`audit_sightlines=True`, MANDATORY!)**:
+   - Every 3D Blender script MUST pass `rig.bake(fps=30, total_frames=N, audit_sightlines=True, strict_sightlines=True)` with `0` blocked center-frame rays BEFORE Stage 2 Storyboard export!
+4. **Exact Clause-to-Action Timestamp Lock (`±0.15s`) + Comma-Clause Pacing (`0.8–2.2s`)**:
+   - Hop crisply between stations in `0.20–0.45s` (`snappy_station_whip`) and land into `0.8–1.8s` alive holds (`comma_push`), paired with `bouncy_funk` BGM (`122–126 BPM`) + `shouzhuo-sfx` foley!
 
 ---
 

@@ -1,21 +1,18 @@
-# procedural-orange-cinema-blender (`v5.0.0` — Sightline-Verified 3D × In-DOM Lip-Synced IP × Kinetic Non-Card Editorial UI)
+# procedural-orange-cinema-blender (`v5.1.0` — 3D + 2.5D Virtual Cinema Camera × Free Z-Layer Auto-LipSync IP × `0–10s` Kinetic Hook)
 
-High-Retention 16:9 Visual Explainers in Blender 4.5+ × Monochrome 2.5D UI: **Mandatory Stage 2 Static Keyframe Storyboard Gate (`build_storyboard_board.py`)** × **3D Sightline Raycast Verified `CinemaDirectorRig` (`v5.0.0`)** × **Unified In-DOM White-Hair IP + Live 4-State Audio Lip-Sync (`stage_ip_bridge.js` + `extract_lipsync.py` + `MultiPoseIPHost`)** × **Zero-Snap Kinetic Typography Everywhere (`kinetic_type.js` + `place_animated_screen_in_3d` + `animate_3d_reveal`)** × **Anti-Card-Spam `<=30%` Card Cap (`design_tokens.py`)** × **Anti-RGB Physical-Material 3D (EEVEE Next / Cycles Metal GPU)** × **`bouncy_funk` BGM + `shouzhuo-sfx` Foley**.
+High-Retention 16:9 Visual Explainers in Blender 4.5+ × Spatial Monochrome 2.5D UI: **Stage 2 Storyboard Gate (`build_storyboard_board.py` v5.1.0 w/ Custom IP Lip-Sync Strip + `0–10s` Hook Row + 2.5D Z-Layer Badges)** × **True 2.5D Film Virtual Camera, Optical Z-DOF & 3-Layer Parallax (`engine/camera_25d.js`)** × **Free Z-Layer Spatial White-Hair IP + Automatic Custom-Pose Lip-Sync Calibration (`stage_ip_bridge.js` + `key_ip_poses.py --auto-mouth` + `extract_lipsync.py` + `MultiPoseIPHost`)** × **`0–10s` Opening Hook Impact QA Gate (`audit_voxel_cinema.py` 6/6)** × **3D Sightline Raycast Verified `CinemaDirectorRig`** × **Zero-Snap Kinetic Typography Everywhere** × **Anti-Card-Spam `<=30%` Card Cap**.
 
-## Core Pillars (`v5.0.0`)
-1. **Stage 2 Static Keyframe Storyboard Gate (`scripts/build_storyboard_board.py`)**:
-   - Generates a self-contained Figma/AE-style Horizontal Scene-Row × Keyframe-Column HTML board BEFORE rendering full video — external artboard header bars, exact motion/camera terms, `0` blocked sightline badge, one-click `390px` phone legibility toggle, and click-to-zoom lightbox!
-2. **Sightline-Verified Comma-Beat 3D Cinematography (`engine/cinema_camera.py` + `engine/voxel_engine.py` + `references/camera_playbook.md`)**:
-   - `CinemaDirectorRig.bake(..., audit_sightlines=True, strict_sightlines=True)` casts a `3×3` center-frame ray bundle across every shot to catch foreground pillar/wall occlusions BEFORE rendering!
-   - Breaks narration by **comma clauses (`0.8–2.2s`)** with exact clause-to-action timestamp lock, `0.25–0.45s` `snappy_station_whip` hops + `comma_push` alive holds, 3-layer DOF bokeh, real parallax, `place_animated_screen_in_3d()` (live 30fps 3D screen sequences), and `animate_3d_reveal()` (`pop_up`/`rise_in`/`drop_slam`)!
-3. **Unified In-DOM 2.5D IP + Live 4-State Audio Lip-Sync (`engine/stage_ip_bridge.js` + `scripts/extract_lipsync.py` + `engine/stage2d_and_ip.py` + `assets/default_ip/mouths/`)**:
-   - Audio-driven 4-state anime mouth (`closed`/`small`/`open`/`wide_o`) calibrated across all 10 speaking poses in `assets/default_ip/manifest.json` (`v2.0.0`), working seamlessly in BOTH 3D Python `MultiPoseIPHost(lip_sync_path=...)` AND 2.5D HTML `StageIPBridge`!
-   - Eliminates split-brain 2.5D "站桩" forever by mounting IP directly inside HTML DOM with coupled `ipPushElement`, `ipPullCurtain`, `ipDealPair`, `ipPointHighlight`, and `ipImpactRecoil` springs!
-4. **Anti-Card-Spam Frameless 2.5D × Zero-Snap Kinetic Typography (`engine/kinetic_type.js` + `engine/design_tokens.py` + `references/ui_system_16x9.md`)**:
-   - Hard **`<= 30%` boxed `.ed-card` cap**: `>= 70%` of 2.5D beats use `.ed-bare-stage`, `.ed-split-duel`, `.ed-stat-takeover`, `.ed-highlight-bar`, `.ed-diagram-bare`, and `.ed-curtain-panel`!
-   - Zero instant snap-on text via deterministic frame-clock `KineticType` (`applyMaskSlide`, `applyPopStamp`, `applyHighlightSweep`, `applyOdometer`, `applyTypewriter`), `MOBILE_TYPE_FLOOR_1080P` (`56px` mobile subtitles, `96–220px` hero words), `2×2` monochrome `paper`/`noir` × `orange`/`klein`, and `fontTools` glyph preflight!
-5. **Physical-Material Anti-RGB 3D Worlds & Audio (`scripts/audit_voxel_cinema.py` + `scripts/audio_upbeat_mix.py`)**:
-   - Tactile AgX High Contrast 3D materials (`<=3%` emission, zero dual-RGB clash), `480p@30fps` motion-blurred draft -> one-flag `1080p` EEVEE Next / Cycles Metal master, `--style bouncy_funk` BGM + `shouzhuo-sfx` foley at `-14 LUFS`.
+## Core Pillars (`v5.1.0`)
+1. **Stage 2 Static Keyframe Storyboard Gate & `0–10s` Kinetic Hook (`scripts/build_storyboard_board.py` + `scripts/audit_voxel_cinema.py`)**:
+   - Figma/AE-style Scene-Row × Keyframe-Column HTML board BEFORE rendering video: includes top **Custom IP + 4-State Lip-Sync QA strip**, highlighted **dense `0–10s` Hook row (`is_hook: true`, starting at `0.0s`)**, **2.5D `z_layers` depth tags**, `0` blocked sightline pill, `390px` smartphone toggle, and click-to-zoom lightbox!
+   - `audit_voxel_cinema.py` (`6/6` self-test) enforces **`opening_hook_impact`** — catches dead/static `0–2s` openings & sluggish `0–10s` hooks automatically!
+2. **True 2.5D Virtual Film Camera, Optical Z-DOF & Parallax (`engine/camera_25d.js`)**:
+   - Brings one-take infinite-canvas camera flight (`addStationHop`, `addRackFocus`, `addParallaxGlide`, `addZoomThrough`, `addImpactPunch`), exact Cubic-Bezier speed graphs, automatic 3-layer perspective parallax (`fg z>0`, `mid z=0`, `bg z<0`), and live animated **`focusZ` Optical Rack Focus** to 2D/2.5D editorial HTML stages!
+3. **Free Z-Layer Spatial IP + Auto-Calibrated Custom-Pose Lip-Sync (`engine/stage_ip_bridge.js` + `scripts/key_ip_poses.py` + `scripts/extract_lipsync.py` + `engine/stage2d_and_ip.py`)**:
+   - No longer trapped at a hardcoded top `zIndex` or canned interaction scripts: IP registers as a free spatial layer inside `CinemaCamera25D` (enlarged midground IP naturally occluding giant text behind it, swept by foreground bokeh, racking focus cleanly!).
+   - `scripts/key_ip_poses.py` automatically calibrates `mouthAnchor` (`<=2.1%` verified error) on newly generated per-script `2×2` custom IP sheets, emitting `manifest.json` + `manifest_browser.js` + `qa_lipsync.png` so brand-new poses talk with live 4-state lip-sync in BOTH 3D and 2.5D!
+4. **Sightline-Verified 3D Cinematography & Kinetic Typography (`engine/cinema_camera.py` + `engine/voxel_engine.py` + `engine/kinetic_type.js` + `engine/design_tokens.py`)**:
+   - `CinemaDirectorRig.bake(..., audit_sightlines=True, strict_sightlines=True)` eliminates 3D pillar/wall occlusions before rendering; `place_animated_screen_in_3d()` & `animate_3d_reveal()` eliminate static 3D text; `<=30%` card cap (`>=70%` `.ed-bare-stage` / `.ed-split-duel` / `.ed-stat-takeover` / `.ed-diagram-bare` / `.ed-curtain-panel`) + `MOBILE_TYPE_FLOOR_1080P` + `bouncy_funk` BGM + `shouzhuo-sfx` foley at `-14 LUFS`.
 
 ## Quick Self-Test
 ```bash
