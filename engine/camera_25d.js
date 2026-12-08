@@ -1,26 +1,42 @@
 /**
- * 2.5D Film Virtual Camera, Z-Depth Optical DOF & Parallax Engine (v5.1.0)
+ * 2.5D Film Virtual Camera, Shot-Size Framing, Velocity Motion Blur, Z-Depth Optical DOF & Parallax Engine (v6.0.0)
  * Zero external dependencies — 100% deterministic under headless Chrome frame-stepping!
  *
- * Brings true cinema camera grammar to 2D / 2.5D editorial HTML stages (solving flat PPT slide-swaps):
- *   1. ONE-TAKE INFINITE 2.5D SPACE: Place an entire act's stations across (x, y, z) and glide
- *      continuously via exact Cubic-Bezier speed graphs matching 3D CinemaDirectorRig:
- *        - snappy_station_whip, comma_push, ease_in_out_cinema, slow_in_fast_out,
- *          fast_in_slow_out, dramatic_s_surge, weighted_steadicam, overshoot_settle
- *   2. REAL 3-LAYER Z-AXIS PARALLAX SHEAR:
- *        - Foreground (z > 0, e.g. +140..+260): shears briskly past lens
- *        - Midground  (z = 0): anchored hero subject (e.g. enlarged IP or headline)
- *        - Background (z < 0, e.g. -120..-320): drifts with deep atmospheric parallax
- *   3. LIVE OPTICAL DEPTH-OF-FIELD & 2.5D RACK FOCUS (`focusZ`, `aperture`):
- *        - Automatically computes per-layer blur(|z - focusZ|) and natural z-index ordering so
- *          any element (including the IP!) can sit at ANY depth — e.g. giant headline behind IP,
- *          blurred foreground typography sweeping in front of IP, or racking focus from fg -> IP -> bg!
+ * SOLVES "FLAT 2D SLIDE SWAPS & DEAD ANIMATION" AT THE ENGINE ROOT:
+ *   1. SAME-COLOR ONE-TAKE SPACE: Every same-color 2D scene (Paper OR Noir) shares ONE camera across
+ *      ONE continuous (x, y, z) world — NEVER hard-cut or whip-swap between two same-color PPT slides!
+ *   2. EXPLICIT SHOT-SIZE FRAMING (`SHOT_SIZES` + `addFocusZoom`):
+ *        WIDE (0.86x) -> MEDIUM (1.00x) -> MEDIUM_CLOSE (1.28x) -> CLOSEUP (1.62x) -> EXTREME_CLOSE (2.05x)
+ *        When narration stresses a detail, push-in (`addFocusZoom`) onto that exact prop/word, then
+ *        glide/pull-back smoothly to the next spatial focus!
+ *   3. REAL 2.5D VELOCITY-DRIVEN SHUTTER MOTION BLUR (`motionBlur: true`):
+ *        Measures instantaneous camera velocity (vx, vy, vZoom) at each frame and applies parallax-scaled
+ *        shutter motion blur automatically during brisk whips/pushes!
+ *   4. DISNEY 12-PRINCIPLES ANIMATION HELPERS (`anticipationEase`, `followThroughOffset`):
+ *        Built-in anticipation pullback, overlapping follow-through lag, and damped overshoot settle!
+ *   5. REAL 3-LAYER Z-AXIS PARALLAX SHEAR & LIVE OPTICAL RACK FOCUS (`focusZ`, `aperture`):
+ *        Foreground props (z > 0) + Midground hero/IP (z = 0) + Background props/type (z < 0).
  */
 (function (root) {
   'use strict';
 
   function clamp01(x) { return x <= 0 ? 0 : x >= 1 ? 1 : x; }
   function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // Explicit Cinema Shot-Size Presets for 2.5D Framing
+  var SHOT_SIZES = {
+    WIDE: 0.86,
+    MEDIUM: 1.00,
+    MEDIUM_CLOSE: 1.28,
+    CLOSEUP: 1.62,
+    EXTREME_CLOSE: 2.05,
+  };
+
+  function resolveZoom(cfg, fallbackZoom) {
+    if (cfg && cfg.zoom != null) return Number(cfg.zoom);
+    if (cfg && cfg.shotSize && SHOT_SIZES[cfg.shotSize] != null) return SHOT_SIZES[cfg.shotSize];
+    return fallbackZoom != null ? Number(fallbackZoom) : 1.0;
+  }
 
   // Exact Newton-Raphson CSS/AE cubic-bezier(x1, y1, x2, y2) solver (parity with cinema_camera.py)
   function cubicBezier(u, x1, y1, x2, y2) {
@@ -54,6 +70,31 @@
     return ((ay * s + by) * s + cy) * s;
   }
 
+  // Disney Principle #2 (Anticipation) + #5 (Follow-Through / Overshoot) curve
+  function anticipationEase(u, pullback) {
+    u = clamp01(u);
+    if (u <= 0) return 0;
+    if (u >= 0.998) return 1;
+    var pb = pullback != null ? pullback : 0.14;
+    if (u < 0.22) {
+      // Crisp anticipation pullback in opposite direction
+      var k = u / 0.22;
+      return -pb * Math.sin(k * Math.PI);
+    }
+    var m = (u - 0.22) / 0.78;
+    var base = cubicBezier(m, 0.16, 0.92, 0.26, 1.0);
+    var ring = 0.055 * Math.exp(-5.0 * m) * Math.sin(m * Math.PI * 2.0);
+    return base + ring;
+  }
+
+  // Disney Principle #5 (Overlapping Action): secondary child lags behind parent & settles softly
+  function followThroughOffset(u, lag, amp) {
+    var lagged = clamp01((u - (lag != null ? lag : 0.10)) / Math.max(0.15, 1 - (lag != null ? lag : 0.10)));
+    var e = cubicBezier(lagged, 0.18, 0.88, 0.28, 1.0);
+    var settle = 0.06 * Math.exp(-4.8 * lagged) * Math.sin(lagged * Math.PI * 2.1);
+    return (e + settle) * (amp != null ? amp : 1.0);
+  }
+
   var SPEED_CURVES = {
     snappy_station_whip: function (u) { return cubicBezier(u, 0.72, 0.0, 0.20, 1.0); },
     comma_push:          function (u) { return cubicBezier(u, 0.16, 0.88, 0.24, 1.0); },
@@ -67,6 +108,7 @@
       if (u >= 0.998) return 1;
       return cubicBezier(u, 0.20, 0.90, 0.30, 1.0) + 0.042 * Math.exp(-5.2 * u) * Math.sin(u * Math.PI * 2.2);
     },
+    anticipation_burst:  function (u) { return anticipationEase(u, 0.14); },
   };
 
   function evalCurve(name, u) {
@@ -86,11 +128,14 @@
     opts = opts || {};
     var width = opts.width || 1920;
     var height = opts.height || 1080;
-    var focalDepth = opts.focalDepth || 900;     // perspective strength for true parallax shear
+    var focalDepth = opts.focalDepth || 900;
     var defaultAperture = opts.aperture != null ? opts.aperture : 0.036;
     var maxBlurPx = opts.maxBlurPx != null ? opts.maxBlurPx : 14.0;
     var dofDeadzone = opts.dofDeadzone != null ? opts.dofDeadzone : 24.0;
     var breathPx = opts.breathPx != null ? opts.breathPx : 2.6;
+    var motionBlurEnabled = opts.motionBlur !== false;
+    var motionBlurGain = opts.motionBlurGain != null ? opts.motionBlurGain : 0.0042;
+    var maxMotionBlurPx = opts.maxMotionBlurPx != null ? opts.maxMotionBlurPx : 9.5;
 
     if (viewportEl) {
       if (!viewportEl.style.position) viewportEl.style.position = 'relative';
@@ -104,7 +149,7 @@
       x: opts.startX != null ? opts.startX : width * 0.5,
       y: opts.startY != null ? opts.startY : height * 0.5,
       z: opts.startZ != null ? opts.startZ : 0,
-      zoom: opts.startZoom != null ? opts.startZoom : 1.0,
+      zoom: resolveZoom({ zoom: opts.startZoom, shotSize: opts.startShotSize }, 1.0),
       roll: opts.startRoll != null ? opts.startRoll : 0.0,
       focusZ: opts.startFocusZ != null ? opts.startFocusZ : 0.0,
       aperture: defaultAperture,
@@ -122,7 +167,7 @@
         x: cfg.x0 != null ? cfg.x0 : lastState.x,
         y: cfg.y0 != null ? cfg.y0 : lastState.y,
         z: cfg.z0 != null ? cfg.z0 : lastState.z,
-        zoom: cfg.zoom0 != null ? cfg.zoom0 : lastState.zoom,
+        zoom: resolveZoom({ zoom: cfg.zoom0, shotSize: cfg.shotSize0 }, lastState.zoom),
         roll: cfg.roll0 != null ? cfg.roll0 : lastState.roll,
         focusZ: cfg.focusZ0 != null ? cfg.focusZ0 : lastState.focusZ,
         aperture: cfg.aperture0 != null ? cfg.aperture0 : lastState.aperture,
@@ -130,7 +175,7 @@
       var tx = cfg.x != null ? cfg.x : s0.x;
       var ty = cfg.y != null ? cfg.y : s0.y;
       var tz = cfg.z != null ? cfg.z : s0.z;
-      var tZoom = cfg.zoom != null ? cfg.zoom : 1.0;
+      var tZoom = resolveZoom(cfg, s0.zoom);
       var tFocus = cfg.focusZ != null ? cfg.focusZ : s0.focusZ;
       var tAp = cfg.aperture != null ? cfg.aperture : s0.aperture;
       var bankDeg = cfg.bankDeg != null ? cfg.bankDeg : -3.2;
@@ -144,9 +189,7 @@
         var e = evalCurve(moveCurve, u);
         var pt = quadBezier2D(s0, { x: arcX, y: arcY }, { x: tx, y: ty }, e);
         return {
-          x: pt.x,
-          y: pt.y,
-          z: lerp(s0.z, tz, e),
+          x: pt.x, y: pt.y, z: lerp(s0.z, tz, e),
           zoom: lerp(s0.zoom, tZoom, e),
           roll: lerp(s0.roll, rollEnd, e) + bankDeg * Math.sin(e * Math.PI),
           focusZ: lerp(s0.focusZ, tFocus, e),
@@ -163,13 +206,62 @@
           var e = evalCurve(holdCurve, u);
           var ef = evalCurve('ease_in_out_cinema', clamp01((u - 0.08) / 0.80));
           return {
-            x: tx + dx * e,
-            y: ty + dy * e,
-            z: tz,
+            x: tx + dx * e, y: ty + dy * e, z: tz,
             zoom: tZoom + dZoom * e,
             roll: rollEnd,
             focusZ: lerp(tFocus, holdFocusEnd, ef),
             aperture: tAp,
+          };
+        });
+      }
+      return api;
+    }
+
+    /**
+     * SHOT-SIZE FOCUS PUSH-IN (`addFocusZoom` — "重点讲什么，镜头就拉近聚焦到哪里!"):
+     * Smoothly pushes from current framing into a tighter shotSize (e.g. MEDIUM_CLOSE / CLOSEUP)
+     * locked onto `target` (a registered layer OR `{x, y, z}` coordinates), optionally holding with
+     * gentle optical breathing drift until `cfg.holdUntil`!
+     */
+    function addFocusZoom(t0, t1, target, cfg) {
+      cfg = cfg || {};
+      var tx = target && target.x != null ? Number(target.x) : lastState.x;
+      var ty = target && target.y != null ? Number(target.y) : lastState.y;
+      var tz = target && target.z != null ? Number(target.z) : lastState.focusZ;
+      var s0 = Object.assign({}, lastState, cfg.from || {});
+      var targetZoom = resolveZoom(cfg, SHOT_SIZES.CLOSEUP);
+      var focusEnd = cfg.focusZ != null ? Number(cfg.focusZ) : tz;
+      var curve = cfg.curve || 'comma_push';
+      var bankDeg = cfg.bankDeg != null ? cfg.bankDeg : -1.8;
+      var rollEnd = cfg.rollEnd != null ? cfg.rollEnd : 0.0;
+
+      registerShot('focus_zoom_25d', t0, t1, curve, function (u) {
+        var e = evalCurve(curve, u);
+        return {
+          x: lerp(s0.x, tx, e),
+          y: lerp(s0.y, ty, e),
+          z: s0.z,
+          zoom: lerp(s0.zoom, targetZoom, e),
+          roll: lerp(s0.roll, rollEnd, e) + bankDeg * Math.sin(e * Math.PI),
+          focusZ: lerp(s0.focusZ, focusEnd, e),
+          aperture: cfg.aperture != null ? cfg.aperture : s0.aperture,
+        };
+      });
+
+      if (cfg.holdUntil != null && Number(cfg.holdUntil) > t1 + 0.02) {
+        var dZoom = cfg.driftZoom != null ? cfg.driftZoom : 0.05;
+        var dx = cfg.driftX != null ? cfg.driftX : 12;
+        var dy = cfg.driftY != null ? cfg.driftY : -6;
+        registerShot('focus_zoom_hold', t1, Number(cfg.holdUntil), 'weighted_steadicam', function (u) {
+          var e = evalCurve('weighted_steadicam', u);
+          return {
+            x: tx + dx * e,
+            y: ty + dy * e,
+            z: s0.z,
+            zoom: targetZoom + dZoom * e,
+            roll: rollEnd,
+            focusZ: focusEnd,
+            aperture: cfg.aperture != null ? cfg.aperture : s0.aperture,
           };
         });
       }
@@ -181,7 +273,7 @@
       var s0 = Object.assign({}, lastState, cfg.from || {});
       var x1 = cfg.x1 != null ? cfg.x1 : s0.x + (cfg.dx != null ? cfg.dx : 36);
       var y1 = cfg.y1 != null ? cfg.y1 : s0.y + (cfg.dy != null ? cfg.dy : -10);
-      var zoom1 = cfg.zoom1 != null ? cfg.zoom1 : s0.zoom + 0.06;
+      var zoom1 = resolveZoom({ zoom: cfg.zoom1, shotSize: cfg.shotSize }, s0.zoom + 0.06);
       var f0 = cfg.focusZ0 != null ? cfg.focusZ0 : s0.focusZ;
       var f1 = cfg.focusZ1 != null ? cfg.focusZ1 : 0;
       var ap = cfg.aperture != null ? cfg.aperture : defaultAperture;
@@ -190,9 +282,7 @@
         var e = evalCurve(curve, u);
         var ef = evalCurve('ease_in_out_cinema', clamp01((u - 0.10) / 0.78));
         return {
-          x: lerp(s0.x, x1, e),
-          y: lerp(s0.y, y1, e),
-          z: s0.z,
+          x: lerp(s0.x, x1, e), y: lerp(s0.y, y1, e), z: s0.z,
           zoom: lerp(s0.zoom, zoom1, e),
           roll: lerp(s0.roll, cfg.roll1 != null ? cfg.roll1 : 0, e),
           focusZ: lerp(f0, f1, ef),
@@ -206,7 +296,7 @@
       var s0 = Object.assign({}, lastState, cfg.from || {});
       var x1 = cfg.x1 != null ? cfg.x1 : s0.x + 280;
       var y1 = cfg.y1 != null ? cfg.y1 : s0.y;
-      var zoom1 = cfg.zoom1 != null ? cfg.zoom1 : s0.zoom + 0.08;
+      var zoom1 = resolveZoom({ zoom: cfg.zoom1, shotSize: cfg.shotSize }, s0.zoom + 0.08);
       var f1 = cfg.focusZ1 != null ? cfg.focusZ1 : (cfg.focusZ != null ? cfg.focusZ : s0.focusZ);
       var ap = cfg.aperture != null ? cfg.aperture : defaultAperture;
       var bankDeg = cfg.bankDeg != null ? cfg.bankDeg : -2.0;
@@ -214,8 +304,7 @@
       return registerShot('parallax_glide_25d', t0, t1, curve, function (u) {
         var e = evalCurve(curve, u);
         return {
-          x: lerp(s0.x, x1, e),
-          y: lerp(s0.y, y1, e),
+          x: lerp(s0.x, x1, e), y: lerp(s0.y, y1, e),
           z: lerp(s0.z, cfg.z1 != null ? cfg.z1 : s0.z, e),
           zoom: lerp(s0.zoom, zoom1, e),
           roll: lerp(s0.roll, cfg.roll1 != null ? cfg.roll1 : 0, e) + bankDeg * Math.sin(e * Math.PI),
@@ -231,14 +320,13 @@
       var x1 = cfg.x1 != null ? cfg.x1 : s0.x;
       var y1 = cfg.y1 != null ? cfg.y1 : s0.y;
       var z1 = cfg.z1 != null ? cfg.z1 : s0.z + 240;
-      var zoom1 = cfg.zoom1 != null ? cfg.zoom1 : s0.zoom * 1.85;
+      var zoom1 = resolveZoom({ zoom: cfg.zoom1, shotSize: cfg.shotSize }, s0.zoom * 1.85);
       var f1 = cfg.focusZ1 != null ? cfg.focusZ1 : -120;
       var curve = cfg.curve || 'slow_in_fast_out';
       return registerShot('zoom_through_25d', t0, t1, curve, function (u) {
         var e = evalCurve(curve, u);
         return {
-          x: lerp(s0.x, x1, e),
-          y: lerp(s0.y, y1, e),
+          x: lerp(s0.x, x1, e), y: lerp(s0.y, y1, e),
           z: lerp(s0.z, z1, e),
           zoom: lerp(s0.zoom, zoom1, e),
           roll: lerp(s0.roll, cfg.roll1 != null ? cfg.roll1 : 0, e),
@@ -264,7 +352,7 @@
         scale: cfg.scale != null ? Number(cfg.scale) : 1.0,
         rot: cfg.rot != null ? Number(cfg.rot) : 0.0,
         opacity: cfg.opacity != null ? Number(cfg.opacity) : 1.0,
-        anchor: cfg.anchor || 'center',  // 'center' | 'bottom-center' | 'top-left'
+        anchor: cfg.anchor || 'center',
         dofScale: cfg.dofScale != null ? Number(cfg.dofScale) : 1.0,
         depthDim: cfg.depthDim !== false,
         extraFilter: cfg.extraFilter || '',
@@ -278,20 +366,20 @@
       return layer;
     }
 
-    function evalCameraAt(t) {
-      var st;
-      if (!shots.length) {
-        st = Object.assign({}, lastState);
-      } else {
-        shots.sort(function (a, b) { return a.t0 - b.t0; });
-        var active = shots[0];
-        for (var i = 0; i < shots.length; i++) {
-          if (t >= shots[i].t0) active = shots[i];
-        }
-        var span = Math.max(1e-4, active.t1 - active.t0);
-        var u = clamp01((t - active.t0) / span);
-        st = Object.assign({}, active.eval(u));
+    function evalCameraRawAt(t) {
+      if (!shots.length) return Object.assign({}, lastState);
+      shots.sort(function (a, b) { return a.t0 - b.t0; });
+      var active = shots[0];
+      for (var i = 0; i < shots.length; i++) {
+        if (t >= shots[i].t0) active = shots[i];
       }
+      var span = Math.max(1e-4, active.t1 - active.t0);
+      var u = clamp01((t - active.t0) / span);
+      return Object.assign({}, active.eval(u));
+    }
+
+    function evalCameraAt(t) {
+      var st = evalCameraRawAt(t);
       if (breathPx > 0) {
         st.y += Math.sin(t * 2.5) * breathPx;
         st.x += Math.cos(t * 1.8) * (breathPx * 0.45);
@@ -309,6 +397,18 @@
 
     function applyFrame(t) {
       var cam = evalCameraAt(t);
+      // Compute instantaneous camera velocity for real 2.5D shutter motion blur!
+      var speedMag = 0;
+      if (motionBlurEnabled && shots.length) {
+        var dt = 1 / 60;
+        var cPrev = evalCameraRawAt(Math.max(0, t - dt * 0.5));
+        var cNext = evalCameraRawAt(t + dt * 0.5);
+        var vx = (cNext.x - cPrev.x) / dt;
+        var vy = (cNext.y - cPrev.y) / dt;
+        var vz = (cNext.zoom - cPrev.zoom) / dt * 620;
+        speedMag = Math.hypot(vx, vy, vz);
+      }
+
       var rollRad = (cam.roll || 0) * Math.PI / 180;
       var cr = Math.cos(rollRad);
       var sr = Math.sin(rollRad);
@@ -321,12 +421,10 @@
           continue;
         }
         var zRel = L.z - (cam.z || 0);
-        // True pinhole perspective parallax factor: fg (z>0) moves faster & scales larger; bg (z<0) slower & deeper
         var denom = Math.max(180, focalDepth - zRel);
         var pFactor = focalDepth / denom;
         var dx = (L.x - cam.x) * pFactor * cam.zoom;
         var dy = (L.y - cam.y) * pFactor * cam.zoom;
-        // Apply camera banking roll around viewport center
         var rx = dx * cr - dy * sr;
         var ry = dx * sr + dy * cr;
         var sx = width * 0.5 + rx;
@@ -338,7 +436,6 @@
           ? 'translate(-50%, -100%)'
           : (L.anchor === 'top-left' ? '' : 'translate(-50%, -50%)');
 
-        // Natural Z-index ordering: higher z ALWAYS renders in front of lower z (zero hardcoded IP-always-on-top!)
         L.el.style.zIndex = String(Math.round(1000 + L.z));
         L.el.style.transformOrigin = L.anchor === 'bottom-center' ? 'center bottom' : (L.anchor === 'top-left' ? 'top left' : 'center center');
         L.el.style.transform =
@@ -346,11 +443,16 @@
           ancShift + ' ' +
           'scale(' + sc.toFixed(4) + ') rotate(' + totRot.toFixed(2) + 'deg)';
 
-        // Optical DOF blur based on distance from live camera focusZ
+        // Optical DOF blur + parallax-scaled velocity shutter motion blur!
         var zDist = Math.abs(L.z - cam.focusZ);
-        var blurPx = Math.min(maxBlurPx, Math.max(0, (zDist - dofDeadzone) * cam.aperture * L.dofScale));
+        var dofBlur = Math.min(maxBlurPx, Math.max(0, (zDist - dofDeadzone) * cam.aperture * L.dofScale));
+        var mbBlur = speedMag > 260
+          ? Math.min(maxMotionBlurPx, (speedMag - 260) * motionBlurGain * pFactor)
+          : 0;
+        var totalBlur = Math.hypot(dofBlur, mbBlur);
+
         var filters = [];
-        if (blurPx > 0.25) filters.push('blur(' + blurPx.toFixed(2) + 'px)');
+        if (totalBlur > 0.25) filters.push('blur(' + totalBlur.toFixed(2) + 'px)');
         if (L.depthDim && zDist > dofDeadzone + 60 && L.z < cam.focusZ) {
           var dimK = clamp01((zDist - dofDeadzone - 60) / 360);
           filters.push('brightness(' + (1 - 0.18 * dimK).toFixed(3) + ')');
@@ -359,6 +461,7 @@
         L.el.style.filter = filters.length ? filters.join(' ') : 'none';
         L.el.style.opacity = String(clamp01(L.opacity));
       }
+      cam.speedMag = speedMag;
       return cam;
     }
 
@@ -366,6 +469,7 @@
       shots: shots,
       layers: layers,
       addStationHop: addStationHop,
+      addFocusZoom: addFocusZoom,
       addRackFocus: addRackFocus,
       addParallaxGlide: addParallaxGlide,
       addZoomThrough: addZoomThrough,
@@ -378,8 +482,11 @@
   }
 
   root.CinemaCamera25D = {
+    SHOT_SIZES: SHOT_SIZES,
     SPEED_CURVES: SPEED_CURVES,
     cubicBezier: cubicBezier,
+    anticipationEase: anticipationEase,
+    followThroughOffset: followThroughOffset,
     evalCurve: evalCurve,
     create: create,
   };

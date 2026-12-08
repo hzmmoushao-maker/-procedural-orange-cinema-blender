@@ -827,13 +827,83 @@ def draw_pixel_grid_panel(w_px: int = 605, h_px: int = 227, bg_rgb=(26, 30, 42),
 
 
 # ---------------------------------------------------------------------------
-# Optical Camera Whip-Pan Bridge (ONLY for joining two separate Blender world renders — ZERO PPT wipes!)
+# 4th Scene Engine: Video Background Plate Reader (Real yt-dlp Footage & Flow AI Video!)
+# ---------------------------------------------------------------------------
+class VideoBackgroundPlate:
+    """Loads real footage (`assets/video_real/`) or Flow AI-generated video (`assets/video_ai/`),
+    performs aspect-preserving cover center-crop to 1920x1080 (zero stretch / zero black bars!),
+    trims to `[clip_start_s, clip_end_s]`, and applies an optional editorial contrast scrim so
+    overlaid 2D kinetic typography & IP meet WCAG >= 4.5:1 readability!"""
+
+    def __init__(
+        self,
+        video_path: Path,
+        target_size: Tuple[int, int] = (1920, 1080),
+        clip_start_s: float = 0.0,
+        clip_end_s: Optional[float] = None,
+        speed: float = 1.0,
+        grade: str = "editorial_dim",  # 'natural' | 'editorial_dim' | 'noir_tint'
+        loop: bool = True,
+    ):
+        cap = cv2.VideoCapture(str(video_path))
+        if not cap.isOpened():
+            raise FileNotFoundError(f"Cannot open video background plate: {video_path}")
+        self.src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        self.speed = max(0.1, float(speed))
+        self.loop = bool(loop)
+        self.grade = grade
+        tw, th = target_size
+        start_f = max(0, int(round(clip_start_s * self.src_fps)))
+        end_f = int(round(clip_end_s * self.src_fps)) if clip_end_s is not None else 10**9
+        if start_f > 0:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, start_f)
+
+        self.frames: List[np.ndarray] = []
+        f_idx = start_f
+        while f_idx <= end_f:
+            ok, bgr = cap.read()
+            if not ok:
+                break
+            sh, sw = bgr.shape[:2]
+            sc = max(tw / float(max(1, sw)), th / float(max(1, sh)))
+            nw, nh = max(tw, int(round(sw * sc))), max(th, int(round(sh * sc)))
+            resized = cv2.resize(bgr, (nw, nh), interpolation=cv2.INTER_LINEAR)
+            x0, y0 = (nw - tw) // 2, (nh - th) // 2
+            crop = resized[y0:y0 + th, x0:x0 + tw]
+            if grade == "editorial_dim":
+                # Subtle 22% desat + calm 0.72 brightness scrim -> crisp 4.5:1 white kinetic text on top!
+                gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+                gray3 = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+                crop = cv2.addWeighted(crop, 0.78, gray3, 0.22, 0)
+                crop = np.clip(crop.astype(np.float32) * 0.72, 0, 255).astype(np.uint8)
+            elif grade == "noir_tint":
+                gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+                gray3 = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+                crop = cv2.addWeighted(crop, 0.30, gray3, 0.70, 0)
+                crop = np.clip(crop.astype(np.float32) * 0.56, 0, 255).astype(np.uint8)
+            self.frames.append(crop)
+            f_idx += 1
+        cap.release()
+        if not self.frames:
+            raise RuntimeError(f"Zero frames decoded from video background plate: {video_path}")
+
+    def at_time(self, local_t: float) -> np.ndarray:
+        idx = int(round(max(0.0, local_t) * self.src_fps * self.speed))
+        if self.loop:
+            idx = idx % len(self.frames)
+        else:
+            idx = max(0, min(len(self.frames) - 1, idx))
+        return self.frames[idx]
+
+
+# ---------------------------------------------------------------------------
+# Designed High-Tension Cross-Scene Transitions (ONLY between DIFFERENT color families or dimensions!)
+# NEVER use these to flip between two same-color 2D slides — use CinemaCamera25D continuous camera instead!
 # ---------------------------------------------------------------------------
 def optical_whip_bridge(img_a: np.ndarray, img_b: np.ndarray, u: float,
                         axis: str = "x", direction: int = -1) -> np.ndarray:
-    """True fast optical camera whip-pan bridge (6-9 frames = 0.22-0.30s) with heavy
-    directional shutter streak blur peaking mid-whip — feels like an in-camera whip pan,
-    NEVER a PowerPoint circle/bar wipe!"""
+    """Fast optical camera whip-pan bridge (6-9 frames = 0.22-0.30s) with heavy
+    directional shutter streak blur peaking mid-whip — cross-scene / cross-dimension ONLY!"""
     H, W = img_a.shape[:2]
     e = ease_sfs(u, 3.8)
     out = np.zeros_like(img_a)
@@ -871,4 +941,77 @@ def optical_whip_bridge(img_a: np.ndarray, img_b: np.ndarray, u: float,
             ker = np.zeros((k, 1), dtype=np.float32)
             ker[:, 0] = 1.0 / k
             out = cv2.filter2D(out, -1, ker)
+    return out
+
+
+def mask_wipe_transition(
+    img_a: np.ndarray,
+    img_b: np.ndarray,
+    u: float,
+    shape: str = "diagonal_slash",
+    accent="orange",
+    stripe_px: int = 18,
+) -> np.ndarray:
+    """High-tension graphic Mask Transition (遮罩转场) for cross-color (Paper <-> Noir) or
+    cross-dimension (2D <-> 3D <-> Video) scene boundaries with a crisp leading accent edge!
+    Shapes: 'diagonal_slash' | 'center_split' | 'accent_bar' | 'iris_zoom'."""
+    H, W = img_a.shape[:2]
+    e = ease_sfs(clamp01(u), 3.6)
+    acc_rgb = resolve_accent_rgb(accent)
+    acc_bgr = np.array([acc_rgb[2], acc_rgb[1], acc_rgb[0]], dtype=np.uint8)
+
+    yy, xx = np.mgrid[0:H, 0:W]
+    if shape == "center_split":
+        half_w = e * (W * 0.5 + stripe_px)
+        dist = np.abs(xx - W * 0.5)
+        mask_b = dist <= half_w
+        mask_stripe = (dist > max(0.0, half_w - stripe_px)) & (dist <= half_w) & (0.04 < e < 0.96)
+    elif shape == "iris_zoom":
+        max_r = math.hypot(W * 0.5, H * 0.5) + stripe_px
+        rad = e * max_r
+        dist = np.hypot(xx - W * 0.5, yy - H * 0.5)
+        mask_b = dist <= rad
+        mask_stripe = (dist > max(0.0, rad - stripe_px)) & (dist <= rad) & (0.04 < e < 0.96)
+    elif shape == "accent_bar":
+        cut_x = e * (W + stripe_px)
+        mask_b = xx <= cut_x
+        mask_stripe = (xx > cut_x - stripe_px) & (xx <= cut_x) & (0.04 < e < 0.96)
+    else:  # 'diagonal_slash'
+        slope = 0.24
+        diag = xx + yy * slope
+        max_d = W + H * slope + stripe_px
+        cut_d = e * max_d
+        mask_b = diag <= cut_d
+        mask_stripe = (diag > cut_d - stripe_px) & (diag <= cut_d) & (0.04 < e < 0.96)
+
+    out = np.where(mask_b[:, :, None], img_b, img_a)
+    if np.any(mask_stripe):
+        out[mask_stripe] = acc_bgr
+    return out
+
+
+def morph_zoom_transition(
+    img_a: np.ndarray,
+    img_b: np.ndarray,
+    u: float,
+    direction: str = "in",
+) -> np.ndarray:
+    """High-tension Match/Morph Zoom Transition (形变/匹配缩放转场) bridging cross-color or
+    2D <-> 3D <-> Video scenes by scaling outgoing & incoming frames along matching optical momentum."""
+    H, W = img_a.shape[:2]
+    e = ease_sfs(clamp01(u), 3.4)
+    sign = 1.0 if direction == "in" else -1.0
+    sc_a = 1.0 + sign * 0.28 * e
+    sc_b = 1.0 - sign * 0.22 * (1.0 - e)
+
+    def _zoom(im, sc):
+        M = cv2.getRotationMatrix2D((W * 0.5, H * 0.5), 0.0, max(0.5, sc))
+        return cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT101)
+
+    za = _zoom(img_a, sc_a)
+    zb = _zoom(img_b, sc_b)
+    out = cv2.addWeighted(za, 1.0 - e, zb, e, 0.0)
+    k = int(round(math.sin(u * math.pi) * 14)) | 1
+    if k >= 3:
+        out = cv2.GaussianBlur(out, (k, k), 0)
     return out

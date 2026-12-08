@@ -1,8 +1,8 @@
-# 16:9 Editorial Monochrome UI, 2.5D Virtual Camera & Free Z-Layer IP Constitution (`v5.1.0`)
+# 16:9 Editorial Monochrome UI, 2D Visual Props, Video Overlays & Free Z-Layer IP Constitution (`v6.0.0`)
 
-Single Source of Truth: [`../engine/design_tokens.py`](../engine/design_tokens.py) · [`../engine/camera_25d.js`](../engine/camera_25d.js) · [`../engine/kinetic_type.js`](../engine/kinetic_type.js) · [`../engine/stage_ip_bridge.js`](../engine/stage_ip_bridge.js).
+Single Source of Truth: [`../engine/design_tokens.py`](../engine/design_tokens.py) · [`../engine/camera_25d.js`](../engine/camera_25d.js) · [`../engine/kinetic_type.js`](../engine/kinetic_type.js) · [`../engine/stage_ip_bridge.js`](../engine/stage_ip_bridge.js) · [`../scripts/fetch_video_clip.py`](../scripts/fetch_video_clip.py).
 
-> **ANTI-TEMPLATE & FREE-LAYERING IRON RULE**: This specification locks **surfaces, typography, border weights, `CinemaCamera25D` optical Z-DOF/parallax physics, kinetic text physics, and auto-calibrated lip-sync** — NEVER rigid card-box layouts or hardcoded IP gimmick templates! Boxed `.ed-card` layouts MUST stay **`<= 30%`** of 2.5D beats (`>= 70%` frameless!), and the IP MUST participate freely on the **Z depth axis** as an equal spatial compositional element!
+> **ANTI-PURE-TEXT & ANTI-TEMPLATE IRON RULE (`v6.0.0`)**: Never build 2D scenes consisting ONLY of text + tiny 24px wireframe icons! Pair key ideas and categories with **real visual props (`assets/props_2d/` cutouts/illustrations/photos)** + **genuine foreground/background blurred depth props** (never just blurred mono text!), enforce **`<= 30%` boxed `.ed-card`**, keep **same-color scenes on ONE continuous `CinemaCamera25D` with Shot-Size push-ins (`addFocusZoom`)**, and maintain WCAG **`>= 4.5:1`** contrast over Video Background Scenes (`VideoBackgroundPlate`)!
 
 ---
 

@@ -43,6 +43,7 @@ from pixel_cast_kit import PixelCanvas
 from stage2d_and_ip import (
     DEFAULT_IP_DIR,
     MultiPoseIPHost,
+    VideoBackgroundPlate,
     composite_depth_sandwich,
     draw_bottom_caption,
     draw_browser_card,
@@ -52,6 +53,8 @@ from stage2d_and_ip import (
     draw_pixel_tag,
     draw_summary_card,
     make_mobile_preview,
+    mask_wipe_transition,
+    morph_zoom_transition,
     optical_whip_bridge,
 )
 from PIL import Image
@@ -246,30 +249,32 @@ cam.registerLayer(bgWord, {{ x: 960, y: 540, z: -140 }});
 const ip = ctx.StageIPBridge.mountStageIP(stage, {{ camera: cam, ipDir: '/ip', customDir: '/custom', x: 960, y: 1080, z: 0 }});
 cam.registerLayer(fgBar, {{ x: 960, y: 540, z: 160 }});
 
-// Shot 1: focus on IP (z=0), pan right by +400px; Shot 2: rack focus from IP (0) -> bgWord (-140)!
+// Shot 1: focus on IP (z=0), pan right by +400px; Shot 2: focusZoom CLOSEUP onto bgWord (-140) with velocity blur!
 cam.addParallaxGlide(0.0, 1.0, {{ x1: 1360, focusZ1: 0 }})
-   .addRackFocus(1.0, 2.0, {{ focusZ0: 0, focusZ1: -140 }});
+   .addFocusZoom(1.0, 1.8, {{ x: 960, y: 540, z: -140 }}, {{ shotSize: 'CLOSEUP', holdUntil: 2.2 }});
 
 ctx.StageIPBridge.setIPState(ip, 0.1, {{ pose: 'bespoke_hero', mouthCode: 3 }});
 if (!ip.anchors.bespoke_hero) throw new Error('custom manifest anchor not merged');
 if (ip.mouthImgs.wide_o.style.display !== 'block') throw new Error('custom pose mouth not active');
 
-cam.applyFrame(0.5);
+const cMid = cam.applyFrame(0.5);
+if (!(cMid.speedMag > 100)) throw new Error('velocity tracking missing');
 // 1. Natural sandwich z-index: bgWord (860) < IP (1000) < fgBar (1160)
 if (!(Number(bgWord.style.zIndex) < Number(ip.wrap.style.zIndex) && Number(ip.wrap.style.zIndex) < Number(fgBar.style.zIndex))) {{
   throw new Error('z-index sandwich failed: ' + bgWord.style.zIndex + '/' + ip.wrap.style.zIndex + '/' + fgBar.style.zIndex);
 }}
-// 2. Optical DOF at focusZ=0: IP sharp (none), bgWord & fgBar blurred!
-if (ip.wrap.style.filter !== 'none') throw new Error('IP should be sharp at focusZ=0: ' + ip.wrap.style.filter);
+// 2. Optical DOF at focusZ=0: bgWord & fgBar blurred!
 if (!bgWord.style.filter.includes('blur(') || !fgBar.style.filter.includes('blur(')) throw new Error('fg/bg bokeh missing');
 // 3. True perspective parallax shear: fg moves further left than IP, which moves further left than bgWord!
 const tx = (el) => parseFloat(el.style.transform.match(/translate3d\\(([-0-9.]+)px/)[1]);
 if (!(tx(fgBar) < tx(ip.wrap) && tx(ip.wrap) < tx(bgWord))) throw new Error('parallax shear ordering wrong');
 
-// 4. Rack focus to bgWord (z=-140): bgWord snaps sharp, IP now blurs!
-cam.applyFrame(2.0);
-if (bgWord.style.filter !== 'none') throw new Error('bgWord should snap sharp after rack focus: ' + bgWord.style.filter);
-if (!ip.wrap.style.filter.includes('blur(')) throw new Error('IP should blur after rack focus to bgWord');
+// 4. FocusZoom CLOSEUP to bgWord (z=-140): bgWord snaps sharp, IP blurs, zoom hits CLOSEUP (~1.62+)!
+const cEnd = cam.applyFrame(2.1);
+if (!(cEnd.zoom >= 1.60)) throw new Error('CLOSEUP shotSize zoom failed: ' + cEnd.zoom);
+if (bgWord.style.filter !== 'none') throw new Error('bgWord should snap sharp after focusZoom: ' + bgWord.style.filter);
+if (!ip.wrap.style.filter.includes('blur(')) throw new Error('IP should blur after focusZoom to bgWord');
+if (ctx.CinemaCamera25D.anticipationEase(0.11, 0.14) >= 0) throw new Error('anticipation pullback missing');
 console.log('CAMERA_25D_ZLAYER_OK');
 """
         probe_out = subprocess.check_output(["node", "-e", cam25d_probe], text=True)
@@ -352,14 +357,27 @@ console.log('CAMERA_25D_ZLAYER_OK');
         b = np.full((480, 854, 3), 180, dtype=np.uint8)
         assert optical_whip_bridge(a, b, 0.5, axis="x").shape == (480, 854, 3)
         assert optical_whip_bridge(a, b, 0.5, axis="y").shape == (480, 854, 3)
+        for sh in ("diagonal_slash", "center_split", "iris_zoom", "accent_bar"):
+            assert mask_wipe_transition(a, b, 0.5, shape=sh, accent="orange").shape == (480, 854, 3)
+        assert morph_zoom_transition(a, b, 0.5, direction="in").shape == (480, 854, 3)
 
-        # Verify Stage 2 Static Keyframe Storyboard Board CLI v5.1.0 (Custom IP strip + 0-10s Hook row + Z-layer tags)
+        # Verify 4th Scene Type: fetch_video_clip.py --self-test + VideoBackgroundPlate cover-crop reader!
+        subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "fetch_video_clip.py"), "--self-test"], check=True)
+        vplate = VideoBackgroundPlate(draft_mp4, target_size=(1920, 1080), clip_start_s=0.0, clip_end_s=1.0, grade="editorial_dim")
+        assert vplate.at_time(0.4).shape == (1080, 1920, 3)
+
+        # Verify Stage 2 Full-Screen Browser Storyboard Board CLI v6.0.0 (4-Scene + 3D Plan Card + Flow AI Prompt + 9-Point Standards)
         sb_spec = td / "storyboard_spec.json"
         sb_html = td / "storyboard_board.html"
         sb_spec.write_text(json.dumps({
-            "title": "Smoke Test Stage 2 Storyboard v5.1.0",
+            "title": "Smoke Test Stage 2 Browser Storyboard v6.0.0",
             "accent_hex": "#F25114",
-            "badges": ["Sightline 0 Blocked", "Cards <= 25%", "Hook 0-10s Kinetic"],
+            "badges": ["4-Scene Architecture", "Cards <= 25%", "Hook 0-10s Kinetic"],
+            "production_standards": [
+                {"category": "动效", "detail": "Disney Anticipation + Overlapping + Velocity Motion Blur"},
+                {"category": "运镜", "detail": "Shot-Size FocusZoom + 3-Layer Parallax + Rack Focus"},
+                {"category": "剪辑", "detail": "Same-color One-Take + Cross-color Mask/Morph + J-Cut"},
+            ],
             "custom_ip": {
                 "summary": "2x2 bespoke custom poses auto-calibrated for 4-state talking mouth",
                 "qa_lipsync_image": str(custom_ip_dir / "qa_lipsync.png"),
@@ -367,31 +385,59 @@ console.log('CAMERA_25D_ZLAYER_OK');
                     {"name": "custom_fist_pump_hype", "image": str(custom_ip_dir / "custom_fist_pump_hype.png"), "use": "Opening hook punch", "mouth": "auto-calibrated 4-state"},
                 ],
             },
-            "scenes": [{
-                "id": "SCENE 01",
-                "tag": "HOOK · 3D + 2.5D",
-                "is_hook": True,
-                "title": "0-10s Kinetic Hook Sequence",
-                "time": "00:00 - 00:10",
-                "sightline": "0 BLOCKED",
-                "transition_out": "8f Optical Whip ->",
-                "frames": [
-                    {"id": "KF 01", "t": "00.2s", "image": str(master_png), "clause": "首帧即动钩子", "motion": "snappy_station_whip", "z_layers": "fg(+160) > IP(0) > 巨字(-140)", "dof": "focusZ=0", "ip": "custom lip-sync live"},
-                ],
-            }],
+            "props_2d": [
+                {"name": "visual_prop_sample", "role": "Category concrete prop", "layer": "mid", "image": str(tex_dir / "actor.png")},
+            ],
+            "scenes": [
+                {
+                    "id": "SCENE 01",
+                    "scene_type": "2d_noir",
+                    "is_hook": True,
+                    "title": "0-10s Kinetic Hook (Same-Color One-Take)",
+                    "time": "00:00 - 00:10",
+                    "transition_out": "Diagonal Mask Wipe ->",
+                    "frames": [
+                        {"id": "KF 01", "t": "00.2s", "shot_size": "CLOSEUP", "image": str(master_png), "clause": "首帧即动钩子", "motion": "addFocusZoom CLOSEUP + Velocity Blur", "z_layers": "fg(+160) > IP(0) > 巨字(-140)", "props": "3D cutout prop", "dof": "focusZ=0", "ip": "custom lip-sync live"},
+                    ],
+                },
+                {
+                    "id": "SCENE 02",
+                    "scene_type": "3d_plan",
+                    "title": "Early 3D Blueprint Marker (Approve Before Modeling)",
+                    "time": "00:10 - 00:30",
+                    "transition_out": "Morph Zoom ->",
+                    "plan_3d": {"world": "Architectural gallery vs=0.20", "props": "Hero physical mechanism", "camera": "station_hop + orbit + dolly_zoom"},
+                    "frames": [],
+                },
+                {
+                    "id": "SCENE 03",
+                    "scene_type": "video_ai",
+                    "title": "Flow AI Video Background + 2D Overlay",
+                    "time": "00:30 - 00:38",
+                    "transition_out": "8f Optical Whip ->",
+                    "video_plan": {
+                        "source_mode": "Gemini Ultra Flow (Omni 1.2 Flash)",
+                        "target_path": "assets/video_ai/ai_01.mp4",
+                        "ref_image": "assets/default_ip/front.png",
+                        "overlay_2d": "Kinetic HouZunSongTi verdict bottom-third",
+                        "flow_prompt": "Cinematic studio shot, white-haired anime character reacting energetically, clean neutral studio backdrop, 30fps smooth motion",
+                    },
+                    "frames": [],
+                },
+            ],
         }, ensure_ascii=False), encoding="utf-8")
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "build_storyboard_board.py"), "--spec", str(sb_spec), "--out", str(sb_html)], check=True)
         sb_text = sb_html.read_text(encoding="utf-8")
-        assert "390px" in sb_text and "HOOK 0-10s" in sb_text and "CUSTOM IP" in sb_text and "fg(+160)" in sb_text
-        print("[4/5] CinemaCamera25D Z-DOF/parallax, auto-mouth custom IP, Storyboard v5.1 & bouncy_funk audio verified")
+        assert "390px" in sb_text and "HOOK 0-10s" in sb_text and "CUSTOM IP" in sb_text and "3D 建模规划卡" in sb_text and "复制提示词" in sb_text and "2D VISUAL PROPS" in sb_text
+        print("[4/5] v6.0.0 CinemaCamera25D ShotSize/MotionBlur, VideoBackgroundPlate, fetch_video_clip, Mask/Morph & 4-Scene Browser Storyboard verified")
 
-        # Step 4: Ruthless v5.1 QA 6/6 self-test (including dead_hook=FAIL) + full audit PASS on 480p@30fps draft!
+        # Step 4: Ruthless v6.0 QA 6/6 self-test (including dead_hook=FAIL) + full audit PASS on 480p@30fps draft!
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "audit_voxel_cinema.py"), "--self-test"], check=True)
         subprocess.run([
             sys.executable, str(SKILL_ROOT / "scripts" / "audit_voxel_cinema.py"),
             str(draft_mp4), "--tier", "draft", "--aspect", "16:9",
         ], check=True)
-        print("[5/5] ALL v5.1.0 WORLD-SCALE 3D + 2.5D VIRTUAL CINEMA SMOKE TESTS PASSED 100%!")
+        print("[5/5] ALL v6.0.0 ALL-IN-ONE 4-SCENE CINEMA SMOKE TESTS PASSED 100%!")
 
 
 if __name__ == "__main__":

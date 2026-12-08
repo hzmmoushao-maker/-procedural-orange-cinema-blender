@@ -1,29 +1,26 @@
-# True Film Cinematography (3D + 2.5D), `0–10s` Hook Dynamics & Sightline Playbook (`v5.1.0`)
+# True Film Cinematography (3D + 2.5D), Shot-Size Push-Ins & Same-Color Continuity Playbook (`v6.0.0`)
 
-You are **shooting a high-retention, film-grade 3D/2.5D visual cinema piece**, NOT slowly drifting across a flat PowerPoint slide!
+You are **shooting a high-retention, film-grade 4-scene visual cinema piece**, NOT flipping flat PowerPoint slides!
 **STRICTLY BANNED**:
+- **Same-color PPT page-swaps or whip-jumps**: Two consecutive beats in the SAME color family (`2d_noir` -> `2d_noir`, or `2d_paper` -> `2d_paper`) MUST share ONE `CinemaCamera25D` continuous space — NEVER hard-cut or whip-swap between disconnected black/white screens!
+- **Static `1.0x` overview framing where everything dumps on screen at once**: Always vary **Shot Sizes (`WIDE → MEDIUM → MEDIUM_CLOSE → CLOSEUP`)** via **`cam.addFocusZoom()`** so the lens pushes tight onto whatever the narrator is stressing right now!
 - **Dead/static opening (`0.0–2.0s` motionless)** or weak `0–10s` hook sequences (auto-blocked by `audit_voxel_cinema.py` `opening_hook_impact`!).
-- **Flat 2D slide-swaps with zero 2.5D camera, zero Z-DOF blur, and zero parallax** — ALL 2.5D acts MUST run inside **`CinemaCamera25D`** (`engine/camera_25d.js`)!
 - **Blocked center-frame 3D sightlines** (auto-caught by `CinemaDirectorRig.bake(..., audit_sightlines=True, strict_sightlines=True)`!).
-- **Delayed subject-action mismatch** or static frame-1 3D text plaques.
-- **Sentence-level sluggishness (`4–8s` flat drifts)** or aimless mechanical left-right wobble.
 
 ---
 
-## 0. The `0–10s` Opening Hook, Sightline & 2.5D Virtual Camera Constitution (`v5.1.0`)
+## 0. The Same-Color Continuity, Shot-Size Push-In & Disney-12 Motion Constitution (`v6.0.0`)
 
-1. **`0–10s` Opening Hook Choreography (首帧即动 + 前 10 秒爆发递进!)**:
-   - Frame 1 (`t = 0.0s`) MUST ALREADY be in kinetic motion — e.g. immediate `comma_push` / `snappy_station_whip` dive, live rolling odometer number starting at `t = 0.0s`, foreground-to-hero Rack Focus, or enlarged midground IP occluding sweeping monumental title text behind it!
-   - Never park static for 2 seconds waiting for the narrator to finish the first clause; design the full `0–10s` as a 4–6 beat escalating sequence with zero stalls (`opening_hook_impact` verified!).
-2. **True 2.5D Film Virtual Camera (`engine/camera_25d.js` — `CinemaCamera25D`)**:
-   - Give EVERY 2.5D act true cinema depth parity with 3D:
-     - **One-Take Continuous Space**: Lay out all beats of a 2.5D act across `(x, y, z)` coordinates and travel seamlessly via `cam.addStationHop()`, `cam.addRackFocus()`, `cam.addParallaxGlide()`, `cam.addZoomThrough()`, and `cam.addImpactPunch()`.
-     - **3-Layer Z-Depth & Automatic Parallax Shear**: Register Foreground bokeh frames/accents (`z = +120..+260`), Midground hero (`z = 0`), and Background monumental bleed words/diagrams (`z = -120..-320`) — pinhole perspective automatically shears foreground faster than midground and background!
-     - **Live Optical 2.5D Rack Focus (`focusZ`)**: Animate `focusZ` smoothly across layers (e.g. `z=+160 -> z=0 (IP) -> z=-120 (giant text behind IP)`) so `CinemaCamera25D` computes exact optical `blur(|z - focusZ| * aperture)` per frame!
-3. **Zero-Occlusion 3D Sightline Raycast (`audit_sightlines=True`, MANDATORY!)**:
-   - Every 3D Blender script MUST pass `rig.bake(fps=30, total_frames=N, audit_sightlines=True, strict_sightlines=True)` with `0` blocked center-frame rays BEFORE Stage 2 Storyboard export!
-4. **Exact Clause-to-Action Timestamp Lock (`±0.15s`) + Comma-Clause Pacing (`0.8–2.2s`)**:
-   - Hop crisply between stations in `0.20–0.45s` (`snappy_station_whip`) and land into `0.8–1.8s` alive holds (`comma_push`), paired with `bouncy_funk` BGM (`122–126 BPM`) + `shouzhuo-sfx` foley!
+1. **Same-Color Continuity vs Cross-Scene Transitions**:
+   - **Within ONE Color Family (`Paper` OR `Noir`)**: Use ONE `CinemaCamera25D` continuous canvas — glide, push tight onto current detail (`addFocusZoom(..., { shotSize: 'CLOSEUP' })`), rack focus across Z layers (`addRackFocus`), zoom through (`addZoomThrough`), or parallax-track (`addParallaxGlide`)!
+   - **Across Color Families or Dimensions (`Paper ↔ Noir ↔ 3D ↔ Video`)**: Use high-tension designed transitions (`mask_wipe_transition`, `morph_zoom_transition`, `optical_whip_bridge`, Match Cut) paired with `0.15–0.30s` **J-cut / L-cut** audio breath!
+2. **2.5D Disney-12 Motion Craft + Velocity Shutter Motion Blur (`engine/camera_25d.js` + `engine/kinetic_type.js`)**:
+   - **`motionBlur: true`** (default ON in `CinemaCamera25D`) measures instantaneous camera velocity `(vx, vy, vZoom)` and applies parallax-scaled shutter blur during brisk whips/pushes automatically!
+   - Use **`anticipation_burst`** / **`KineticType.applyAnticipationPop()`** (wind-up squash before launch + overshoot settle) and **`applyFollowThroughGroup()`** (secondary badges/captions/props trail parent motion by 50–90ms — Overlapping Action!).
+3. **`0–10s` Opening Hook Choreography (首帧即动 + 前 10 秒爆发递进!)**:
+   - Frame 1 (`t = 0.0s`) MUST ALREADY be in kinetic motion (`opening_hook_impact` verified — zero frozen `0–2s` open!).
+4. **Zero-Occlusion 3D Sightline Raycast (`audit_sightlines=True`) + Exact Clause-Action Lock (`±0.15s`) + Comma Pacing (`0.8–2.2s`)**:
+   - Every 3D Blender script passes `strict_sightlines=True` with `0` blocked rays (with `motion_blur_position="START"` preventing Frame-1 sequence shutter misses!).
 
 ---
 

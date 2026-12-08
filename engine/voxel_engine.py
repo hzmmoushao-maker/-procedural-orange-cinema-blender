@@ -1045,6 +1045,9 @@ def setup_eevee_tier(tier: str = "draft", aspect: str = "16:9", fps: int = 30,
 
     scene.render.use_motion_blur = cfg["motion_blur"]
     scene.render.motion_blur_shutter = 0.55
+    # Prevent Frame-1 centered shutter from backward-sampling non-existent frame 0 on IMAGE SEQUENCE screens!
+    if hasattr(scene.render, "motion_blur_position"):
+        scene.render.motion_blur_position = "START"
 
     # Filmic AgX color management -> silky highlight rolloff, rich grounded blacks, ZERO garish neon clipping!
     try:
