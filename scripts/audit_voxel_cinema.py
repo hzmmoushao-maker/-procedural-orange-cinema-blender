@@ -110,25 +110,39 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
             void_border_frames += 1
     void_border_pct = 100.0 * void_border_frames / len(frames_small)
 
-    # 2. Color Harmony Discipline (Blocks Garish Rainbow Neon Clutter!)
+    # 2. Color Harmony Discipline (Blocks Garish Rainbow AND Red+Cyan Dual-RGB Gamer Clutter!)
     high_sat_pcts = []
     rainbow_clash_frames = 0
+    dual_rgb_frames = 0
+    total_px = 320 * 180
     for f_bgr in frames_small:
         hsv = cv2.cvtColor(f_bgr, cv2.COLOR_BGR2HSV)
         H_ch, S_ch, V_ch = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
         vivid = (S_ch >= 150) & (V_ch >= 80)
         v_cnt = int(np.count_nonzero(vivid))
-        high_sat_pct = 100.0 * v_cnt / (320 * 180)
+        high_sat_pct = 100.0 * v_cnt / total_px
         high_sat_pcts.append(high_sat_pct)
         if v_cnt >= 220:
             hb = (H_ch[vivid] // 30)
             counts = np.bincount(hb, minlength=6)
-            clashing = sum(1 for c in counts if (c / v_cnt) >= 0.08 and (100.0 * c / (320 * 180)) >= 0.45)
+            clashing = sum(1 for c in counts if (c / v_cnt) >= 0.08 and (100.0 * c / total_px) >= 0.45)
             if clashing >= 3:
                 rainbow_clash_frames += 1
+            # Dual-RGB gamer clash: simultaneous high-sat warm red/orange (H<24 or H>=162)
+            # AND cool electric cyan/blue (82<=H<=135) on the same frame!
+            warm_red_orange = int(np.count_nonzero(vivid & ((H_ch < 24) | (H_ch >= 162))))
+            cool_cyan_blue = int(np.count_nonzero(vivid & (H_ch >= 82) & (H_ch <= 135)))
+            if (
+                100.0 * warm_red_orange / total_px >= 0.55
+                and 100.0 * cool_cyan_blue / total_px >= 0.55
+                and (warm_red_orange / v_cnt) >= 0.10
+                and (cool_cyan_blue / v_cnt) >= 0.10
+            ):
+                dual_rgb_frames += 1
     high_sat_med = float(np.median(high_sat_pcts))
     high_sat_p90 = float(np.percentile(high_sat_pcts, 90))
     rainbow_clash_pct = 100.0 * rainbow_clash_frames / len(frames_small)
+    dual_rgb_pct = 100.0 * dual_rgb_frames / len(frames_small)
 
     # 3. Motion Energy, Kinetic Whip Cadence & Optical Flow
     maes = []
@@ -146,9 +160,9 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
     p90_motion = float(np.percentile(maes, 90)) if maes else 0.0
     speed_dynamic_ratio = p90_motion / max(0.5, p25_motion)
 
-    # Static stall / flat PPT slide detector (>= 2.0s with minimal camera/spatial shift)
+    # Static stall / flat PPT slide detector (>= 1.8s with minimal camera/spatial shift — comma-paced!)
     stall_spans = []
-    win_n = max(4, int(round(2.0 / step_s)))
+    win_n = max(4, int(round(1.8 / step_s)))
     i = 0
     while i + win_n < len(grays):
         g0, g1 = grays[i], grays[i + win_n]
@@ -214,12 +228,12 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
         {"name": "aspect_match", "pass": abs(ar - target_ar) < 0.03, "detail": f"{ar:.4f} vs {aspect}"},
         {"name": "fps_30_fluid", "pass": 29.5 <= fps <= 60.5, "detail": f"{fps:.2f} fps (30fps required even in draft!)"},
         {"name": "no_void_collapse", "pass": void_border_pct <= 36.0, "detail": f"{void_border_pct:.1f}% frames surrounded by flat blank void ring (<=36%)"},
-        {"name": "color_harmony_discipline", "pass": high_sat_med <= 24.0 and rainbow_clash_pct <= 15.0, "detail": f"vivid_med={high_sat_med:.1f}% (<=24%), rainbow_clash={rainbow_clash_pct:.1f}% (<=15%)"},
+        {"name": "color_harmony_discipline", "pass": high_sat_med <= 22.0 and high_sat_p90 <= 32.0 and rainbow_clash_pct <= 15.0 and dual_rgb_pct <= 12.0, "detail": f"vivid_med={high_sat_med:.1f}% (<=22%), vivid_p90={high_sat_p90:.1f}% (<=32%), rainbow={rainbow_clash_pct:.1f}% (<=15%), dual_rgb={dual_rgb_pct:.1f}% (<=12%)"},
         {"name": "no_highlight_clip", "pass": p95_med <= 248.0 and p95_max <= 254.0, "detail": f"P95 med={p95_med:.1f}, max={p95_max:.1f}"},
         {"name": "no_black_flashes", "pass": black_flashes == 0, "detail": f"{black_flashes} dark flash frames"},
         {"name": "no_dead_frames", "pass": frozen_pct <= 16.0 and hold_drift >= 0.45, "detail": f"frozen={frozen_pct:.1f}%, drift={hold_drift:.2f}"},
-        {"name": "no_static_stalls", "pass": len(stall_spans) == 0, "detail": f"{len(stall_spans)} static stalls >=2.0s"},
-        {"name": "cinema_easing_dynamics", "pass": p90_motion >= 4.5 and speed_dynamic_ratio >= 1.45, "detail": f"p25_mae={p25_motion:.2f}, p90_mae={p90_motion:.2f} (>=4.5), speed_ratio={speed_dynamic_ratio:.2f}x (>=1.45x)"},
+        {"name": "no_static_stalls", "pass": len(stall_spans) == 0, "detail": f"{len(stall_spans)} static stalls >=1.8s"},
+        {"name": "cinema_easing_dynamics", "pass": p90_motion >= 5.5 and speed_dynamic_ratio >= 1.55, "detail": f"p25_mae={p25_motion:.2f}, p90_mae={p90_motion:.2f} (>=5.5), speed_ratio={speed_dynamic_ratio:.2f}x (>=1.55x)"},
         {"name": "transition_easing_craft", "pass": hard_cut_ratio <= 0.40, "detail": f"raw_cuts={raw_cuts}, ramped={ramped}, ratio={hard_cut_ratio:.3f}"},
         {"name": "no_aimless_pingpong", "pass": len(pingpong_spans) == 0, "detail": f"{len(pingpong_spans)} aimless >=3-rev wobble spans"},
     ]
@@ -242,7 +256,9 @@ def analyze_video(path: Path, tier: str = "master", aspect: str = "16:9", requir
 def run_self_test():
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
-        good_p, frz_p, rainbow_p, void_p = td / "good.mp4", td / "frz.mp4", td / "rainbow.mp4", td / "void.mp4"
+        good_p, frz_p, rainbow_p, dual_rgb_p, void_p = (
+            td / "good.mp4", td / "frz.mp4", td / "rainbow.mp4", td / "dual_rgb.mp4", td / "void.mp4",
+        )
 
         def mk(out_p, mode, n=90):
             vw = cv2.VideoWriter(str(out_p), cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (854, 480))
@@ -258,6 +274,14 @@ def run_self_test():
                     for k, col in enumerate(colors):
                         x0 = (k * 170 + shift) % 854
                         cv2.rectangle(img, (x0, 0), (min(854, x0 + 165), 480), col, -1)
+                elif mode == "dual_rgb":
+                    # Tacky RGB gamer server-rack: dark background + glowing neon orange/red + glowing neon cyan/blue strips
+                    img = np.full((480, 854, 3), (28, 22, 18), dtype=np.uint8)
+                    shift = (f * 10) % 240
+                    for gx in range(-120, 960, 120):
+                        x = gx + shift
+                        cv2.rectangle(img, (x, 40), (x + 28, 440), (20, 80, 245), -1)    # Neon red-orange
+                        cv2.rectangle(img, (x + 42, 40), (x + 70, 440), (240, 215, 35), -1)  # Neon electric cyan-blue
                 else:
                     # World-filled muted architectural neutral + true S-curve film acceleration (slow-in -> fast -> slow-out)
                     img = np.full((480, 854, 3), (48, 42, 38), dtype=np.uint8)
@@ -272,14 +296,16 @@ def run_self_test():
                 vw.write(img)
             vw.release()
 
-        mk(good_p, "good", 90); mk(frz_p, "frozen", 90); mk(rainbow_p, "rainbow", 90); mk(void_p, "void", 90)
+        mk(good_p, "good", 90); mk(frz_p, "frozen", 90); mk(rainbow_p, "rainbow", 90); mk(dual_rgb_p, "dual_rgb", 90); mk(void_p, "void", 90)
         assert analyze_video(good_p, "draft")["all_pass"], "good clip should PASS"
         assert not analyze_video(frz_p, "draft")["all_pass"], "frozen clip should FAIL"
         r_rb = analyze_video(rainbow_p, "draft")
         assert not next(c for c in r_rb["checks"] if c["name"] == "color_harmony_discipline")["pass"], "rainbow clip should FAIL color_harmony"
+        r_drgb = analyze_video(dual_rgb_p, "draft")
+        assert not next(c for c in r_drgb["checks"] if c["name"] == "color_harmony_discipline")["pass"], "dual-RGB red+cyan clip should FAIL color_harmony"
         r_vd = analyze_video(void_p, "draft")
         assert not next(c for c in r_vd["checks"] if c["name"] == "no_void_collapse")["pass"], "floating slab void clip should FAIL no_void_collapse"
-        print("AUDIT_V2_SELF_TEST: PASS (4/4 verified: good=PASS, frozen=FAIL, rainbow=FAIL, void_collapse=FAIL)")
+        print("AUDIT_V2_SELF_TEST: PASS (5/5 verified: good=PASS, frozen=FAIL, rainbow=FAIL, dual_rgb=FAIL, void_collapse=FAIL)")
 
 
 def main():

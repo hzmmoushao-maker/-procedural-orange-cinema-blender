@@ -1,30 +1,30 @@
-"""True Film Cinematography Camera Engine (v3.0.0 — CinemaDirectorRig).
+"""True Film Cinematography Camera Engine (v4.0.0 — CinemaDirectorRig: Comma-Beat Station-Hop, DOF & Parallax).
 
-Replaces robotic point-to-point teleports & repetitive left-right whip spam with
-REAL physical cinema camera grammar, exact Cubic-Bezier Speed-Graph curves,
-decoupled Optical Rack Focus, Polar Crane Orbits, Hitchcock Vertigo Dolly-Zoom,
-and expressive Camera Roll / Banking!
-
-Why this solves "瞎运镜 / 只会左移右移 / 只会爆冲":
+Replaces robotic point-to-point teleports, sluggish 5-8s sentence drifts, and repetitive left-right wobble with
+REAL physical cinema camera grammar calibrated to high-retention short-form visual storytelling:
   1. EXACT CUBIC-BEZIER SPEED GRAPHS (AE / DaVinci / Maya Graph Editor curves):
-     - `ease_in_out_cinema` (先慢 → 丝滑加速 → 先快后慢温柔落定)
-     - `slow_in_fast_out`   (先慢后快：蓄力推近 / 穿屏潜入 / 悬念递进)
-     - `fast_in_slow_out`   (先快后慢：破门涌出 / 长尾定格余韵)
-     - `dramatic_s_surge`   (极慢起步 → 中段爆发甩镜 → 极慢阻尼刹车)
-     - `weighted_steadicam` (电影斯坦尼康稳重滑轨)
-     - `overshoot_settle`   (微过冲物理阻尼云台回弹)
-  2. TRUE ORTHONORMAL CAMERA MATRIX WITH ROLL (NO rigid TRACK_TO roll-lock!):
-     Enables subtle cinema drone/crane banking (±3°-5°) into curved arcs and
-     expressive Dutch tilt (+6°-8°) during psychological tension / chaos.
-  3. DECOUPLED OPTICAL RACK FOCUS (`focus_dist`):
-     Camera can glide calmly while shallow f/1.8 focus smoothly shifts from
-     foreground subject -> midground screen -> background architecture!
-  4. REAL FILM SHOT ARCHETYPES (Polar Orbits, 3D Bezier Cranes, Vertigo Dolly-Zoom):
-     Every shot flows seamlessly from the exact end pose of the previous shot
-     with motivated emotional pacing — ZERO robotic stop-and-go teleports!
+     - `snappy_station_whip` (0.25-0.45s brisk station hop / curved whip with shutter motion blur!)
+     - `comma_push`          (immediate crisp push-in landing on the stressed comma word -> silky alive drift)
+     - `ease_in_out_cinema`  (先慢 → 丝滑加速 → 先快后慢温柔落定)
+     - `slow_in_fast_out`    (先慢后快：蓄力推近 / 穿屏潜入 / 悬念递进)
+     - `fast_in_slow_out`    (先快后慢：破门涌出 / 长尾定格余韵)
+     - `dramatic_s_surge`    (极慢起步 → 中段爆发甩镜 → 极慢阻尼刹车)
+     - `weighted_steadicam`  (电影斯坦尼康稳重滑轨)
+     - `overshoot_settle`    (微过冲物理阻尼云台回弹)
+  2. ONE-TAKE STATION-TO-STATION CONTINUITY (`add_station_hop`, `add_dolly_along_row`):
+     Pre-stage the story's stations in ONE coherent 3D world so later props appear softly defocused in the
+     background before their beat; hop crisply between comma-clause stations in 0.25-0.45s, then hold with
+     motivated 1-1.5%/s forward/arc drift — ZERO sluggish dead air and ZERO aimless ping-pong!
+  3. THREE-LAYER OPTICAL DEPTH & RACK FOCUS (`focus_dist`, `f/1.8-2.2`):
+     Foreground bokeh occluder (<=15% edge) + razor-sharp midground hero + dim defocused background, with
+     true decoupled Optical Rack Focus and genuine parallax shear past foreground pillars/frames!
+  4. TRUE ORTHONORMAL CAMERA MATRIX WITH ROLL (NO rigid TRACK_TO roll-lock!):
+     Enables subtle cinema drone/crane banking (±3°-5°) into curved arcs and Dutch tilt (+6°-8°) on climax.
 """
 
+import json
 import math
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import bpy
@@ -121,7 +121,19 @@ def overshoot_settle(u: float) -> float:
     return base + ring
 
 
+def snappy_station_whip(u: float) -> float:
+    """干脆利落 0.25-0.45s 站点飞移曲线：迅捷加速带真实快门模糊，落点利落不拖泥带水."""
+    return cubic_bezier_ease(u, 0.72, 0.0, 0.20, 1.0)
+
+
+def comma_push(u: float) -> float:
+    """逗号短句推进曲线：踩重音字果断推进，随即滑入丝滑长尾微漂移，彻底告别软弱慢飘."""
+    return cubic_bezier_ease(u, 0.16, 0.88, 0.24, 1.0)
+
+
 SPEED_CURVES = {
+    "snappy_station_whip": snappy_station_whip,
+    "comma_push": comma_push,
     "ease_in_out_cinema": ease_in_out_cinema,
     "slow_in_fast_out": slow_in_fast_out,
     "fast_in_slow_out": fast_in_slow_out,
@@ -229,6 +241,7 @@ class CinemaDirectorRig:
         self.breath_amp = breath_amp
         self.shots: List[dict] = []
         self._last_state: Optional[dict] = None
+        self.sightline_issues: List[dict] = []
 
     def _default_start(self, fallback_pos, fallback_tgt, fallback_lens=38.0,
                        fallback_fstop=2.2, fallback_roll=0.0, fallback_focus=None):
@@ -514,24 +527,277 @@ class CinemaDirectorRig:
         return self._register_shot("match_emergence", t0, t1, curve, _eval)
 
     # ------------------------------------------------------------------
-    # BAKE CONTINUOUS TIMELINE WITH CINEMA BREATH & DIRECTOR LINT REPORT
+    # ARCHETYPE 8: Comma-Beat Station-to-Station Hop (一镜到底逗号级站点跃迁!)
+    # ------------------------------------------------------------------
+    def add_station_hop(
+        self, t_move0: float, t_move1: float, t_hold_end: float,
+        pos_station, tgt_station,
+        drift_pos_delta=(0.0, 0.35, 0.0), drift_tgt_delta=(0.0, 0.0, 0.0),
+        pos0=None, tgt0=None, arc_ctrl=None,
+        lens_station: float = 42.0, lens_hold_end: Optional[float] = None,
+        fstop: float = 2.0, bank_deg: float = -3.8, roll_end_deg: float = 0.0,
+        focus_dist0: Optional[float] = None, focus_dist1: Optional[float] = None,
+        move_curve: str = "snappy_station_whip", hold_curve: str = "comma_push",
+    ):
+        """High-energy one-take comma-clause cinema move:
+        1) `t_move0 -> t_move1` (typically 0.25-0.45s): brisk curved 3D Bezier travel between
+           spatial stations with shutter motion blur & physical crane banking (`snappy_station_whip`).
+        2) `t_move1 -> t_hold_end` (typically 0.8-1.8s): motivated micro-push/drift (`comma_push`)
+           while that comma-clause lands, with optional foreground->hero Optical Rack Focus!"""
+        dp, dt, dl, df, dr, _ = self._default_start(pos0 or (0, -6, 2), tgt0 or (0, 2, 2), lens_station, fstop)
+        p0 = Vector(pos0) if pos0 is not None else dp
+        p_st = Vector(pos_station)
+        p_ctrl = Vector(arc_ctrl) if arc_ctrl is not None else (p0 + p_st) * 0.5 + Vector((0.0, -0.4, 0.45))
+        g0 = Vector(tgt0) if tgt0 is not None else dt
+        g_st = Vector(tgt_station)
+        l0 = dl
+
+        def _eval_move(u: float) -> dict:
+            e = eval_curve(move_curve, u)
+            pos = quad_bezier_3d(p0, p_ctrl, p_st, e)
+            tgt = vlerp(g0, g_st, e)
+            roll = lerp(dr, roll_end_deg, e) + bank_deg * math.sin(e * math.pi)
+            fd = max(0.5, (tgt - pos).length)
+            return {
+                "pos": pos, "tgt": tgt,
+                "lens": lerp(l0, lens_station, e),
+                "fstop": float(fstop),
+                "roll": roll,
+                "focus_dist": fd if focus_dist0 is None else lerp(fd, focus_dist0, e),
+            }
+
+        self._register_shot("station_hop_move", t_move0, t_move1, move_curve, _eval_move)
+
+        if t_hold_end > t_move1 + 0.02:
+            p_end = p_st + Vector(drift_pos_delta)
+            g_end = g_st + Vector(drift_tgt_delta)
+            l_end = float(lens_hold_end) if lens_hold_end is not None else float(lens_station + 2.5)
+
+            def _eval_hold(u: float) -> dict:
+                e = eval_curve(hold_curve, u)
+                pos = vlerp(p_st, p_end, e)
+                tgt = vlerp(g_st, g_end, e)
+                auto_fd = max(0.5, (tgt - pos).length)
+                if focus_dist0 is not None and focus_dist1 is not None:
+                    ef = eval_curve("ease_in_out_cinema", clamp01((u - 0.08) / 0.80))
+                    fd = lerp(focus_dist0, focus_dist1, ef)
+                else:
+                    fd = auto_fd
+                return {
+                    "pos": pos, "tgt": tgt,
+                    "lens": lerp(lens_station, l_end, e),
+                    "fstop": float(fstop),
+                    "roll": float(roll_end_deg),
+                    "focus_dist": fd,
+                }
+
+            self._register_shot("station_hop_hold", t_move1, t_hold_end, hold_curve, _eval_hold)
+        return self
+
+    # ------------------------------------------------------------------
+    # ARCHETYPE 9: Continuous Dolly Along Row / Timeline (沿序列视差横移!)
+    # ------------------------------------------------------------------
+    def add_dolly_along_row(
+        self, t0: float, t1: float,
+        pos_start, pos_end, tgt_start, tgt_end,
+        lens: float = 46.0, fstop: float = 1.9, roll_deg: float = -2.5,
+        curve: str = "comma_push",
+    ):
+        """Glides cleanly along a sequence of props, cards, or timeline dates with shallow
+        foreground/background bokeh and genuine horizontal/oblique parallax shear."""
+        p0, p1 = Vector(pos_start), Vector(pos_end)
+        g0, g1 = Vector(tgt_start), Vector(tgt_end)
+
+        def _eval(u: float) -> dict:
+            e = eval_curve(curve, u)
+            pos = vlerp(p0, p1, e)
+            tgt = vlerp(g0, g1, e)
+            return {
+                "pos": pos, "tgt": tgt,
+                "lens": float(lens),
+                "fstop": float(fstop),
+                "roll": float(roll_deg),
+                "focus_dist": max(0.5, (tgt - pos).length),
+            }
+
+        return self._register_shot("dolly_along_row", t0, t1, curve, _eval)
+
+    # ------------------------------------------------------------------
+    # 3D SIGHTLINE RAYCAST OCCLUSION AUDITOR (v5.0.0 — Zero Pillar/Wall Blocking!)
+    # ------------------------------------------------------------------
+    def _is_small_hero_self_hit(self, hit_obj, tgt: Vector, max_hero_dim: float = 4.5, pad: float = 0.28) -> bool:
+        """Return True ONLY if `hit_obj` is a reasonably compact hero prop (<=4.5m across) whose
+        world-space AABB encloses `tgt` — avoiding false positives when aiming at the center of a
+        thick hero sculpture while STILL catching pillars inside a giant merged world room mesh."""
+        if hit_obj is None or not getattr(hit_obj, "bound_box", None):
+            return False
+        mw = hit_obj.matrix_world
+        corners = [mw @ Vector(c) for c in hit_obj.bound_box]
+        xs = [p.x for p in corners]
+        ys = [p.y for p in corners]
+        zs = [p.z for p in corners]
+        if max(max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)) > max_hero_dim:
+            return False
+        return (
+            (min(xs) - pad) <= tgt.x <= (max(xs) + pad)
+            and (min(ys) - pad) <= tgt.y <= (max(ys) + pad)
+            and (min(zs) - pad) <= tgt.z <= (max(zs) + pad)
+        )
+
+    def audit_sightlines(
+        self,
+        fps: int = 30,
+        total_frames: int = 300,
+        samples_per_shot: int = 5,
+        min_clearance_ratio: float = 0.78,
+        min_gap_m: float = 0.65,
+        ray_spread_m: float = 0.18,
+        min_blocked_rays: int = 4,
+        ignore_prefixes: Tuple[str, ...] = ("WorldHorizon", "Floor", "Ground"),
+        strict: bool = False,
+        report_path=None,
+    ) -> List[dict]:
+        """Cast a 3x3 center-frame ray bundle from camera -> hero target across every baked shot.
+        Catches foreground pillars, walls, and dividers blocking hero plaques/subjects BEFORE rendering!"""
+        scene = bpy.context.scene
+        issues: List[dict] = []
+        n_samp = max(2, int(samples_per_shot))
+        sample_us = [i / float(n_samp - 1) for i in range(n_samp)]
+        total_bundles = 0
+
+        for idx, s in enumerate(self.shots):
+            # Portal plunges deliberately fly right into/through a monitor/portal frame
+            if s["kind"] == "portal_plunge":
+                continue
+            for u in sample_us:
+                t = lerp(s["t0"], s["t1"], u)
+                frame = max(1, min(total_frames, int(round(t * fps)) + 1))
+                scene.frame_set(frame)
+                depsgraph = bpy.context.evaluated_depsgraph_get()
+
+                st = s["eval"](u)
+                pos = st["pos"]
+                tgt = st["tgt"]
+                roll = float(st.get("roll", 0.0))
+                to_tgt = tgt - pos
+                tgt_dist = to_tgt.length
+                if tgt_dist < 0.35:
+                    continue
+
+                total_bundles += 1
+                fwd = to_tgt / tgt_dist
+                mat = look_at_matrix_with_roll(pos, tgt, roll_deg=roll)
+                right = Vector((mat[0][0], mat[1][0], mat[2][0])).normalized()
+                up = Vector((mat[0][1], mat[1][1], mat[2][1])).normalized()
+                origin = pos + fwd * 0.12
+
+                blocked_hits: List[Tuple[str, float]] = []
+                for rx in (-1, 0, 1):
+                    for ry in (-1, 0, 1):
+                        aim = tgt + right * (rx * ray_spread_m) + up * (ry * ray_spread_m)
+                        rvec = aim - origin
+                        rlen = rvec.length
+                        if rlen <= 0.15:
+                            continue
+                        rdir = rvec / rlen
+                        max_block_dist = min(rlen * min_clearance_ratio, rlen - min_gap_m)
+                        if max_block_dist <= 0.10:
+                            continue
+                        hit, hit_loc, _norm, _poly, hit_obj, _mat = scene.ray_cast(
+                            depsgraph, origin, rdir, distance=max_block_dist
+                        )
+                        if not hit or hit_obj is None:
+                            continue
+                        if hit_obj.hide_render or hit_obj.name.startswith(ignore_prefixes):
+                            continue
+                        if self._is_small_hero_self_hit(hit_obj, tgt):
+                            continue
+                        blocked_hits.append((hit_obj.name, (hit_loc - pos).length))
+
+                if len(blocked_hits) >= min_blocked_rays:
+                    counts: Dict[str, int] = {}
+                    for bname, _ in blocked_hits:
+                        counts[bname] = counts.get(bname, 0) + 1
+                    dominant = max(counts.items(), key=lambda kv: kv[1])[0]
+                    min_dist = min(d for _, d in blocked_hits)
+                    issue = {
+                        "shot_index": idx,
+                        "shot_kind": s["kind"],
+                        "frame": frame,
+                        "t": round(t, 3),
+                        "u": round(u, 2),
+                        "blocked_rays": len(blocked_hits),
+                        "total_rays": 9,
+                        "blocker": dominant,
+                        "hit_dist": round(min_dist, 3),
+                        "tgt_dist": round(tgt_dist, 3),
+                        "clearance_ratio": round(min_dist / max(1e-4, tgt_dist), 3),
+                        "cam_pos": [round(pos.x, 3), round(pos.y, 3), round(pos.z, 3)],
+                        "cam_tgt": [round(tgt.x, 3), round(tgt.y, 3), round(tgt.z, 3)],
+                    }
+                    issues.append(issue)
+                    print(
+                        f"[SIGHTLINE_BLOCKED] shot#{idx} ({s['kind']}) f={frame} (t={t:.2f}s): "
+                        f"{len(blocked_hits)}/9 center rays blocked by '{dominant}' at {min_dist:.2f}m "
+                        f"(hero tgt at {tgt_dist:.2f}m)! Move camera or clear occluder before rendering!"
+                    )
+
+        scene.frame_set(1)
+        self.sightline_issues = issues
+        if report_path is not None:
+            rp = Path(report_path)
+            rp.parent.mkdir(parents=True, exist_ok=True)
+            rp.write_text(
+                json.dumps(
+                    {
+                        "total_shots": len(self.shots),
+                        "total_bundles": total_bundles,
+                        "blocked_count": len(issues),
+                        "issues": issues,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+        if not issues:
+            print(
+                f"[SIGHTLINE_PASS] 0 blocked center-frame shots across {len(self.shots)} shots "
+                f"({total_bundles} ray-bundles verified)."
+            )
+        elif strict:
+            raise RuntimeError(
+                f"3D Sightline Raycast Audit FAILED: {len(issues)} blocked camera sightlines! "
+                f"First blocker: '{issues[0]['blocker']}' at f={issues[0]['frame']} (t={issues[0]['t']}s)."
+            )
+        return issues
+
+    # ------------------------------------------------------------------
+    # BAKE CONTINUOUS TIMELINE WITH CINEMA BREATH, SIGHTLINE RAYCAST & DIRECTOR LINT
     # ------------------------------------------------------------------
     def bake(self, fps: int = 30, total_frames: int = 300,
-             impact_times: Optional[List[float]] = None, shake_amp: float = 0.10):
+             impact_times: Optional[List[float]] = None, shake_amp: float = 0.10,
+             audit_sightlines: bool = True, strict_sightlines: bool = False,
+             sightline_ignore_prefixes: Tuple[str, ...] = ("WorldHorizon", "Floor", "Ground"),
+             sightline_report_path=None):
         if not self.shots:
             raise ValueError("CinemaDirectorRig has zero shots added!")
 
         self.shots.sort(key=lambda s: s["t0"])
         impact_times = impact_times or []
 
-        # Director Craft Self-Check Log
+        # Director Craft & Comma-Pacing Self-Check Log
         archetypes = sorted(set(s["kind"] for s in self.shots))
         curves = sorted(set(s["curve"] for s in self.shots))
-        print(f"[CINEMA_RIG] Baked {len(self.shots)} shots | archetypes={archetypes} | curves={curves}")
+        total_s = total_frames / float(fps)
+        avg_beat_s = total_s / max(1, len(self.shots))
+        print(f"[CINEMA_RIG] Baked {len(self.shots)} shots ({total_s:.1f}s, avg={avg_beat_s:.2f}s/beat) | archetypes={archetypes} | curves={curves}")
+        if total_s >= 6.0 and avg_beat_s > 2.8:
+            print(f"[CINEMA_WARNING] Sluggish sentence-level pacing (avg={avg_beat_s:.2f}s/beat > 2.8s)! Break scripts by COMMA clauses (0.8-2.2s) using add_station_hop()!")
         if len(self.shots) >= 3 and len(archetypes) < 2:
-            print("[CINEMA_WARNING] Single camera archetype repeated! Mix crane/orbit/rack_focus/dolly_zoom/parallax!")
+            print("[CINEMA_WARNING] Single camera archetype repeated! Mix station_hop/crane/orbit/rack_focus/dolly_zoom/parallax!")
         if len(self.shots) >= 3 and len(curves) < 2:
-            print("[CINEMA_WARNING] Single easing curve repeated! Mix ease_in_out_cinema / slow_in_fast_out / fast_in_slow_out!")
+            print("[CINEMA_WARNING] Single easing curve repeated! Mix snappy_station_whip / comma_push / ease_in_out_cinema / slow_in_fast_out / fast_in_slow_out!")
 
         for f in range(1, total_frames + 1):
             t = (f - 1) / float(fps)
@@ -579,5 +845,14 @@ class CinemaDirectorRig:
             self.cam_data.keyframe_insert(data_path="lens", frame=f)
             self.cam_data.dof.keyframe_insert(data_path="aperture_fstop", frame=f)
             self.cam_data.dof.keyframe_insert(data_path="focus_distance", frame=f)
+
+        if audit_sightlines:
+            self.audit_sightlines(
+                fps=fps,
+                total_frames=total_frames,
+                ignore_prefixes=sightline_ignore_prefixes,
+                strict=strict_sightlines,
+                report_path=sightline_report_path,
+            )
 
         return self.cam_obj

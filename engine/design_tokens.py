@@ -269,14 +269,33 @@ class Rect:
 SAFE_16X9: Dict[str, Rect] = {
     "canvas": Rect(0, 0, 1920, 1080),
     "outer_margin": Rect(72, 44, 1776, 992),
-    "top_tag_left": Rect(72, 42, 540, 74),
-    "top_tag_right": Rect(1308, 42, 540, 74),
-    "stage_full": Rect(96, 118, 1728, 808),
-    "stage_ip_right": Rect(88, 118, 1468, 808),
-    "stage_ip_left": Rect(364, 118, 1468, 808),
-    "ip_bay_left": Rect(24, 592, 316, 488),
-    "ip_bay_right": Rect(1580, 592, 316, 488),
-    "subtitle_zone": Rect(340, 954, 1240, 98),
+    "top_tag_left": Rect(72, 42, 620, 88),
+    "top_tag_right": Rect(1228, 42, 620, 88),
+    "stage_full": Rect(88, 118, 1744, 800),
+    "stage_ip_right": Rect(72, 110, 1300, 800),
+    "stage_ip_left": Rect(548, 110, 1300, 800),
+    # Generous Cinema-Host IP Proportions (v4.0.0: 58-68% screen height in 3D/mixed, up to 78% in 2D/2.5D!)
+    "ip_bay_left": Rect(16, 360, 520, 720),
+    "ip_bay_right": Rect(1384, 360, 520, 720),
+    "ip_stage_half_left": Rect(40, 240, 880, 840),
+    "ip_stage_half_right": Rect(1000, 240, 880, 840),
+    "ip_stage_center": Rect(520, 240, 880, 840),
+    # Mobile-First Bold Cinema Subtitle Zone (sits cleanly centered in front of lower torso hem!)
+    "subtitle_zone": Rect(200, 932, 1520, 122),
+}
+
+# ---------------------------------------------------------------------------
+# 4b. Mobile-First Self-Media Typography Floors at 1920x1080 (v4.0.0)
+# Designed so EVERY readable word survives 6-inch phone screens (390px wide)!
+# ---------------------------------------------------------------------------
+MOBILE_TYPE_FLOOR_1080P: Dict[str, int] = {
+    "hero_keyword_min": 96,   # 96-220px monumental focus word / key thesis
+    "metric_num_min": 88,     # 88-180px DIN Condensed KPI / countdown / multiplier
+    "section_title_min": 52,  # 52-76px top chapter / card header
+    "subtitle_cn_min": 54,    # 54-62px bold bottom spoken caption (clear on 390px phone!)
+    "card_title_min": 46,     # 46-64px punchy card headline (<= 10 chars)
+    "card_body_min": 36,      # 36-46px short scannable phrase ONLY (ban dense micro-paragraphs!)
+    "label_kicker_min": 26,   # 26-32px crisp coordinate/tag header (absolute minimum readable text!)
 }
 
 # ---------------------------------------------------------------------------
@@ -367,6 +386,15 @@ def generate_css(out_path: Optional[Path] = None) -> str:
   --radius-sm: 6px;
   --radius-md: 12px;
   --radius-lg: 18px;
+
+  /* Mobile-First Self-Media Type Floors at 1920x1080 (legible on 390px phones!) */
+  --fs-hero: {MOBILE_TYPE_FLOOR_1080P['hero_keyword_min']}px;
+  --fs-metric: {MOBILE_TYPE_FLOOR_1080P['metric_num_min']}px;
+  --fs-section: {MOBILE_TYPE_FLOOR_1080P['section_title_min']}px;
+  --fs-subtitle: {MOBILE_TYPE_FLOOR_1080P['subtitle_cn_min']}px;
+  --fs-card-title: {MOBILE_TYPE_FLOOR_1080P['card_title_min']}px;
+  --fs-card-body: {MOBILE_TYPE_FLOOR_1080P['card_body_min']}px;
+  --fs-label: {MOBILE_TYPE_FLOOR_1080P['label_kicker_min']}px;
 }}
 """
     for s_name, toks in SURFACES.items():
@@ -464,6 +492,91 @@ def generate_css(out_path: Optional[Path] = None) -> str:
   letter-spacing: 0.05em;
   padding: 8px 20px;
   border-radius: 6px;
+}
+
+/* v5.0.0 Anti-Card-Spam Frameless Editorial Primitives (>=70% of 2.5D beats MUST use these instead of boxed .ed-card!) */
+.ed-bare-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 72px 88px;
+  box-sizing: border-box;
+}
+.ed-split-duel {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.ed-split-duel > .duel-left {
+  background: var(--bg);
+  color: var(--text);
+  padding: 96px 72px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.ed-split-duel > .duel-right {
+  background: var(--surface-invert);
+  color: var(--bg);
+  padding: 96px 72px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.ed-stat-takeover {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.ed-stat-takeover .stat-rule {
+  width: 100%;
+  height: 2px;
+  background: var(--border-strong);
+}
+.ed-stat-takeover .stat-figure {
+  font-family: var(--font-metric);
+  font-size: 196px;
+  line-height: 0.90;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+.ed-highlight-bar {
+  position: relative;
+  display: inline-block;
+  padding: 2px 14px;
+  isolation: isolate;
+}
+.ed-highlight-bar > .hl-sweep {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  z-index: -1;
+  transform-origin: left center;
+}
+.ed-diagram-bare {
+  position: relative;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.ed-curtain-panel {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  border-top: 3px solid var(--accent);
+  box-shadow: 0 -24px 64px rgba(0, 0, 0, 0.35);
+  will-change: transform;
 }
 """
     if out_path is not None:

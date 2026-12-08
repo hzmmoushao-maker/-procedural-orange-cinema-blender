@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""End-to-End Smoke Test for procedural-orange-cinema-blender v2.0.0 (World-Scale Continuous Cinema).
+"""End-to-End Smoke Test for procedural-orange-cinema-blender v5.0.0.
 
-Verifies:
-  1. Bespoke PixelCanvas sprite + 2D UI screen PNG (`pixel_cast_kit.py` + `stage2d_and_ip.py`)
+Verifies ALL core systems & v5.0.0 root-cause upgrades:
+  1. Bespoke PixelCanvas sprite + animated 3D screen PNG sequence (`pixel_cast_kit.py` + `stage2d_and_ip.py`)
   2. World-Scale Blender 4.5 Scene using `AgX` + `PALETTES` + `build_world_horizon()` +
-     `place_2d_screen_in_3d()` (Screen-Dive Portal!) + `bake_cinema_beats()` (0.45s snap-whip!) +
-     `place_ip_in_3d_world()`:
+     `place_animated_screen_in_3d()` (live 30fps sequence!) + `animate_3d_reveal()` (`pop_up`/`rise_in`/`drop_slam`) +
+     `CinemaDirectorRig.audit_sightlines()` (CATCHES intentional foreground pillar blocker AND PASSES clear shots!):
        - 480p @ 30fps motion-blurred `--tier draft` video
        - 1080p `--tier master` EEVEE Next Raytraced + Bloom still
-  3. 6-Mode IP composite + `optical_whip_bridge` + 128 BPM -14 LUFS audio
-  4. Ruthless v2.0 QA verifier 4/4 self-test (good=PASS, frozen=FAIL, rainbow=FAIL, void_collapse=FAIL)
-     + full audit PASS of our freshly rendered 480p @ 30fps draft clip!
+  3. Live 4-state audio lip-sync (`scripts/extract_lipsync.py --self-test`, `lipSync.json` + `lipSync_browser.js`,
+     `MultiPoseIPHost(lip_sync_path=...)` across closed/small/open/wide_o + right-bay flip + `ip_baked_in_stage`)
+     + Node syntax checks on `engine/kinetic_type.js` & `engine/stage_ip_bridge.js`
+     + 6 non-card frameless CSS primitives in `design_tokens.py`
+     + `scripts/build_storyboard_board.py` Stage 2 interactive HTML storyboard CLI
+     + `bouncy_funk` 124 BPM -14 LUFS audio
+  4. Ruthless v5.0 QA verifier 5/5 self-test + full audit PASS of our freshly rendered 480p @ 30fps draft clip!
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -28,13 +33,15 @@ sys.path.insert(0, str(SKILL_ROOT / "engine"))
 from design_tokens import (
     ACCENTS,
     ICON_SVG,
+    MOBILE_TYPE_FLOOR_1080P,
     SAFE_16X9,
     SURFACES,
     assert_glyphs_covered,
     generate_css,
 )
-from pixel_cast_kit import PixelCanvas, make_chalkboard
+from pixel_cast_kit import PixelCanvas
 from stage2d_and_ip import (
+    DEFAULT_IP_DIR,
     MultiPoseIPHost,
     composite_depth_sandwich,
     draw_bottom_caption,
@@ -44,6 +51,7 @@ from stage2d_and_ip import (
     draw_metric_counter,
     draw_pixel_tag,
     draw_summary_card,
+    make_mobile_preview,
     optical_whip_bridge,
 )
 from PIL import Image
@@ -70,10 +78,15 @@ def main():
         pc.rect(27, 16, 3, 4, "#221816")
         pc.rect(16, 26, 16, 18, "#E8551E")
         pc.outline().save(tex_dir / "actor.png")
-        make_chalkboard(tex_dir / "chalk.png", "E = mc^2", "World-Scale v2")
         draw_browser_card(960, 540, "console.studio/portal", highlights=[{"x": 40, "y": 140, "w": 360, "progress": 1.0}]).save(tex_dir / "screen3d.png")
-        print("[2/5] Bespoke PixelCanvas sprite & 3D-mounted 2D screen texture created")
+        for sf in range(1, 4):
+            draw_summary_card(
+                640, 360, f"SEQ {sf:02d}", "动态三帧牌", f"帧序 #{sf}",
+                progress=sf / 3.0, bar_color="orange", surface="noir",
+            ).save(tex_dir / f"anim_seq_{sf:04d}.png")
+        print("[2/5] Bespoke PixelCanvas sprite, static & 3-frame animated 3D screen sequences created")
 
+        sightline_json = td / "out" / "sightline_report.json"
         scene_py = td / "v2_smoke_scene.py"
         scene_py.write_text(f"""
 import sys
@@ -82,8 +95,8 @@ sys.path.insert(0, {str(SKILL_ROOT / "engine")!r})
 import bpy
 from voxel_engine import (
     CinemaDirectorRig, PALETTES, VoxelGrid, add_area_light, add_sun_light, animate_3d_ip_hop,
-    build_voxel_materials, build_world_horizon,
-    place_2d_screen_in_3d, place_ip_in_3d_world,
+    animate_3d_reveal, build_voxel_materials, build_world_horizon,
+    place_2d_screen_in_3d, place_animated_screen_in_3d, place_ip_in_3d_world,
     render_scene_output, setup_eevee_tier, stamp_3d_voxel_text,
 )
 from voxel_primitives import vox_desk, vox_open_book, vox_pedestal, vox_skyscraper, vox_tree
@@ -109,89 +122,190 @@ vox_desk(g, -14, 10, 1, wood_hex=pal['wood_main'], leg_hex=pal['wood_dark'])
 vox_open_book(g, -14, 10, 6)
 vox_skyscraper(g, 14, 14, 1, 9, 9, 26, body_hex=pal['slate_dark'], accent_hex=pal['accent'], win_pal=(pal['accent_warm'], pal['wall_a']), seed=5)
 vox_tree(g, -22, 16, 1)
-stamp_3d_voxel_text(g, 'V3', ox=-5, oy=16, oz=5, color_hex=pal['accent'], depth=2, mat='emit_soft')
-g.compile_object('SmokeWorldV3', mats)
+stamp_3d_voxel_text(g, 'V5', ox=-5, oy=26, oz=16, color_hex=pal['accent'], depth=2, mat='emit_soft')
+g.compile_object('SmokeWorldV5', mats)
 
-# 2D UI Screen mounted INSIDE Blender 3D space (Screen-Dive Portal!)
-place_2d_screen_in_3d('PortalScreen', {str(tex_dir / "screen3d.png")!r}, width=3.8, height=2.14, location=(0.0, 5.5, 2.6), emit=0.55)
+# Animated 3D screen sequence + 3D kinetic reveal tests (v5.0.0!)
+anim_scr, anim_tex = place_animated_screen_in_3d(
+    'AnimatedPortalScreen', {str(tex_dir / "anim_seq_0001.png")!r}, frame_count=3,
+    width=3.8, height=2.14, location=(0.0, 5.5, 2.6), start_frame=1, use_cyclic=True, emit=0.55,
+)
+assert anim_tex.image.source == 'SEQUENCE' and anim_tex.image_user.frame_duration == 3
+animate_3d_reveal(anim_scr, 4, 20, style='pop_up')
+
+# Test rise_in & drop_slam kinetic 3D reveals on lightweight accent props
+bpy.ops.mesh.primitive_cube_add(size=0.45, location=(-1.8, 4.8, 0.8))
+prop_rise = bpy.context.active_object
+prop_rise.name = 'RevealRiseProp'
+animate_3d_reveal(prop_rise, 8, 24, style='rise_in', drop_height=0.8)
+
+bpy.ops.mesh.primitive_cube_add(size=0.45, location=(1.8, 4.8, 0.8))
+prop_slam = bpy.context.active_object
+prop_slam.name = 'RevealSlamProp'
+animate_3d_reveal(prop_slam, 12, 28, style='drop_slam', drop_height=1.1)
 
 add_sun_light('Sun', 2.5, pal['sun'], (46, 22, -35))
 add_area_light('Fill', (0.0, -6.0, 7.0), 200, pal['fill'], 6.0, (42, 0, 0))
 
-# TRUE FILM CINEMATOGRAPHY RIG (v3.0.0: Rack Focus -> Polar Orbit -> Vertigo Dolly-Zoom!)
-rig = CinemaDirectorRig('V3CinemaCam', dof_fstop=2.0, use_dof=True)
+# TRUE FILM CINEMATOGRAPHY RIG (v5.0.0: Sightline Raycast Verified!)
+rig = CinemaDirectorRig('V5CinemaCam', dof_fstop=2.0, use_dof=True)
 ip3d, _ = place_ip_in_3d_world('IP3D', {str(tex_dir / "actor.png")!r}, height_m=1.8, location=(-2.4, 2.0, 0.25), face_camera=rig.cam_obj)
 animate_3d_ip_hop(ip3d, (-2.4, 2.0, 0.25), 1, 90)
 
-rig.add_rack_focus_drift(
-    0.0, 1.0, pos0=(-5.2, -4.8, 2.2), pos1=(-3.4, -4.2, 2.8),
-    tgt0=(-1.2, 3.0, 2.0), tgt1=(0.0, 5.0, 2.5),
-    focus_dist0=3.2, focus_dist1=7.8, lens0=46.0, lens1=40.0, fstop=1.8, curve='ease_in_out_cinema'
+rig.add_station_hop(
+    0.0, 0.35, 1.15,
+    pos0=(-5.8, -5.4, 2.2), tgt0=(-1.8, 2.6, 2.0),
+    pos_station=(-3.4, -4.2, 2.8), tgt_station=(0.0, 5.0, 2.5),
+    drift_pos_delta=(0.35, 0.45, 0.10),
+    lens_station=44.0, lens_hold_end=46.5, fstop=1.8,
+    focus_dist0=3.2, focus_dist1=7.8,
 ).add_orbit_arc(
-    1.0, 2.0, center=(0.0, 5.2, 2.6), r0=8.2, r1=5.2,
+    1.15, 2.05, center=(0.0, 5.2, 2.6), r0=8.0, r1=5.0,
     az0_deg=-26.0, az1_deg=18.0, el0_deg=16.0, el1_deg=8.0,
-    lens0=40.0, lens1=32.0, bank_deg=-3.5, curve='fast_in_slow_out'
+    lens0=42.0, lens1=32.0, bank_deg=-3.5, curve='fast_in_slow_out'
 ).add_dolly_zoom(
-    2.0, 3.0, hero_target=(0.0, 5.5, 2.6), start_dir_vec=(0.18, -0.98, 0.04),
+    2.05, 3.0, hero_target=(0.0, 5.5, 2.6), start_dir_vec=(0.18, -0.98, 0.04),
     dist0=4.6, dist1=8.6, base_lens=28.0, dutch_roll_deg=5.0, curve='slow_in_fast_out'
 )
-rig.bake(fps=30, total_frames=90)
+
+# 3D Sightline Raycast NEGATIVE test: plant an intentional pillar right in front of the hero screen!
+bpy.ops.mesh.primitive_cube_add(size=1.4, location=(-1.4, 0.4, 2.6))
+blocker = bpy.context.active_object
+blocker.name = 'TestBlockerPillar'
+blocker.scale = (1.1, 0.5, 2.8)
+bpy.context.view_layer.update()
+blocked_issues = rig.audit_sightlines(fps=30, total_frames=90, strict=False)
+assert any(it['blocker'] == 'TestBlockerPillar' for it in blocked_issues), f'Expected TestBlockerPillar catch, got {{blocked_issues}}'
+bpy.data.objects.remove(blocker, do_unlink=True)
+bpy.context.view_layer.update()
+
+# 3D Sightline Raycast POSITIVE test: clean scene MUST pass strict_sightlines=True with 0 blockers!
+rig.bake(fps=30, total_frames=90, audit_sightlines=True, strict_sightlines=True, sightline_report_path={str(sightline_json)!r})
+assert len(rig.sightline_issues) == 0
 
 render_scene_output(scene, out_dir, 'smoke_v2', mode=mode, frames=[45])
 """)
 
         subprocess.run(
-            [blender, "--background", "--python", str(scene_py), "--", "--tier", "draft", "--mode", "video", "--out", str(td / "out")],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+            [blender, "--background", "--python-exit-code", "1", "--python", str(scene_py), "--", "--tier", "draft", "--mode", "video", "--out", str(td / "out")],
+            check=True,
         )
         draft_mp4 = td / "out" / "smoke_v2_draft.mp4"
         assert draft_mp4.exists() and draft_mp4.stat().st_size > 20_000
 
         subprocess.run(
-            [blender, "--background", "--python", str(scene_py), "--", "--tier", "master", "--mode", "stills", "--out", str(td / "out")],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+            [blender, "--background", "--python-exit-code", "1", "--python", str(scene_py), "--", "--tier", "master", "--mode", "stills", "--out", str(td / "out")],
+            check=True,
         )
         master_png = td / "out" / "smoke_v2_master_f0045.png"
         assert master_png.exists() and master_png.stat().st_size > 50_000
         print(f"[3/5] World-scale v2.0 dual-tier render verified: 480p@30fps MB draft ({draft_mp4.stat().st_size // 1024} KB) + 1080p AgX master still ({master_png.stat().st_size // 1024} KB)")
 
-        # Step 2b: Verify v3.2.0 Editorial Monochrome UI Tokens, 6-Role Fonts & Dual Accent Switch
+        # Step 2b: Verify v5.0.0 Editorial Tokens, 6 Non-Card CSS Classes, JS Engines & Mobile-First Type Floors
+        assert sightline_json.exists() and json.loads(sightline_json.read_text(encoding="utf-8"))["blocked_count"] == 0
         assert "paper" in SURFACES and "noir" in SURFACES
         assert "orange" in ACCENTS and "klein" in ACCENTS and len(ICON_SVG) >= 8
-        assert SAFE_16X9["ip_bay_right"].x > SAFE_16X9["subtitle_zone"].x + SAFE_16X9["subtitle_zone"].w - 1
+        assert SAFE_16X9["ip_bay_right"].h >= 680 and "ip_stage_half_left" in SAFE_16X9
+        assert MOBILE_TYPE_FLOOR_1080P["subtitle_cn_min"] >= 54 and MOBILE_TYPE_FLOOR_1080P["hero_keyword_min"] >= 96
         assert_glyphs_covered({"hero_title": ["架构跃迁"], "body_cn": ["核心测试通过"], "ui_prose": ["清晰聚焦"]})
         css_out = generate_css(td / "tokens.css")
-        assert "#ECECEB" in css_out and "#08090C" in css_out and "#F25114" in css_out and "#0038FF" in css_out
+        assert "#ECECEB" in css_out and "#08090C" in css_out and "#F25114" in css_out and "--fs-subtitle: 54px" in css_out
+        for cls in (".ed-bare-stage", ".ed-split-duel", ".ed-stat-takeover", ".ed-highlight-bar", ".ed-diagram-bare", ".ed-curtain-panel"):
+            assert cls in css_out, f"Missing non-card CSS class {cls}"
+        subprocess.run(["node", "--check", str(SKILL_ROOT / "engine" / "kinetic_type.js")], check=True)
+        subprocess.run(["node", "--check", str(SKILL_ROOT / "engine" / "stage_ip_bridge.js")], check=True)
 
-        # Step 3: Rich IP + Frameless Editorial Tags + Restrained Subtitle + optical_whip_bridge + 128 BPM audio
+        # Step 3: Live 4-State Audio Lip-Sync + Commanding Interactive IP + Storyboard CLI + Bouncy Funk Audio
+        subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "extract_lipsync.py"), "--self-test"], check=True)
+        wav_out = td / "bgm.wav"
+        subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "audio_upbeat_mix.py"),
+                        "--duration", "3.0", "--bpm", "124", "--style", "bouncy_funk", "--out", str(wav_out)], check=True)
+        lip_json = td / "lipSync.json"
+        lip_browser_js = td / "lipSync_browser.js"
+        subprocess.run([
+            sys.executable, str(SKILL_ROOT / "scripts" / "extract_lipsync.py"),
+            "--audio", str(wav_out), "--fps", "30",
+            "--out-json", str(lip_json), "--out-browser-js", str(lip_browser_js),
+        ], check=True)
+        assert lip_json.exists() and lip_browser_js.exists()
+        subprocess.run(["node", "--check", str(lip_browser_js)], check=True)
+
         bg = Image.new("RGBA", (1920, 1080), (8, 9, 12, 255))
-        ip_host = MultiPoseIPHost(tex_dir)
-        for m in ("corner", "center_stage", "slide_track", "scale_push", "peek_edge", "recoil_dodge"):
-            ip_host.composite_rich(bg, [{"t0": 0.0, "pose": "actor", "mode": m, "caption": "v32", "vfx": {"kind": "idea"}}], 0.25)
+        assert DEFAULT_IP_DIR.exists() and (DEFAULT_IP_DIR / "manifest.json").exists()
+        ip_host = MultiPoseIPHost(tex_dir, fallback_default=True, lip_sync_path=lip_json)
+        assert ip_host.target_h >= 640 and len(ip_host.mouth_sprites) == 4
+        assert ip_host.mouth_state_at(0.5) in ("closed", "small", "open", "wide_o")
+        # Verify mouth compositing changes pixels between closed vs wide_o (both unflipped & right-bay flipped!)
+        p_closed = np.asarray(ip_host.get_pose("point_up_eureka", flip=False, mouth_state="closed"))
+        p_wide = np.asarray(ip_host.get_pose("point_up_eureka", flip=False, mouth_state="wide_o"))
+        p_flip_open = np.asarray(ip_host.get_pose("pose_point", flip=True, mouth_state="open"))
+        assert p_closed.shape == p_wide.shape and int(np.abs(p_closed.astype(int) - p_wide.astype(int)).sum()) > 1000
+        assert p_flip_open.shape[0] == ip_host.target_h
+        # Verify pose_window_peek safely ignores mouth compositing & ip_baked_in_stage skips double-paste
+        assert ip_host.get_pose("pose_window_peek", flip=False, mouth_state="open") is not None
+        ip_host.composite_rich(bg, [{"t0": 0.0, "ip_baked_in_stage": True, "caption": "in-dom"}], 0.25)
+
+        avail = ip_host.list_available_poses()
+        assert "actor" in avail and "point_up_eureka" in avail and "front" in avail
+        resolved = ip_host.resolve_cues(
+            [
+                {"t0": 0.0, "pose": "missing_custom_pose", "mode": "corner", "x": 1820, "scale": 1.0},
+                {"t0": 1.0, "pose": "arms_open_welcome", "mode": "corner", "x": 1860, "scale": 1.0},
+                {"t0": 2.0, "ip_baked_in_stage": True, "caption": "2.5d-dom"},
+            ],
+            fallback_map={"missing_custom_pose": "pose_point"},
+        )
+        assert resolved[0]["pose"] == "pose_point" and resolved[0]["flip"] is True
+        assert resolved[1]["x"] < 1860  # auto right-edge anti-clip clamp verified!
+        assert resolved[2]["ip_baked_in_stage"] is True
+        for m in ("corner", "center_stage", "slide_track", "scale_push", "peek_edge", "recoil_dodge", "interactive_move", "edge_pull"):
+            pose = "point_up_eureka" if m in ("corner", "interactive_move", "edge_pull") else "actor"
+            ip_host.composite_rich(bg, [{"t0": 0.0, "pose": pose, "mode": m, "edge": "top", "caption": "v50", "vfx": {"kind": "idea"}}], 0.25)
         draw_frameless_tag(bg, "架构跃迁", 72, 44, t=0.5, t0=0.0, t1=3.0, index_str="01.", surface="noir", accent="orange")
         draw_frameless_tag(bg, "三维托底", 72, 130, t=0.5, t0=0.0, t1=3.0, index_str="02.", surface="paper", accent="orange", backdrop_veil=True)
         draw_pixel_tag(bg, "克莱因蓝切换", 1600, 64, t=0.5, t0=0.0, t1=3.0, accent="klein", surface="paper")
         draw_metric_counter(bg, t=1.2, t0=0.0, t1=3.0, kicker="THROUGHPUT", target_val=540, unit_text="倍", accent="klein", surface="noir")
-        draw_bottom_caption(bg, "核心测试通过", en_text="monochrome editorial subtitle check", surface="noir")
-        scard = draw_summary_card(480, 230, "V3.2", "零黄零金", "黑白灰单强调色", progress=0.8, bar_color="klein", surface="paper")
+        draw_bottom_caption(bg, "核心测试通过", en_text="mobile-first bold subtitle check", surface="noir")
+        mob = make_mobile_preview(bg, phone_w=390)
+        assert mob.size == (390, 219)
+        scard = draw_summary_card(480, 230, "V5.0", "手机大字", "清晰可读零蚂蚁字", progress=0.8, bar_color="klein", surface="paper")
         composite_depth_sandwich(bg, lambda c: None, scard.resize((1920, 1080)))
         a = np.zeros((480, 854, 3), dtype=np.uint8)
         b = np.full((480, 854, 3), 180, dtype=np.uint8)
         assert optical_whip_bridge(a, b, 0.5, axis="x").shape == (480, 854, 3)
         assert optical_whip_bridge(a, b, 0.5, axis="y").shape == (480, 854, 3)
 
-        wav_out = td / "bgm.wav"
-        subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "audio_upbeat_mix.py"),
-                        "--duration", "3.0", "--bpm", "128", "--out", str(wav_out)], check=True)
-        print("[4/5] 6-mode IP, optical whip bridge, and 128 BPM -14 LUFS audio verified")
+        # Verify Stage 2 Static Keyframe Storyboard Board CLI
+        sb_spec = td / "storyboard_spec.json"
+        sb_html = td / "storyboard_board.html"
+        sb_spec.write_text(json.dumps({
+            "title": "Smoke Test Stage 2 Storyboard",
+            "accent_hex": "#F25114",
+            "badges": ["Sightline 0 Blocked", "Cards <= 25%"],
+            "scenes": [{
+                "id": "SCENE 01",
+                "tag": "3D WORLD",
+                "title": "Animated Screen & Reveal",
+                "time": "00:00 - 00:03",
+                "sightline": "0 BLOCKED",
+                "transition_out": "8f Optical Whip ->",
+                "frames": [
+                    {"id": "KF 01", "t": "01.5s", "image": str(master_png), "clause": "核心测试通过", "motion": "snappy_station_whip", "dof": "f/2.0", "ip": "lip-sync live"},
+                ],
+            }],
+        }, ensure_ascii=False), encoding="utf-8")
+        subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "build_storyboard_board.py"), "--spec", str(sb_spec), "--out", str(sb_html)], check=True)
+        sb_text = sb_html.read_text(encoding="utf-8")
+        assert "390px" in sb_text and "data:image/jpeg;base64," in sb_text and "0 BLOCKED" in sb_text
+        print("[4/5] Live lip-sync IP, kinetic JS, non-card CSS, Stage 2 Storyboard CLI & bouncy_funk audio verified")
 
-        # Step 4: Ruthless v2.0 QA self-test + audit PASS on our freshly rendered 480p@30fps draft!
+        # Step 4: Ruthless v5.0 QA self-test + audit PASS on our freshly rendered 480p@30fps draft!
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "audit_voxel_cinema.py"), "--self-test"], check=True)
         subprocess.run([
             sys.executable, str(SKILL_ROOT / "scripts" / "audit_voxel_cinema.py"),
             str(draft_mp4), "--tier", "draft", "--aspect", "16:9",
         ], check=True)
-        print("[5/5] ALL v2.0 WORLD-SCALE CONTINUOUS CINEMA SMOKE TESTS PASSED 100%!")
+        print("[5/5] ALL v5.0.0 WORLD-SCALE CONTINUOUS CINEMA SMOKE TESTS PASSED 100%!")
 
 
 if __name__ == "__main__":

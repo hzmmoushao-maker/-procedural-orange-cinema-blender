@@ -1,13 +1,13 @@
-"""Blender 4.5+ World-Scale Micro-Voxel Cinema Engine (v3.3.0 — Anti-Washout Filmic + Cycles Metal GPU).
+"""Blender 4.5+ World-Scale Micro-Voxel Cinema Engine (v3.5.0 — Physical-Material Anti-RGB Filmic + Cycles Metal GPU).
 
 Architectural Guarantees Solving ALL Cinema & Visual Quality Failures:
   1. NO COLLAPSED FLOATING LEGO PLATES:
      `build_world_horizon()` builds a continuous 240m ground/water plane + 360-deg perimeter
      distant skyline/campus + crisp sky gradient + `clear_box` corridor guard.
-  2. NO GARISH RAINBOW NEON PLASTIC & NO ANTI-WASHOUT WHITEWASH:
+  2. NO GARISH RAINBOW / DUAL-RGB GAMER NEON & NO WASHOUT WHITEWASH:
      Uses Blender 4.5 `AgX` + `AgX - High Contrast` filmic color management (`exposure=-0.08`,
-     `bg_strength=0.24`), curated 75/15/10 cinema palettes (`PALETTES`), matte non-plastic shaders,
-     and calibrated emission (`emit_soft=0.85`, `emit_hot=1.55`, `glass_soft=0.32`).
+     `bg_strength=0.24`), starter or custom 75/15/10 cinema palettes (`PALETTES` / `resolve_palette`),
+     matte physical shaders first, and restrained emission (`emit_soft=0.60`, `emit_hot=1.15`, `glass_soft=0.30`).
   3. NO PPT 2D-TO-3D WIPES & NO GLARE-WASHED 2D SCREENS:
      `place_2d_screen_in_3d(..., anti_glare=True)` mounts 2D UI screens, chat windows, documents
      & charts directly inside Blender's 3D camera space with museum anti-glare shaders —
@@ -34,6 +34,7 @@ from mathutils import Vector
 from cinema_camera import (
     CinemaDirectorRig,
     SPEED_CURVES,
+    comma_push,
     cubic_bezier_ease,
     dramatic_s_surge,
     ease_in_out_cinema,
@@ -41,12 +42,17 @@ from cinema_camera import (
     look_at_matrix_with_roll,
     overshoot_settle,
     slow_in_fast_out,
+    snappy_station_whip,
     weighted_steadicam,
 )
 
 # ---------------------------------------------------------------------------
-# Curated 75/15/10 Cinema Color Palettes (LOW-SAT Architectural Neutrals + 1 Accent!)
-# NEVER mix 4+ full-saturation neon RGB hues (#00FFFF + #FFFF00 + #FF0000 + #00FF00)!
+# Starter 75/15/10 Cinema Color Palettes (LOW-SAT Architectural Neutrals + 1 Accent!)
+# NOTE: Starter references ONLY — NOT mandatory templates! Any new topic may define its own
+# custom low-saturation 75/15/10 palette dict matching its physical world and mood.
+# ANTI-RGB RULE (v3.5.0): NEVER combine glowing red/orange (`accent`) with bright cyan/blue
+# emissions on dark surfaces! `signal_cool` is intentionally calibrated to ultra-low-sat
+# architectural mist/pewter (matte/metal accent ONLY — never neon blue RGB strips!).
 # ---------------------------------------------------------------------------
 PALETTES = {
     "editorial_daylight": {
@@ -56,34 +62,34 @@ PALETTES = {
         "wall_a": "#E7DFD1", "wall_b": "#DDD4C4",
         "wood_main": "#9B734E", "wood_dark": "#6E4E33", "wood_light": "#B68B62",
         "slate_main": "#475061", "slate_dark": "#2C3342", "slate_light": "#B8C0CC",
-        "accent": "#E8551E",       # Warm Blaze Orange (primary focus accent)
-        "accent_warm": "#E5B44C",  # Muted Ochre Gold (secondary highlight)
-        "signal_cool": "#5AAEC4",  # Muted Teal-Blue (subtle indicator ONLY)
+        "accent": "#E8551E",       # Warm Blaze Orange (sole vivid focus accent)
+        "accent_warm": "#C8A462",  # Muted Brushed Brass (metallic/matte secondary ONLY)
+        "signal_cool": "#8A94A0",  # Low-sat Architectural Pewter Mist (NEVER neon cyan!)
         "sun": "#FFF4DE", "fill": "#D7E8F5",
     },
     "twilight_harbor": {
-        "bg": "#151D30",
-        "fog": "#19233A",
-        "ground_a": "#1E273E", "ground_b": "#242E48", "grout": "#182034",
-        "wall_a": "#222B42", "wall_b": "#1B2338",
-        "wood_main": "#7B5B40", "wood_dark": "#543D2B", "wood_light": "#967252",
-        "slate_main": "#2A344D", "slate_dark": "#192033", "slate_light": "#6B7894",
-        "accent": "#EB5B25",       # Disciplined Warm Orange
-        "accent_warm": "#EBC263",  # Warm Incandescent Window Gold
-        "signal_cool": "#6CAFD0",  # Soft Atmospheric Sky Blue
-        "sun": "#A8C0EE", "fill": "#FFE0B2",
+        "bg": "#2B3448",
+        "fog": "#343F56",
+        "ground_a": "#2E374B", "ground_b": "#364056", "grout": "#242C3D",
+        "wall_a": "#3B4459", "wall_b": "#31394C",
+        "wood_main": "#856245", "wood_dark": "#5B422E", "wood_light": "#9E7856",
+        "slate_main": "#465066", "slate_dark": "#293040", "slate_light": "#8490A6",
+        "accent": "#EB5B25",       # Disciplined Warm Orange (sole vivid accent)
+        "accent_warm": "#CEAA68",  # Muted Warm Brass / Tungsten Practical
+        "signal_cool": "#7D8898",  # Low-sat Cool Slate Mist (NEVER neon cyan!)
+        "sun": "#C8D6EE", "fill": "#FFE0B8",
     },
     "slate_atelier": {
-        "bg": "#252B36",
-        "fog": "#2A313E",
-        "ground_a": "#313846", "ground_b": "#2B323F", "grout": "#232934",
-        "wall_a": "#3A4252", "wall_b": "#333A48",
+        "bg": "#323946",
+        "fog": "#3A4250",
+        "ground_a": "#3E4654", "ground_b": "#353C4A", "grout": "#2B313D",
+        "wall_a": "#4A5363", "wall_b": "#404857",
         "wood_main": "#8F6A49", "wood_dark": "#634831", "wood_light": "#AB835E",
-        "slate_main": "#4C566A", "slate_dark": "#2E3440", "slate_light": "#C8D0DC",
+        "slate_main": "#566073", "slate_dark": "#363D4A", "slate_light": "#B8C0CC",
         "accent": "#EC5A24",
-        "accent_warm": "#E4BA5E",
-        "signal_cool": "#74B8C8",
-        "sun": "#FFF0D8", "fill": "#B8D0E8",
+        "accent_warm": "#C8A360",
+        "signal_cool": "#8E97A4",  # Low-sat Brushed Titanium Mist (NEVER neon cyan!)
+        "sun": "#FFF0D8", "fill": "#CBD8E8",
     },
     "golden_campus": {
         "bg": "#DFCEB8",
@@ -93,11 +99,20 @@ PALETTES = {
         "wood_main": "#9C6B43", "wood_dark": "#6E492B", "wood_light": "#B88459",
         "slate_main": "#525866", "slate_dark": "#333842", "slate_light": "#C4C9D1",
         "accent": "#E65420",
-        "accent_warm": "#E6B84C",
-        "signal_cool": "#5F9EA8",
-        "sun": "#FFE4B5", "fill": "#C9DDF0",
+        "accent_warm": "#C9A15C",
+        "signal_cool": "#8B9499",  # Low-sat Limestone Grey (NEVER neon cyan!)
+        "sun": "#FFE4B5", "fill": "#D5E2EE",
     },
 }
+
+
+def resolve_palette(palette_or_name="editorial_daylight") -> dict:
+    """Resolve a starter palette key OR merge a custom topic-native palette dict with defaults."""
+    if isinstance(palette_or_name, dict):
+        merged = dict(PALETTES["editorial_daylight"])
+        merged.update(palette_or_name)
+        return merged
+    return PALETTES.get(str(palette_or_name), PALETTES["editorial_daylight"])
 
 
 # ---------------------------------------------------------------------------
@@ -286,9 +301,10 @@ def build_voxel_materials():
 
     mats["matte"] = make_mat("VoxMatte", roughness=0.84, metallic=0.02, emission_strength=0.0, spec=0.14)
     mats["metal"] = make_mat("VoxMetal", roughness=0.30, metallic=0.85, emission_strength=0.0, spec=0.58)
-    mats["emit_soft"] = make_mat("VoxEmitSoft", roughness=0.45, metallic=0.0, emission_strength=0.85, spec=0.18)
-    mats["emit_hot"] = make_mat("VoxEmitHot", roughness=0.38, metallic=0.0, emission_strength=1.55, spec=0.18)
-    mats["glass_soft"] = make_mat("VoxGlassSoft", roughness=0.22, metallic=0.05, emission_strength=0.32, spec=0.45)
+    # Anti-RGB calibrated emission (v3.5.0): subtle sculptural glow ONLY — never over-driven blood-red neon!
+    mats["emit_soft"] = make_mat("VoxEmitSoft", roughness=0.48, metallic=0.0, emission_strength=0.60, spec=0.16)
+    mats["emit_hot"] = make_mat("VoxEmitHot", roughness=0.40, metallic=0.0, emission_strength=1.15, spec=0.18)
+    mats["glass_soft"] = make_mat("VoxGlassSoft", roughness=0.22, metallic=0.05, emission_strength=0.30, spec=0.45)
     return mats
 
 
@@ -429,15 +445,17 @@ class VoxelGrid:
 # ---------------------------------------------------------------------------
 # MANDATORY WORLD-SCALE HORIZON ENGINE (Eliminates Collapsed Floating LEGO Slabs!)
 # ---------------------------------------------------------------------------
-def build_world_horizon(palette_name: str = "editorial_daylight", kind: str = "city_horizon",
+def build_world_horizon(palette_name="editorial_daylight", kind: str = "city_horizon",
                         z_ground: float = -0.02, seed: int = 777, fog_density: float = 0.0085,
                         clear_radius: float = 16.0, center_xy=(0.0, 8.0),
                         clear_box=None):
     """Wrap the diorama in a vast 240m world-scale horizon + perimeter depth architecture +
     crisp sky-to-horizon gradient so the camera NEVER sees the edge of a tiny floating LEGO slab!
-    Kinds: 'city_horizon' | 'sunlit_campus' | 'interior_hall' | 'ocean_harbor'.
+    Starter kinds: 'city_horizon' | 'sunlit_campus' | 'interior_hall' | 'ocean_harbor'
+    (reusable anti-void scaffolds — NOT rigid templates; custom topics may pass a custom palette
+    dict or construct bespoke terrain/architecture perimeters instead of forcing a preset).
     Optional `clear_box=(x0, x1, y0, y1)` keeps a deep 3D UI Z-corridor or crane path 100% unobstructed."""
-    pal = PALETTES.get(palette_name, PALETTES["editorial_daylight"])
+    pal = resolve_palette(palette_name)
     rng = random.Random(seed)
 
     # 1. Vast 240m textured ground / reflective harbor surface extending cleanly to the horizon
@@ -704,6 +722,49 @@ def place_2d_screen_in_3d(name: str, img_path, width: float, height: float,
     return obj, tex
 
 
+def place_animated_screen_in_3d(
+    name: str,
+    first_frame_png,
+    frame_count: int,
+    width: float,
+    height: float,
+    location=(0, 0, 0),
+    rotation_euler=(0.0, 0.0, 0.0),
+    start_frame: int = 1,
+    frame_offset: int = 0,
+    use_cyclic: bool = False,
+    emit: float = 0.65,
+    bezel_hex: str = "#222836",
+    bezel_thick: float = 0.08,
+    anti_glare: bool = True,
+):
+    """Mount a live 30fps PNG image sequence (e.g. kinetic typography plaque, animated terminal,
+    or moving chart rendered via headless Chrome + `engine/kinetic_type.js`) onto a 3D monitor or
+    signboard inside Blender! Eliminates frozen static PNG screens in 3D worlds."""
+    obj, tex = place_2d_screen_in_3d(
+        name=name,
+        img_path=first_frame_png,
+        width=width,
+        height=height,
+        location=location,
+        rotation_euler=rotation_euler,
+        emit=emit,
+        bezel_hex=bezel_hex,
+        bezel_thick=bezel_thick,
+        anti_glare=anti_glare,
+    )
+    seq_img = bpy.data.images.load(str(first_frame_png), check_existing=False)
+    seq_img.colorspace_settings.name = "sRGB"
+    seq_img.source = "SEQUENCE"
+    tex.image = seq_img
+    tex.image_user.frame_duration = max(1, int(frame_count))
+    tex.image_user.frame_start = int(start_frame)
+    tex.image_user.frame_offset = int(frame_offset)
+    tex.image_user.use_auto_refresh = True
+    tex.image_user.use_cyclic = bool(use_cyclic)
+    return obj, tex
+
+
 # ---------------------------------------------------------------------------
 # Crisp Pixel Sprite & 3D-World IP Helpers
 # ---------------------------------------------------------------------------
@@ -805,6 +866,73 @@ def animate_3d_ip_hop(obj, base_loc, f_start: int, f_end: int, fps: int = 30,
         obj.keyframe_insert("location", frame=f)
 
 
+def animate_3d_reveal(
+    obj,
+    f0: int,
+    f1: int,
+    style: str = "pop_up",
+    drop_height: float = 1.4,
+    base_loc=None,
+    base_scale=None,
+    hide_before: bool = True,
+):
+    """Animate any 3D voxel text, plaque, screen, or hero prop INTO the world on its exact spoken
+    clause (`f0`..`f1`) instead of sitting pre-parked from frame 1!
+    Styles:
+      - 'pop_up'    : Crisp damped elastic overshoot pop (scale 0.02 -> 1.12 -> 1.0 + gentle 0.22m lift)
+      - 'rise_in'   : Architectural expo-out emergence rising from `z - drop_height` -> `z`
+      - 'drop_slam' : Heavy weighted drop from `z + drop_height` slamming into place with subtle squash"""
+    f0 = int(f0)
+    f1 = max(f0 + 1, int(f1))
+    loc = Vector(base_loc) if base_loc is not None else obj.location.copy()
+    sc = Vector(base_scale) if base_scale is not None else obj.scale.copy()
+
+    if hide_before and f0 > 1:
+        obj.location = loc
+        obj.scale = (0.0001, 0.0001, 0.0001)
+        obj.keyframe_insert("location", frame=1)
+        obj.keyframe_insert("scale", frame=1)
+        obj.keyframe_insert("location", frame=f0 - 1)
+        obj.keyframe_insert("scale", frame=f0 - 1)
+
+    span = float(max(1, f1 - f0))
+    for f in range(f0, f1 + 1):
+        u = clamp01((f - f0) / span)
+        if style == "rise_in":
+            e = ease_expo_long_tail(u, 4.2)
+            cur_loc = Vector((loc.x, loc.y, loc.z - drop_height * (1.0 - e)))
+            s = lerp(0.28, 1.0, e)
+            cur_sc = Vector((sc.x * s, sc.y * s, sc.z * s))
+        elif style == "drop_slam":
+            if u < 0.58:
+                k = clamp01(u / 0.58)
+                e = k * k * k
+                cur_loc = Vector((loc.x, loc.y, loc.z + drop_height * (1.0 - e)))
+                s = lerp(0.55, 1.0, min(1.0, k * 1.4))
+                cur_sc = Vector((sc.x * s, sc.y * s, sc.z * s))
+            else:
+                k = clamp01((u - 0.58) / 0.42)
+                sq = math.sin(k * math.pi) * math.exp(-3.2 * k) * 0.14
+                cur_loc = loc.copy()
+                cur_sc = Vector((sc.x * (1.0 + sq), sc.y * (1.0 + sq * 0.5), sc.z * (1.0 - sq)))
+        else:  # 'pop_up'
+            e = ease_long_tail_wave(u, overshoot=0.12, freq=1.4, decay=5.2)
+            s = max(0.01, e)
+            cur_loc = Vector((loc.x, loc.y, loc.z - 0.22 * (1.0 - clamp01(ease_expo_long_tail(u, 3.8)))))
+            cur_sc = Vector((sc.x * s, sc.y * s, sc.z * s))
+        obj.location = cur_loc
+        obj.scale = cur_sc
+        obj.keyframe_insert("location", frame=f)
+        obj.keyframe_insert("scale", frame=f)
+
+    # Lock exact landing transform at f1
+    obj.location = loc
+    obj.scale = sc
+    obj.keyframe_insert("location", frame=f1)
+    obj.keyframe_insert("scale", frame=f1)
+    return obj
+
+
 # ---------------------------------------------------------------------------
 # Lighting Helpers
 # ---------------------------------------------------------------------------
@@ -846,21 +974,22 @@ def add_point_light(name, location, energy, color_hex, radius=0.8):
 # Dual-Tier AgX EEVEE Next / Cycles Metal GPU Scene Configuration
 # ---------------------------------------------------------------------------
 def setup_eevee_tier(tier: str = "draft", aspect: str = "16:9", fps: int = 30,
-                     palette_name: str = "editorial_daylight",
+                     palette_name="editorial_daylight",
                      bg_hex: str = None, bg_strength: float = 0.24,
                      bloom_threshold: float = 1.38, bloom_strength: float = 0.09,
                      bloom_size: float = 0.34,
                      engine: str = "eevee", cycles_samples: int = 32,
                      look: str = "AgX - High Contrast", exposure: float = -0.08):
     """Initialize a fresh Blender 4.5 scene with AgX cinema grading + 30fps motion blur in ALL tiers.
-    Supports both `engine='eevee'` (EEVEE Next) and `engine='cycles'` (Apple Silicon Metal GPU + OIDN)."""
+    Supports both `engine='eevee'` (EEVEE Next) and `engine='cycles'` (Apple Silicon Metal GPU + OIDN).
+    `palette_name` accepts either a starter key in `PALETTES` or a bespoke custom palette dict."""
     if tier not in TIER_CONFIGS:
         raise ValueError(f"Unknown tier '{tier}'. Choose from: {list(TIER_CONFIGS.keys())}")
     engine_norm = str(engine).lower().strip()
     if engine_norm not in ("eevee", "cycles"):
         raise ValueError(f"Unknown engine '{engine}'. Choose from: ['eevee', 'cycles']")
     cfg = TIER_CONFIGS[tier]
-    pal = PALETTES.get(palette_name, PALETTES["editorial_daylight"])
+    pal = resolve_palette(palette_name)
     res_w, res_h = ASPECT_RESOLUTIONS[tier].get(aspect, ASPECT_RESOLUTIONS[tier]["16:9"])
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -875,7 +1004,7 @@ def setup_eevee_tier(tier: str = "draft", aspect: str = "16:9", fps: int = 30,
     scene["render_tier"] = tier
     scene["render_engine"] = engine_norm
     scene["base_fps"] = fps
-    scene["palette_name"] = palette_name
+    scene["palette_name"] = palette_name if isinstance(palette_name, str) else "custom"
 
     if engine_norm == "cycles":
         scene.render.engine = "CYCLES"

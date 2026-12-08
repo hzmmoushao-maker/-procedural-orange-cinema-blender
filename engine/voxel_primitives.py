@@ -117,7 +117,7 @@ def vox_pedestal(grid: VoxelGrid, cx: int, cy: int, z_base: int, hw: int, hd: in
 
 def vox_skyscraper(grid: VoxelGrid, x0: int, y0: int, z0: int, w: int, d: int, h: int,
                    body_hex="#182036", accent_hex="#F25114",
-                   win_pal=("#FFE066", "#FFD04A", "#7BE4FF"), win_density: float = 0.40,
+                   win_pal=("#E5D5B8", "#C8D0DC", "#E0B97A"), win_density: float = 0.40,
                    setback: bool = True, seed: int = 1):
     """Build one detailed micro-voxel skyscraper with stepped roof setback & glowing windows."""
     rng = random.Random(seed)
@@ -148,7 +148,7 @@ def vox_pendant_lamp(grid: VoxelGrid, cx: int, cy: int, z_bulb: int, z_ceil: int
 # Composable Props, Furniture, Nature & Mechanical Primitives
 # ---------------------------------------------------------------------------
 def vox_desk(grid: VoxelGrid, cx: int, cy: int, z_floor: int, hw: int = 5, hd: int = 3,
-             height: int = 5, wood_hex="#9A673B", leg_hex="#6B4323", knob_hex="#FFD23F"):
+             height: int = 5, wood_hex="#9A673B", leg_hex="#6B4323", knob_hex="#B89B6A"):
     """Build a carved oak micro-voxel desk with legs, drawer body, and brass knob."""
     for lx in (cx - hw + 1, cx + hw - 1):
         for ly in (cy - hd + 1, cy + hd - 1):
@@ -173,8 +173,8 @@ def vox_open_book(grid: VoxelGrid, cx: int, cy: int, z_surface: int,
 
 def vox_bookshelf(grid: VoxelGrid, x0: int, y0: int, y1: int, z0: int, shelves: int = 4,
                   depth: int = 4, wood_hex="#6E4624", plank_hex="#9E6B3E",
-                  book_pal=("#F25114", "#28395C", "#FFD23F", "#3891A6", "#E8DFCE"), seed: int = 11):
-    """Build a micro-voxel bookcase filled with multi-height colorful voxel volumes."""
+                  book_pal=("#6F655A", "#4A5262", "#8E7E6C", "#5E6973", "#D8CFC0"), seed: int = 11):
+    """Build a micro-voxel bookcase filled with multi-height muted neutral voxel volumes."""
     rng = random.Random(seed)
     top_z = z0 + shelves * 5
     grid.box(x0, y0, z0, x0 + depth, y1, top_z, wood_hex, "matte", jitter=0.02)
@@ -187,7 +187,7 @@ def vox_bookshelf(grid: VoxelGrid, x0: int, y0: int, y1: int, z0: int, shelves: 
 
 
 def vox_console(grid: VoxelGrid, cx: int, y_front: int, z_floor: int = 1,
-                body_hex="#464F66", top_hex="#CFD5E0", panel_hex="#5CEBFF", accent_hex="#F25114"):
+                body_hex="#464F66", top_hex="#CFD5E0", panel_hex="#9DB4C0", accent_hex="#F25114"):
     """Build a single sculpted micro-voxel operator console with glowing front display & keyboard."""
     grid.box(cx - 4, y_front, z_floor, cx + 4, y_front + 6, z_floor + 5, body_hex, "matte", jitter=0.022)
     grid.box(cx - 4, y_front, z_floor + 6, cx + 4, y_front + 6, z_floor + 6, top_hex, "matte", jitter=0.018)

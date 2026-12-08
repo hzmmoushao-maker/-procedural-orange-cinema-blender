@@ -1,8 +1,30 @@
-# 16:9 Editorial Monochrome UI & Typography Constitution (`v2.0`)
+# 16:9 Editorial Monochrome UI, Anti-Card-Spam & Unified In-DOM IP Constitution (`v5.0.0`)
 
-Single Source of Truth: [`../engine/design_tokens.py`](../engine/design_tokens.py).
+Single Source of Truth: [`../engine/design_tokens.py`](../engine/design_tokens.py) · [`../engine/kinetic_type.js`](../engine/kinetic_type.js) · [`../engine/stage_ip_bridge.js`](../engine/stage_ip_bridge.js).
 
-> **ANTI-TEMPLATE IRON RULE**: This specification locks **surfaces, typography, border weights, safe zones, and atomic 2D micro-motion physics** — NEVER rigid slide layouts! Every film MUST invent fresh topic-driven worlds, physical visual metaphors, props, and compositions from the new script. Never recycle a previous episode's layout!
+> **ANTI-TEMPLATE & ANTI-CARD-SPAM IRON RULE**: This specification locks **surfaces, typography, border weights, kinetic text physics, in-DOM lip-synced IP coupling, and safe zones** — NEVER rigid card-box templates! Boxed `.ed-card` layouts MUST stay **`<= 30%`** of 2.5D beats; **`>= 70%`** MUST use frameless kinetic typography, full-bleed split duels, giant stat takeovers, bare SVG diagrams, or IP-pulled curtains!
+
+---
+
+## 0. Anti-Card-Spam Layout Diversity & Zero-Snap Kinetic Typography (`v5.0.0`)
+
+1. **Hard `<= 30%` Boxed Card Cap (彻底告别 99% 都是圆角卡片!)**:
+   - **`>= 70%` of 2.5D beats MUST be card-free**, using the 6 frameless editorial primitives in `engine/design_tokens.py`:
+     - **`.ed-bare-stage`**: Pure monumental HouZunSongTi + DIN Condensed kinetic typography straight on the open `#ECECEB` grid or `#08090C` matte noir canvas!
+     - **`.ed-split-duel`**: Full-bleed 50/50 stark paper vs inverted noir/accent high-contrast duel (zero nested cards!).
+     - **`.ed-stat-takeover`**: Giant `160–240px` DIN Condensed KPI figure + hairline `.stat-rule` + punchy 4-char Chinese verdict!
+     - **`.ed-highlight-bar` + `.hl-sweep`**: Accent marker bar sweeping cleanly behind/under keywords via `KineticType.applyHighlightSweep()`!
+     - **`.ed-diagram-bare`**: Open-canvas SVG arrows, graphs, equations, and node timelines floating directly on the grid!
+     - **`.ed-curtain-panel`**: Full-bleed editorial curtain physically pulled into view by `StageIPBridge.ipPullCurtain()`!
+   - Reserve **`.ed-card` / `.ed-card-active`** (`<= 30%` of beats) strictly for genuine real-world software UI quotes, terminal proof, or document evidence (`Shot` spotlight)!
+2. **Zero-Snap Kinetic Typography (`engine/kinetic_type.js`)**:
+   - **STRICTLY BANNED**: Instant `opacity: 0 -> 1` snap-on text!
+   - Every 2.5D headline, keyword, stat, and terminal line MUST animate deterministically on its exact spoken word via `KineticType`:
+     - `applyMaskSlide(el, t, t0, {split, dur, stagger, axis, curve})` — masked bottom-up/sideways staggered slide (`expo` / `circ`)
+     - `applyPopStamp(el, t, t0, {dur, overshoot, blurPx})` — punchline overshoot pop + optical blur `10→0px`
+     - `applyHighlightSweep(el, t, t0, {dur})` — accent marker sweep left→right
+     - `applyOdometer(el, t, t0, {from, to, prefix, suffix})` — mechanical numeral roll
+     - `applyTypewriter(el, t, t0, {cps, caret})` — humanist terminal/code typing reveal!
 
 ---
 
@@ -25,35 +47,40 @@ All 2D/2.5D editorial interfaces, 3D-mounted signage cards, overlays, and photog
 
 ---
 
-## 2. Locked 6-Role Editorial Typography + Automated Glyph Preflight
+## 2. Locked 6-Role Editorial Typography + Mobile-First Self-Media Size Floors (`v4.0.0`)
 
-| Role Key | Font | Usage | Craft Rule |
+> **SMARTPHONE-FIRST IRON LAW**: Viewers watch on **6-inch mobile screens** (Douyin / Bilibili / Xiaohongshu feeds)! Tiny magazine-print tables, dense multi-sentence paragraphs, and `14–22px` micro-annotations turn into unreadable dust on phones. **Every comma beat displays ONLY `1–3` punchy scannable keywords/numbers**, sized to survive downscaling to **`390px` phone width** (`make_mobile_preview(img, 390)` check required on Look-Dev stills!).
+
+| Role Key | Font | 1080p Mobile Floor (`MOBILE_TYPE_FLOOR_1080P`) | Craft Rule |
 | :--- | :--- | :--- | :--- |
-| `hero_title` | **`HouZunSongTi` 猴尊宋体** | Monumental keywords, section titles, paper stamps | `+12%` optical scale compensation; use `WebkitTextStroke: 0.35–0.45px` + `paintOrder: stroke fill` instead of faux bold; widen tracking (`0.12–0.16em`) on wide strokes (`习/生/醒/器`). |
-| `body_cn` | **`Smiley Sans` 得意黑** | Crisp short accent pills & decoupled bottom subtitles | Single-line `<= 22` chars; never stuff paragraphs. |
-| `ui_prose` | **`Glow Sans SC` 未来荧黑** (`Bold`/`Book`) | Multi-line card body, technical callouts, document text | Clean Swiss legibility on dense 2.5D boards. |
-| `index_num` | **`Cochin Italic`** | Sculpted editorial indices (`01.`, `01 / 02`) & quotes | Replaces boxy numbered badges. |
-| `metric_num` | **`DIN Condensed Bold`** | High-impact tall condensed numbers (`5.4×`, `99%`, `2026`) | Reserve for KPI counters & ratios; add generous top margin above tall ascenders. |
-| `inline_en` | **`Baskerville`** | Inline English nouns, italic sub-accents, **`480–520px` `5–6%` BG bleed words** | Instant gallery poster depth without visual clutter. |
-| `tag_mono` | **`PT Mono`** | Coordinate headers (`01. SOURCE // ...`), timestamps, URLs | Crisp humanist typewriter metadata. |
+| `hero_title` | **`HouZunSongTi` 猴尊宋体** | **`96–220px`** (`--fs-hero`) | Monumental 1–6 char focus keywords & verdicts; `+12%` optical scale + `0.35–0.45px` optical stroke. |
+| `metric_num` | **`DIN Condensed Bold`** | **`88–180px`** (`--fs-metric`) | High-impact tall numbers (`124×`, `16%`, `38天`) readable from arm's length on a phone! |
+| `body_cn` | **`Smiley Sans` 得意黑** | **Subtitle `54–62px` (`--fs-subtitle`) / Pills `44–56px`** | Bold pure-white spoken captions (`<= 18` chars/line) over high-contrast translucent dark pill (`rgba(10,11,15,0.84)`); crisp punchy tag pills. |
+| `ui_prose` | **`Glow Sans SC` 未来荧黑** | **Card Title `>= 46px` / Short Phrase `>= 36px`** | **Information subtraction!** Short scannable phrases ONLY — NEVER cram tiny `16–22px` paragraphs or dense tables! |
+| `index_num` | **`Cochin Italic`** | **`48–64px`** | Sculpted editorial indices (`01.`, `01 / 02`) replacing boxy numbered badges. |
+| `inline_en` | **`Baskerville`** | **`>= 30px`** (or **`480–520px` `5–6%` BG bleed**) | Decorative BG bleed words NEVER carry information viewers need to read! |
+| `tag_mono` | **`PT Mono`** | **`>= 26px`** (`--fs-label`, absolute minimum readable text!) | Crisp coordinate headers (`01. SOURCE // ...`) — zero sub-`24px` readable micro-text! |
 
-- **Mandatory Preflight**: ALWAYS call `design_tokens.assert_glyphs_covered({...})` before rendering ANY 2D/3D text board or subtitle track so missing glyphs (`□` tofu boxes) fail fast before GPU time is spent.
+- **Mandatory Preflight**: ALWAYS call `design_tokens.assert_glyphs_covered({...})` before rendering ANY 2D/3D text board or subtitle track so missing glyphs (`□` tofu boxes) fail fast!
+- **Mandatory Smartphone Shrink Check (`v4.0.0`)**: Run `stage2d_and_ip.make_mobile_preview(still, phone_w=390)` on key Look-Dev frames and inspect via `read_file` — if ANY intended text looks blurry or tiny at `390px` width, enlarge or cut it immediately!
 
 ---
 
-## 3. Deterministic 16:9 (`1920×1080`) Safe-Zone Contract (`SAFE_16X9`)
+## 3. Unified In-DOM 2.5D IP + Live 4-State Audio Lip-Sync (`v5.0.0`)
 
-- **Top Frameless Tag Zone**: `y: 42..116` (`left x: 72..612` or `right x: 1308..1848`) — sculpted `Cochin Italic 01.` + `HouZunSongTi` label, zero thick black box, only shown when a beat genuinely introduces a new chapter/concept.
-- **Hero Visual Stage**:
-  - No foreground IP: `x: 96..1824, y: 118..926`
-  - Foreground IP on right: `x: 88..1556, y: 118..926`
-  - Foreground IP on left: `x: 364..1832, y: 118..926`
-- **Dedicated Foreground 2D IP Bays**:
-  - `ip_bay_left`: `x: 24..340, y: 592..1080` (`316×488`)
-  - `ip_bay_right`: `x: 1580..1896, y: 592..1080` (`316×488`)
-- **Decoupled Cinema Subtitle Zone**: `x: 340..1580, y: 954..1052` — strictly disjoint from both IP bays (`0px` overlap!), translucent dark veil + `Smiley Sans` pure white + subtle shadow (zero thick outline, zero colored triangle).
-- **3D Framing IP-Bay Clearance Rule (`v3.4.0`)**: When framing Blender 3D cameras and foreground props, actively leave open floor or negative breathing space in whichever bottom corner hosts the foreground 2D IP (`ip_bay_left` or `ip_bay_right`) so the IP host NEVER clips a 3D monitor corner or foreground plaque!
-- **3D Backdrop Tag Legibility Rule (`v3.4.0`)**: On pure 2.5D canvases (`paper` / `noir`), keep `draw_frameless_tag(..., backdrop_veil=False)` completely frameless. When overlaying section tags on textured sunlit/wooden 3D Blender scenes, pass **`backdrop_veil=True`** so a subtle dark translucent veil (`rgba(10,11,15,0.70)` + `1px` hairline) keeps `01. ...` razor-legible over dark wood rafters or bright highlights!
+- **MANDATORY 4-State Audio Lip-Sync on EVERY Speaking Shot (人物嘴巴实时跟音动起来!)**:
+  - Extract frame-accurate mouth codes once in Stage 1:
+    `python3 scripts/extract_lipsync.py --audio <vo> --fps 30 --out-json build/lipSync.json --out-browser-js build/lipSync_browser.js`
+  - **3D & Mixed Scenes (Python)**: Pass `lip_sync_path="build/lipSync.json"` into `MultiPoseIPHost(custom_dir, target_height_1080=680, fallback_default=True, lip_sync_path=...)` — composites `assets/default_ip/mouths/mouth_{closed,small,open,wide_o}.png` using calibrated `mouthAnchor` entries in `manifest.json` (`v2.0.0`) BEFORE horizontal flipping!
+  - **Pure 2D / 2.5D HTML Stages (In-DOM Unified Engine — ZERO Split-Brain Post-Paste!)**:
+    - **NEVER** render a 2.5D stage without IP and slap PNGs on top in Python afterward!
+    - ALWAYS load `lipSync_browser.js` + `engine/stage_ip_bridge.js` directly inside the HTML stage, call `StageIPBridge.mountStageIP(stageEl, {ipDir, heightPx: 780})`, drive coupled physical springs (`ipPushElement`, `ipPullCurtain`, `ipDealPair`, `ipPointHighlight`, `ipImpactRecoil`), and set `ip_baked_in_stage: true` on those cues in Python `compose_film.py`!
+- **Commanding Host Proportions (`SAFE_16X9`) — NEVER a Timid `35%` Corner Sticker!**:
+  - **3D & Mixed Scenes (`ip_bay_left` / `ip_bay_right`, `520×720`)**: Default IP height = **`58–68%` of 1080p height (`630–735px`, `target_height_1080=680`)** with natural inward pointing (`pose_point`) and pre-planned 3D breathing space.
+  - **Pure 2D / 2.5D Stages (`ip_stage_half_left` / `ip_stage_half_right` / `ip_stage_center`, `880×840`)**: Scale IP up to **`68–80%` of 1080p height (`740–860px`)** with true DOM `z-index` layering behind/in-front-of `.ed-curtain-panel`, `.ed-bare-stage` headlines, and `.ed-split-duel` seams!
+  - **Mobile-Clear Centered Subtitle Zone (`subtitle_zone`, `x: 200..1720, y: 932..1054`)**: Bold `56px` high-contrast translucent pill sitting cleanly centered near the bottom edge (just in front of the IP's lower torso hem).
+- **Built-In IP Library + Mandatory Dynamic Custom Pose Thinking**: Start from the built-in 11-pose illustrated white-hair host in `assets/default_ip/` (`manifest.json` v2.0.0; NEVER draw crude Python/PIL/SVG geometric faces!). For EVERY new script, audit key beats and optionally generate `1–4` topic-interactive poses as ONE `2×2` chroma-green sheet anchored to `front.png` + `point_up_eureka.png` -> `scripts/key_ip_poses.py` -> `<project>/assets/ip_custom/` (`MultiPoseIPHost(custom_dir, fallback_default=True)`).
+- **Top Frameless Tag Zone**: `y: 42..130` (`left x: 72..692` or `right x: 1228..1848`) — sculpted `50px` `Cochin Italic` + `46px` `HouZunSongTi`. Keep `backdrop_veil=False` on pure 2.5D stages and **`backdrop_veil=True`** over textured 3D Blender scenes!
 
 ---
 

@@ -1,21 +1,21 @@
-# procedural-orange-cinema-blender (`v3.4.0` — Warm Micro-Voxel Humanity × Monochrome 2.5D UI × Anti-Washout Lighting × `shouzhuo-sfx`)
+# procedural-orange-cinema-blender (`v5.0.0` — Sightline-Verified 3D × In-DOM Lip-Synced IP × Kinetic Non-Card Editorial UI)
 
-World-Scale Blender 4.5+ Warm Architectural Micro-Voxel 3D × **True Film Cinematography (`CinemaDirectorRig`)** × **16:9 Editorial Monochrome 2.5D UI (`design_tokens.py`)** × **Anti-Washout Filmic Lighting (EEVEE Next / Cycles Metal GPU)** × **Expressive Physical Comedy & Safe-Bay IP** × **`shouzhuo-sfx` Motion-Synced Foley**.
+High-Retention 16:9 Visual Explainers in Blender 4.5+ × Monochrome 2.5D UI: **Mandatory Stage 2 Static Keyframe Storyboard Gate (`build_storyboard_board.py`)** × **3D Sightline Raycast Verified `CinemaDirectorRig` (`v5.0.0`)** × **Unified In-DOM White-Hair IP + Live 4-State Audio Lip-Sync (`stage_ip_bridge.js` + `extract_lipsync.py` + `MultiPoseIPHost`)** × **Zero-Snap Kinetic Typography Everywhere (`kinetic_type.js` + `place_animated_screen_in_3d` + `animate_3d_reveal`)** × **Anti-Card-Spam `<=30%` Card Cap (`design_tokens.py`)** × **Anti-RGB Physical-Material 3D (EEVEE Next / Cycles Metal GPU)** × **`bouncy_funk` BGM + `shouzhuo-sfx` Foley**.
 
-## Core Pillars (`v3.4.0`)
-1. **Warm Micro-Voxel Humanity + Anti-Washout Filmic Lighting (`engine/voxel_engine.py`)**:
-   - Preserves warm limestone, walnut/oak wood, and sunlit `vs=0.20` architectural cutaways ("有人味") while disciplining stray background clutter so Blaze Orange (`#F25114`) stays the single hero focal accent.
-   - `AgX - High Contrast` (`exposure=-0.08`, `bg_strength=0.24`), tight bloom (`threshold=1.38`), `emit_soft=0.85` (zero pink-peach orange bleaching), `glass_soft=0.32`, `place_2d_screen_in_3d(anti_glare=True)`, localized darkroom bay lighting (zero shadowless floodlights), and dual `--engine eevee` (`~1.3s/f` default full-film master) / `--engine cycles` (Apple Silicon Metal GPU + OIDN for hero stills/openers).
-2. **True Film Cinematography & Expressive Acting (`engine/cinema_camera.py` + `references/camera_playbook.md`)**:
-   - Exact **Cubic-Bezier Speed-Graph Curves** (`ease_in_out_cinema`, `slow_in_fast_out`, `fast_in_slow_out`, `dramatic_s_surge`, `weighted_steadicam`, `overshoot_settle`) + **7 Real Film Shot Archetypes** (Optical Rack Focus, Spherical Polar Orbits, `24→56mm` Vertigo Dolly-Zoom, 3D Bezier Cranes, Curved Parallax Glides, Portal Plunge/Emergence, true Camera Roll/Banking).
-   - Physical comedy prop/character acting (squash-and-stretch, parabolic impacts, staggered wave entrances, active `peek_edge`/`scale_push`/`recoil_dodge` IP choreography) + long-form (`60–120s`) alternating **3D ↔ 2.5D** optical whip-pan rhythm.
-3. **16:9 Editorial Monochrome 2.5D UI & 6-Role Typography (`engine/design_tokens.py` + `references/ui_system_16x9.md`)**:
-   - **2 × 2 Orthogonal Palette**: Stark 0%-saturation `paper` (`#ECECEB` 48px fine grid) / `noir` (`#08090C` matte black) × switchable **`orange` (`#F25114`)** or **`klein` (`#0038FF`)** — zero yellow/gold/beige in 2D UI, zero macOS traffic-light dots, zero raw OS emojis.
-   - **6-Role Gallery Fonts + `fontTools` Preflight (`assert_glyphs_covered`)**: `HouZunSongTi` · `Smiley Sans` · `Glow Sans SC` · `Cochin Italic` · `DIN Condensed Bold` · `Baskerville` (+ 500px 6%-ink BG bleed) · `PT Mono`.
-   - **3D-Safe Overlays & Pitfall Guards**: `draw_frameless_tag(..., backdrop_veil=True)` for crisp readability over textured 3D scenes, `PIL LANCZOS` RGBA sprite scaling (zero `cv2.INTER_AREA` dark halos), deterministic `SAFE_16X9` IP bays with 3D framing clearance, and "Settle Still, Yet Alive" 2.5D pacing (`0` static stalls).
-4. **3-Track Audio Mastering (`scripts/audio_upbeat_mix.py` + `shouzhuo-sfx`)**:
-   - Stage 2B extracts frame-locked `actions.json` (`70–85%` `click`/`whoosh`/`type` skeleton + `<=25%` `select` milestones, `match_cut` peak-locked whips) via `shouzhuo-sfx`, mixed cleanly with verbatim VO + 128 BPM sidechain-ducked BGM at `-14 LUFS`.
-5. **Silky `480p @ 30fps` Motion-Blurred Draft -> One-Flag `1080p` Master + Silent-Watch QA (`audit_voxel_cinema.py`)**.
+## Core Pillars (`v5.0.0`)
+1. **Stage 2 Static Keyframe Storyboard Gate (`scripts/build_storyboard_board.py`)**:
+   - Generates a self-contained Figma/AE-style Horizontal Scene-Row × Keyframe-Column HTML board BEFORE rendering full video — external artboard header bars, exact motion/camera terms, `0` blocked sightline badge, one-click `390px` phone legibility toggle, and click-to-zoom lightbox!
+2. **Sightline-Verified Comma-Beat 3D Cinematography (`engine/cinema_camera.py` + `engine/voxel_engine.py` + `references/camera_playbook.md`)**:
+   - `CinemaDirectorRig.bake(..., audit_sightlines=True, strict_sightlines=True)` casts a `3×3` center-frame ray bundle across every shot to catch foreground pillar/wall occlusions BEFORE rendering!
+   - Breaks narration by **comma clauses (`0.8–2.2s`)** with exact clause-to-action timestamp lock, `0.25–0.45s` `snappy_station_whip` hops + `comma_push` alive holds, 3-layer DOF bokeh, real parallax, `place_animated_screen_in_3d()` (live 30fps 3D screen sequences), and `animate_3d_reveal()` (`pop_up`/`rise_in`/`drop_slam`)!
+3. **Unified In-DOM 2.5D IP + Live 4-State Audio Lip-Sync (`engine/stage_ip_bridge.js` + `scripts/extract_lipsync.py` + `engine/stage2d_and_ip.py` + `assets/default_ip/mouths/`)**:
+   - Audio-driven 4-state anime mouth (`closed`/`small`/`open`/`wide_o`) calibrated across all 10 speaking poses in `assets/default_ip/manifest.json` (`v2.0.0`), working seamlessly in BOTH 3D Python `MultiPoseIPHost(lip_sync_path=...)` AND 2.5D HTML `StageIPBridge`!
+   - Eliminates split-brain 2.5D "站桩" forever by mounting IP directly inside HTML DOM with coupled `ipPushElement`, `ipPullCurtain`, `ipDealPair`, `ipPointHighlight`, and `ipImpactRecoil` springs!
+4. **Anti-Card-Spam Frameless 2.5D × Zero-Snap Kinetic Typography (`engine/kinetic_type.js` + `engine/design_tokens.py` + `references/ui_system_16x9.md`)**:
+   - Hard **`<= 30%` boxed `.ed-card` cap**: `>= 70%` of 2.5D beats use `.ed-bare-stage`, `.ed-split-duel`, `.ed-stat-takeover`, `.ed-highlight-bar`, `.ed-diagram-bare`, and `.ed-curtain-panel`!
+   - Zero instant snap-on text via deterministic frame-clock `KineticType` (`applyMaskSlide`, `applyPopStamp`, `applyHighlightSweep`, `applyOdometer`, `applyTypewriter`), `MOBILE_TYPE_FLOOR_1080P` (`56px` mobile subtitles, `96–220px` hero words), `2×2` monochrome `paper`/`noir` × `orange`/`klein`, and `fontTools` glyph preflight!
+5. **Physical-Material Anti-RGB 3D Worlds & Audio (`scripts/audit_voxel_cinema.py` + `scripts/audio_upbeat_mix.py`)**:
+   - Tactile AgX High Contrast 3D materials (`<=3%` emission, zero dual-RGB clash), `480p@30fps` motion-blurred draft -> one-flag `1080p` EEVEE Next / Cycles Metal master, `--style bouncy_funk` BGM + `shouzhuo-sfx` foley at `-14 LUFS`.
 
 ## Quick Self-Test
 ```bash

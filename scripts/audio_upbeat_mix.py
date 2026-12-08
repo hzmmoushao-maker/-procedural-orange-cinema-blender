@@ -180,11 +180,120 @@ def write_wav_16bit(path: Path, stereo: np.ndarray):
         wf.writeframes(pcm.tobytes())
 
 
+def synthesize_bouncy_funk_bgm(duration_s: float, bpm: float = 122.0) -> np.ndarray:
+    """Light, crisp, bouncy knowledge-explainer funk/city-pop groove (Rhodes stabs + slap bass + shaker)
+    engineered to lock effortlessly onto fast comma-clause (0.8-2.0s) visual beats!"""
+    n = int(round(duration_s * SR))
+    out = np.zeros((n, 2), dtype=np.float32)
+    beat = 60.0 / bpm
+    step16 = beat / 4.0
+
+    # Bright Major-7 / Add9 funk progression (Cmaj9 -> Am7 -> Fmaj7 -> G6)
+    chords = [
+        (48, [64, 67, 71, 74]),  # Cmaj9
+        (45, [60, 64, 67, 72]),  # Am7
+        (41, [60, 64, 69, 72]),  # Fmaj7
+        (43, [62, 67, 71, 76]),  # G6
+    ]
+    stab_steps = {0, 3, 6, 10, 14}
+    bass_pattern = {0: 0, 3: 0, 6: 7, 8: 0, 11: 5, 14: 7}
+
+    total_steps = int(duration_s / step16) + 1
+    for s in range(total_steps):
+        t0 = s * step16
+        i0 = int(round(t0 * SR))
+        if i0 >= n:
+            break
+        bar_idx = (s // 16) % 4
+        step_in_bar = s % 16
+        bass_root, notes = chords[bar_idx]
+
+        # 1. Tight light kick (steps 0, 6, 8)
+        if step_in_bar in (0, 6, 8):
+            ln = min(int(0.11 * SR), n - i0)
+            tt = np.arange(ln, dtype=np.float32) / SR
+            f_env = 124.0 * np.exp(-tt * 38.0) + 52.0
+            ph = 2.0 * np.pi * np.cumsum(f_env) / SR
+            sig = np.sin(ph) * np.exp(-tt * 24.0) * 0.28
+            out[i0:i0 + ln, 0] += sig
+            out[i0:i0 + ln, 1] += sig
+
+        # 2. Crisp finger-snap / rim snare (steps 4, 12)
+        if step_in_bar in (4, 12):
+            ln = min(int(0.08 * SR), n - i0)
+            tt = np.arange(ln, dtype=np.float32) / SR
+            rng = np.random.default_rng(2000 + s)
+            noise = rng.standard_normal(ln).astype(np.float32)
+            noise[1:] -= 0.72 * noise[:-1]
+            sig = (noise * np.exp(-tt * 46.0) * 0.14 + np.sin(2 * np.pi * 880 * tt) * np.exp(-tt * 65.0) * 0.08)
+            out[i0:i0 + ln, 0] += sig
+            out[i0:i0 + ln, 1] += sig
+
+        # 3. Light 16th brushed shaker (every step, subtle swing accent on off-beats)
+        ln_sh = min(int(0.032 * SR), n - i0)
+        tt_sh = np.arange(ln_sh, dtype=np.float32) / SR
+        rng_sh = np.random.default_rng(7000 + s)
+        sh = rng_sh.standard_normal(ln_sh).astype(np.float32)
+        sh[1:] -= 0.88 * sh[:-1]
+        gain_sh = 0.052 if (step_in_bar % 2 == 1) else 0.026
+        sh_sig = sh * np.exp(-tt_sh * 95.0) * gain_sh
+        pan = 0.60 if (step_in_bar % 2 == 1) else 0.40
+        out[i0:i0 + ln_sh, 0] += sh_sig * (1.0 - pan)
+        out[i0:i0 + ln_sh, 1] += sh_sig * pan
+
+        # 4. Bouncy syncopated slap bass
+        if step_in_bar in bass_pattern:
+            ln = min(int(0.15 * SR), n - i0)
+            tt = np.arange(ln, dtype=np.float32) / SR
+            f0 = midi_hz(bass_root + bass_pattern[step_in_bar])
+            sig = (
+                np.sin(2 * np.pi * f0 * tt) * 0.65
+                + np.sin(4 * np.pi * f0 * tt) * 0.28 * np.exp(-tt * 16.0)
+                + np.sin(6 * np.pi * f0 * tt) * 0.12 * np.exp(-tt * 28.0)
+            ) * np.exp(-tt * 15.0) * 0.20
+            out[i0:i0 + ln, 0] += sig
+            out[i0:i0 + ln, 1] += sig
+
+        # 5. Crisp Rhodes / electric-piano chord stabs
+        if step_in_bar in stab_steps:
+            ln = min(int(0.18 * SR), n - i0)
+            tt = np.arange(ln, dtype=np.float32) / SR
+            chord_l = np.zeros(ln, dtype=np.float32)
+            chord_r = np.zeros(ln, dtype=np.float32)
+            for idx_n, m_note in enumerate(notes):
+                f0 = midi_hz(m_note)
+                tone = (np.sin(2 * np.pi * f0 * tt) + 0.18 * np.sin(4 * np.pi * f0 * tt) * np.exp(-tt * 22.0)) * np.exp(-tt * 16.0) * 0.055
+                p_n = 0.30 + 0.40 * (idx_n / max(1, len(notes) - 1))
+                chord_l += tone * (1.0 - p_n)
+                chord_r += tone * p_n
+            out[i0:i0 + ln, 0] += chord_l
+            out[i0:i0 + ln, 1] += chord_r
+
+    return np.clip(out, -0.95, 0.95)
+
+
 def mix_audio(duration_s: float, out_wav: Path, vo_path: Path = None, cues: list = None,
               bpm: float = 128.0, bgm_gain: float = 0.24, duck_ratio: float = 0.38,
-              sfx_wav: Path = None, sfx_gain: float = 1.0):
+              sfx_wav: Path = None, sfx_gain: float = 1.0, style: str = "bouncy_funk",
+              breaks: list = None):
     n = int(round(duration_s * SR))
-    bgm = synthesize_upbeat_bgm(duration_s, bpm=bpm) * bgm_gain
+    if style == "bouncy_funk":
+        bgm = synthesize_bouncy_funk_bgm(duration_s, bpm=bpm) * bgm_gain
+    else:
+        bgm = synthesize_upbeat_bgm(duration_s, bpm=bpm) * bgm_gain
+
+    # Optional brief BGM silence-drop stingers right before punchlines (e.g. [{"t0": 12.4, "dur": 0.35}])
+    for br in (breaks or []):
+        i0 = max(0, int(round(float(br["t0"]) * SR)))
+        i1 = min(n, int(round((float(br["t0"]) + float(br.get("dur", 0.35))) * SR)))
+        if i1 > i0:
+            fade = min(int(0.03 * SR), (i1 - i0) // 2)
+            env = np.zeros(i1 - i0, dtype=np.float32)
+            if fade > 0:
+                env[:fade] = np.linspace(1.0, 0.0, fade, dtype=np.float32)
+                env[-fade:] = np.linspace(0.0, 1.0, fade, dtype=np.float32)
+            bgm[i0:i1] *= env[:, None]
+
     mix = np.zeros((n, 2), dtype=np.float32)
 
     if vo_path and Path(vo_path).exists():
@@ -239,11 +348,15 @@ def main():
     ap.add_argument("--cues", default=None, help="Optional JSON list of {t, kind, gain} foley cues")
     ap.add_argument("--sfx-wav", default=None, help="Optional 48kHz stereo WAV rendered by shouzhuo-sfx/scripts/render_sfx.py")
     ap.add_argument("--sfx-gain", type=float, default=1.0, help="Gain multiplier for --sfx-wav (default 1.0)")
-    ap.add_argument("--bpm", type=float, default=128.0)
+    ap.add_argument("--bpm", type=float, default=124.0)
+    ap.add_argument("--style", choices=["bouncy_funk", "upbeat_pop"], default="bouncy_funk",
+                    help="BGM groove style: bouncy_funk (light crisp tech-explainer funk) or upbeat_pop (marimba synth-pop)")
+    ap.add_argument("--breaks-json", default=None, help="Optional JSON list of {t0, dur} brief BGM silence drops before punchlines")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
     cues = json.loads(Path(args.cues).read_text()) if args.cues else []
+    breaks = json.loads(Path(args.breaks_json).read_text()) if args.breaks_json else []
     mix_audio(
         args.duration,
         Path(args.out),
@@ -252,6 +365,8 @@ def main():
         bpm=args.bpm,
         sfx_wav=Path(args.sfx_wav) if args.sfx_wav else None,
         sfx_gain=args.sfx_gain,
+        style=args.style,
+        breaks=breaks,
     )
 
 
