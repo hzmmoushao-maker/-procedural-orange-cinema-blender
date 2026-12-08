@@ -1,8 +1,8 @@
-# 16:9 Editorial Monochrome UI, 2D Visual Props, Video Overlays & Free Z-Layer IP Constitution (`v6.0.0`)
+# 16:9 Editorial Monochrome UI, 2D Visual Props, IP-Style-Locked Video Overlays & Free Z-Layer IP Constitution (`v6.1.0`)
 
 Single Source of Truth: [`../engine/design_tokens.py`](../engine/design_tokens.py) · [`../engine/camera_25d.js`](../engine/camera_25d.js) · [`../engine/kinetic_type.js`](../engine/kinetic_type.js) · [`../engine/stage_ip_bridge.js`](../engine/stage_ip_bridge.js) · [`../scripts/fetch_video_clip.py`](../scripts/fetch_video_clip.py).
 
-> **ANTI-PURE-TEXT & ANTI-TEMPLATE IRON RULE (`v6.0.0`)**: Never build 2D scenes consisting ONLY of text + tiny 24px wireframe icons! Pair key ideas and categories with **real visual props (`assets/props_2d/` cutouts/illustrations/photos)** + **genuine foreground/background blurred depth props** (never just blurred mono text!), enforce **`<= 30%` boxed `.ed-card`**, keep **same-color scenes on ONE continuous `CinemaCamera25D` with Shot-Size push-ins (`addFocusZoom`)**, and maintain WCAG **`>= 4.5:1`** contrast over Video Background Scenes (`VideoBackgroundPlate`)!
+> **ANTI-PURE-TEXT, IP-STYLE-LOCK & ANTI-TEMPLATE IRON RULE (`v6.1.0`)**: Never build 2D scenes consisting ONLY of text + tiny 24px wireframe icons! Pair key ideas and categories with **real visual props (`assets/props_2d/` cutouts/illustrations/photos)** + **genuine foreground/background blurred depth props** (never just blurred mono text!), enforce **`<= 30%` boxed `.ed-card`**, keep **same-color scenes on ONE continuous `CinemaCamera25D` with Shot-Size push-ins (`addFocusZoom`)**, lock ALL **`video_ai`** first-frame conditioning plates (`assets/video_ai/ref_frames/<clip_id>_first.png`) strictly to the **white-hair IP's hand-drawn dark-ink cel-shaded comic style** (NEVER 35mm photoreal CGI — reserve live-action strictly for `video_real`!), write concise motion-first **Omni 1.2 Flash I2V prompts**, and maintain WCAG **`>= 4.5:1`** contrast over Video Background Scenes (`VideoBackgroundPlate`)!
 
 ---
 

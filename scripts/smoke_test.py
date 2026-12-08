@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""End-to-End Smoke Test for procedural-orange-cinema-blender v5.0.0.
+"""End-to-End Smoke Test for procedural-orange-cinema-blender v6.1.0.
 
-Verifies ALL core systems & v5.0.0 root-cause upgrades:
+Verifies ALL core systems & v6.1.0 architectural upgrades:
   1. Bespoke PixelCanvas sprite + animated 3D screen PNG sequence (`pixel_cast_kit.py` + `stage2d_and_ip.py`)
   2. World-Scale Blender 4.5 Scene using `AgX` + `PALETTES` + `build_world_horizon()` +
      `place_animated_screen_in_3d()` (live 30fps sequence!) + `animate_3d_reveal()` (`pop_up`/`rise_in`/`drop_slam`) +
@@ -10,11 +10,12 @@ Verifies ALL core systems & v5.0.0 root-cause upgrades:
        - 1080p `--tier master` EEVEE Next Raytraced + Bloom still
   3. Live 4-state audio lip-sync (`scripts/extract_lipsync.py --self-test`, `lipSync.json` + `lipSync_browser.js`,
      `MultiPoseIPHost(lip_sync_path=...)` across closed/small/open/wide_o + right-bay flip + `ip_baked_in_stage`)
-     + Node syntax checks on `engine/kinetic_type.js` & `engine/stage_ip_bridge.js`
-     + 6 non-card frameless CSS primitives in `design_tokens.py`
-     + `scripts/build_storyboard_board.py` Stage 2 interactive HTML storyboard CLI
-     + `bouncy_funk` 124 BPM -14 LUFS audio
-  4. Ruthless v5.0 QA verifier 5/5 self-test + full audit PASS of our freshly rendered 480p @ 30fps draft clip!
+     + `CinemaCamera25D` Shot Sizes / FocusZoom / Velocity Blur / Z-DOF + `key_ip_poses.py --calibrate-only`
+     + 6 non-card frameless CSS primitives in `design_tokens.py` + `bouncy_funk` 124 BPM -14 LUFS audio
+  4. Dual-phase `scripts/build_storyboard_board.py` v6.1.0 (Step 1 Visual Architecture + 🟢/🟡/🔵/🟣 Asset Inventory
+     + Mandatory 3D 0-10s Hook -> Step 2 Real 2D Keyframes + IP-Style-Locked 16:9 AI First-Frame Ref Plate & Omni 1.2 Flash I2V!)
+     + inline `<script>` Node syntax verification + `fetch_video_clip.py --self-test` + `VideoBackgroundPlate`
+  5. Ruthless v6.1 QA verifier 6/6 self-test (including `opening_hook_impact`) + full audit PASS of 480p@30fps draft!
 """
 
 import json
@@ -366,13 +367,96 @@ console.log('CAMERA_25D_ZLAYER_OK');
         vplate = VideoBackgroundPlate(draft_mp4, target_size=(1920, 1080), clip_start_s=0.0, clip_end_s=1.0, grade="editorial_dim")
         assert vplate.at_time(0.4).shape == (1080, 1920, 3)
 
-        # Verify Stage 2 Full-Screen Browser Storyboard Board CLI v6.0.0 (4-Scene + 3D Plan Card + Flow AI Prompt + 9-Point Standards)
-        sb_spec = td / "storyboard_spec.json"
-        sb_html = td / "storyboard_board.html"
-        sb_spec.write_text(json.dumps({
-            "title": "Smoke Test Stage 2 Browser Storyboard v6.0.0",
+        # Verify Visual-First Evolving Browser Storyboard CLI v6.1.0:
+        #   Phase A: Step 1 (`stage="step1_blueprint"`) — Mandatory 3D 0-10s Hook + script_text + 🟢/🟡/🔵/🟣 Asset Inventory
+        sb_spec_s1 = td / "storyboard_step1.json"
+        sb_html_s1 = td / "storyboard_step1.html"
+        sb_spec_s1.write_text(json.dumps({
+            "stage": "step1_blueprint",
+            "title": "Smoke Test Step 1 Visual Architecture & Asset Split (v6.1.0)",
             "accent_hex": "#F25114",
-            "badges": ["4-Scene Architecture", "Cards <= 25%", "Hook 0-10s Kinetic"],
+            "badges": ["One Row = One Scene = One Modality", "Mandatory 3D 0-10s Hook"],
+            "production_standards": [
+                {"category": "动效", "detail": "Disney Anticipation + Overlapping + Velocity Motion Blur"},
+                {"category": "运镜", "detail": "3D High-Tension Opener + 2.5D Shot-Size FocusZoom + Rack Focus"},
+                {"category": "剪辑", "detail": "Same-color One-Take + Cross-color Mask/Morph + J-Cut"},
+            ],
+            "scenes": [
+                {
+                    "id": "SCENE 01",
+                    "scene_type": "3d_plan",
+                    "is_hook": True,
+                    "title": "0-10s High-Tension 3D Opening Hook",
+                    "time": "00:00 - 00:10",
+                    "script_text": "开篇第一秒镜头高速推入三维高张力空间，直接抛出核心冲突与视觉奇观。",
+                    "transition_out": "Diagonal Mask Wipe ->",
+                    "assets": [
+                        {"status": "ready", "kind": "白毛 IP", "name": "内置 front 基准形象", "path": "assets/default_ip/front.png", "image": str(DEFAULT_IP_DIR / "front.png"), "note": "现成已就绪"},
+                        {"status": "to_generate", "kind": "Blender 3D 场景", "name": "高张力三维开场空间", "path": "scripts/scene01_hook_3d.py", "note": "Step 2 过审后建模"},
+                    ],
+                    "plan_3d": {"world": "Architectural hall vs=0.20, immediate 0.0s push-in", "props": "Hero physical mechanism", "camera": "station_hop + orbit + dolly_zoom"},
+                    "frames": [
+                        {"id": "B01", "t": "00.0s", "shot_size": "CLOSEUP", "clause": "首帧即动三维钩子", "motion": "0.0s Whip Push-In + Shutter Blur"},
+                    ],
+                },
+                {
+                    "id": "SCENE 02",
+                    "scene_type": "video_real",
+                    "title": "Official Product Launch Footage + 2D Overlay",
+                    "time": "00:10 - 00:18",
+                    "script_text": "实拍发布会原画面托底，上层叠放清晰的高对比无衬线关键词。",
+                    "transition_out": "Morph Zoom ->",
+                    "assets": [
+                        {"status": "to_fetch", "kind": "真实视频 (yt-dlp)", "name": "官方发布会剪辑", "path": "assets/video_real/clip_01.mp4", "note": "yt-dlp 检索候选"},
+                    ],
+                    "video_plan": {
+                        "source_mode": "yt-dlp Real Footage",
+                        "target_path": "assets/video_real/clip_01.mp4",
+                        "query_or_url": "official keynote demo 4k",
+                        "overlay_2d": "Bottom-third high-contrast kinetic keyword",
+                        "candidates": [{"title": "Official Keynote Highlight", "duration": "01:45", "url": "https://example.com/watch?v=demo", "note": "00:12-00:20 最佳镜头"}],
+                    },
+                    "frames": [],
+                },
+                {
+                    "id": "SCENE 03",
+                    "scene_type": "video_ai",
+                    "title": "Flow AI Cel-Shaded IP Clip (Omni 1.2 Flash I2V)",
+                    "time": "00:18 - 00:25",
+                    "script_text": "手绘赛璐璐画风的白毛主角推开档案大门，镜头顺势平稳推近。",
+                    "transition_out": "8f Optical Whip ->",
+                    "assets": [
+                        {"status": "to_generate", "kind": "AI 首帧垫图 (16:9)", "name": "赛璐璐风格首帧参考图", "path": "assets/video_ai/ref_frames/ai_01_first.png", "note": "Step 2 锚定白毛 IP 生成"},
+                        {"status": "user_drop", "kind": "Flow AI 视频", "name": "Omni 1.2 Flash 生成成片", "path": "assets/video_ai/ai_01.mp4", "note": "Step 2 拿垫图+提示词生成后投放"},
+                    ],
+                    "video_plan": {
+                        "source_mode": "Gemini Ultra Flow (Omni 1.2 Flash I2V)",
+                        "target_path": "assets/video_ai/ai_01.mp4",
+                        "ref_frame_path": "assets/video_ai/ref_frames/ai_01_first.png",
+                        "overlay_2d": "Kinetic HouZunSongTi verdict bottom-third",
+                        "flow_prompt": "The white-haired cel-shaded character leans forward with an excited expression and points upward as papers flutter past. Smooth slow push-in camera move. Strictly preserve original hand-drawn dark-ink linework and flat editorial colors, no photorealistic shift, no text or watermarks.",
+                    },
+                    "frames": [],
+                },
+            ],
+        }, ensure_ascii=False), encoding="utf-8")
+        subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "build_storyboard_board.py"), "--spec", str(sb_spec_s1), "--out", str(sb_html_s1)], check=True)
+        s1_text = sb_html_s1.read_text(encoding="utf-8")
+        for needle in ("STEP 1", "本幕口播原文", "本幕素材盘点", "HOOK 0-10s", "🟢 已有 1", "🟡 待生成 2", "🔵 待抓取 1", "🟣 待投放 1", "yt-dlp 候选实拍视频", "Omni 1.2 Flash", "复制提示词"):
+            assert needle in s1_text, f"Step 1 storyboard missing {needle!r}"
+        s1_js = s1_text.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+        s1_js_file = td / "s1_inline.js"
+        s1_js_file.write_text(s1_js, encoding="utf-8")
+        subprocess.run(["node", "--check", str(s1_js_file)], check=True)
+
+        #   Phase B: Step 2 (`stage="step2_visuals"`) — Real 2D Keyframes + Custom IP Lip-Sync + Real 16:9 AI First-Frame Plate!
+        sb_spec_s2 = td / "storyboard_step2.json"
+        sb_html_s2 = td / "storyboard_step2.html"
+        sb_spec_s2.write_text(json.dumps({
+            "stage": "step2_visuals",
+            "title": "Smoke Test Step 2 Real Visuals & AI Ref Plate (v6.1.0)",
+            "accent_hex": "#F25114",
+            "badges": ["4-Scene Architecture", "Cards <= 25%", "Hook 0-10s 3D Kinetic"],
             "production_standards": [
                 {"category": "动效", "detail": "Disney Anticipation + Overlapping + Velocity Motion Blur"},
                 {"category": "运镜", "detail": "Shot-Size FocusZoom + 3-Layer Parallax + Rack Focus"},
@@ -391,53 +475,62 @@ console.log('CAMERA_25D_ZLAYER_OK');
             "scenes": [
                 {
                     "id": "SCENE 01",
-                    "scene_type": "2d_noir",
-                    "is_hook": True,
-                    "title": "0-10s Kinetic Hook (Same-Color One-Take)",
-                    "time": "00:00 - 00:10",
-                    "transition_out": "Diagonal Mask Wipe ->",
-                    "frames": [
-                        {"id": "KF 01", "t": "00.2s", "shot_size": "CLOSEUP", "image": str(master_png), "clause": "首帧即动钩子", "motion": "addFocusZoom CLOSEUP + Velocity Blur", "z_layers": "fg(+160) > IP(0) > 巨字(-140)", "props": "3D cutout prop", "dof": "focusZ=0", "ip": "custom lip-sync live"},
-                    ],
-                },
-                {
-                    "id": "SCENE 02",
                     "scene_type": "3d_plan",
-                    "title": "Early 3D Blueprint Marker (Approve Before Modeling)",
-                    "time": "00:10 - 00:30",
-                    "transition_out": "Morph Zoom ->",
+                    "is_hook": True,
+                    "title": "0-10s High-Tension 3D Opening Hook",
+                    "time": "00:00 - 00:10",
+                    "script_text": "开篇直接进入高张力三维空间，一镜推进拉满悬念。",
+                    "transition_out": "Diagonal Mask Wipe ->",
                     "plan_3d": {"world": "Architectural gallery vs=0.20", "props": "Hero physical mechanism", "camera": "station_hop + orbit + dolly_zoom"},
                     "frames": [],
                 },
                 {
+                    "id": "SCENE 02",
+                    "scene_type": "2d_noir",
+                    "title": "Same-Color Noir 2.5D One-Take Analysis",
+                    "time": "00:10 - 00:22",
+                    "script_text": "同色系深黑空间内一镜推近聚焦核心指标，禁止切页。",
+                    "transition_out": "Morph Zoom ->",
+                    "frames": [
+                        {"id": "KF 01", "t": "10.2s", "shot_size": "CLOSEUP", "image": str(master_png), "clause": "核心指标一镜推近", "motion": "addFocusZoom CLOSEUP + Velocity Blur", "z_layers": "fg(+160) > IP(0) > 巨字(-140)", "props": "3D cutout prop", "dof": "focusZ=0", "ip": "custom lip-sync live"},
+                    ],
+                },
+                {
                     "id": "SCENE 03",
                     "scene_type": "video_ai",
-                    "title": "Flow AI Video Background + 2D Overlay",
-                    "time": "00:30 - 00:38",
+                    "title": "Flow AI Cel-Shaded IP Clip + 16:9 First-Frame Ref Plate",
+                    "time": "00:22 - 00:30",
+                    "script_text": "手绘赛璐璐画风白毛主角动态反应，与前后幕画风无缝统一。",
                     "transition_out": "8f Optical Whip ->",
                     "video_plan": {
-                        "source_mode": "Gemini Ultra Flow (Omni 1.2 Flash)",
+                        "source_mode": "Gemini Ultra Flow (Omni 1.2 Flash I2V)",
                         "target_path": "assets/video_ai/ai_01.mp4",
-                        "ref_image": "assets/default_ip/front.png",
+                        "ref_frame_image": str(master_png),
+                        "ref_frame_path": "assets/video_ai/ref_frames/ai_01_first.png",
                         "overlay_2d": "Kinetic HouZunSongTi verdict bottom-third",
-                        "flow_prompt": "Cinematic studio shot, white-haired anime character reacting energetically, clean neutral studio backdrop, 30fps smooth motion",
+                        "flow_prompt": "The white-haired hand-drawn cel-shaded character reacts with wide-eyed enthusiasm and raises one hand, hair swaying gently as warm key light sweeps across the neutral editorial desk. Smooth gentle push-in camera move. Strictly preserve original dark-ink comic linework and flat cel colors, no photorealistic shift, no text or watermarks.",
                     },
                     "frames": [],
                 },
             ],
         }, ensure_ascii=False), encoding="utf-8")
-        subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "build_storyboard_board.py"), "--spec", str(sb_spec), "--out", str(sb_html)], check=True)
-        sb_text = sb_html.read_text(encoding="utf-8")
-        assert "390px" in sb_text and "HOOK 0-10s" in sb_text and "CUSTOM IP" in sb_text and "3D 建模规划卡" in sb_text and "复制提示词" in sb_text and "2D VISUAL PROPS" in sb_text
-        print("[4/5] v6.0.0 CinemaCamera25D ShotSize/MotionBlur, VideoBackgroundPlate, fetch_video_clip, Mask/Morph & 4-Scene Browser Storyboard verified")
+        subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "build_storyboard_board.py"), "--spec", str(sb_spec_s2), "--out", str(sb_html_s2)], check=True)
+        s2_text = sb_html_s2.read_text(encoding="utf-8")
+        for needle in ("STEP 2", "390px", "HOOK 0-10s", "CUSTOM IP", "3D 建模规划卡", "复制提示词", "2D VISUAL PROPS", "openRefPlateModal", "ref_frame_img_uri", "data:image/jpeg;base64,"):
+            assert needle in s2_text, f"Step 2 storyboard missing {needle!r}"
+        s2_js = s2_text.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+        s2_js_file = td / "s2_inline.js"
+        s2_js_file.write_text(s2_js, encoding="utf-8")
+        subprocess.run(["node", "--check", str(s2_js_file)], check=True)
+        print("[4/5] v6.1.0 Step 1->Step 2 Visual-First Storyboard, Mandatory 3D Hook, IP-Style-Locked AI Ref Plate & VideoBackgroundPlate verified")
 
-        # Step 4: Ruthless v6.0 QA 6/6 self-test (including dead_hook=FAIL) + full audit PASS on 480p@30fps draft!
+        # Step 4: Ruthless v6.1 QA 6/6 self-test (including dead_hook=FAIL) + full audit PASS on 480p@30fps draft!
         subprocess.run([sys.executable, str(SKILL_ROOT / "scripts" / "audit_voxel_cinema.py"), "--self-test"], check=True)
         subprocess.run([
             sys.executable, str(SKILL_ROOT / "scripts" / "audit_voxel_cinema.py"),
             str(draft_mp4), "--tier", "draft", "--aspect", "16:9",
         ], check=True)
-        print("[5/5] ALL v6.0.0 ALL-IN-ONE 4-SCENE CINEMA SMOKE TESTS PASSED 100%!")
+        print("[5/5] ALL v6.1.0 VISUAL-FIRST 4-SCENE CINEMA SMOKE TESTS PASSED 100%!")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
-# True Film Cinematography (3D + 2.5D), Shot-Size Push-Ins & Same-Color Continuity Playbook (`v6.0.0`)
+# True Film Cinematography (3D + 2.5D), Mandatory 3D Hook & Same-Color Continuity Playbook (`v6.1.0`)
 
 You are **shooting a high-retention, film-grade 4-scene visual cinema piece**, NOT flipping flat PowerPoint slides!
 **STRICTLY BANNED**:
+- **Flat 2D `0–10s` Opening Hooks**: `SCENE 01` (`0–10s`, `is_hook: true`) MUST ALWAYS be a **High-Tension Blender 3D Cinema Scene** with immediate `0.0s` kinetic camera motion (whip push-in, low-angle crane surge, rapid orbit, or Vertigo dolly-zoom) + dramatic physical spatial depth!
 - **Same-color PPT page-swaps or whip-jumps**: Two consecutive beats in the SAME color family (`2d_noir` -> `2d_noir`, or `2d_paper` -> `2d_paper`) MUST share ONE `CinemaCamera25D` continuous space — NEVER hard-cut or whip-swap between disconnected black/white screens!
 - **Static `1.0x` overview framing where everything dumps on screen at once**: Always vary **Shot Sizes (`WIDE → MEDIUM → MEDIUM_CLOSE → CLOSEUP`)** via **`cam.addFocusZoom()`** so the lens pushes tight onto whatever the narrator is stressing right now!
 - **Dead/static opening (`0.0–2.0s` motionless)** or weak `0–10s` hook sequences (auto-blocked by `audit_voxel_cinema.py` `opening_hook_impact`!).
@@ -9,16 +10,16 @@ You are **shooting a high-retention, film-grade 4-scene visual cinema piece**, N
 
 ---
 
-## 0. The Same-Color Continuity, Shot-Size Push-In & Disney-12 Motion Constitution (`v6.0.0`)
+## 0. The Mandatory 3D Hook, Same-Color Continuity & Disney-12 Motion Constitution (`v6.1.0`)
 
-1. **Same-Color Continuity vs Cross-Scene Transitions**:
+1. **Mandatory High-Tension 3D `0–10s` Opening Hook (`SCENE 01`, `is_hook: true`)**:
+   - Frame 1 (`t = 0.0s`) opens INSIDE a bold Blender 3D cinema world ALREADY in kinetic motion (`opening_hook_impact` verified — zero frozen `0–2s` open, never a flat 2D black/white intro card!).
+2. **Same-Color Continuity vs Cross-Scene Transitions**:
    - **Within ONE Color Family (`Paper` OR `Noir`)**: Use ONE `CinemaCamera25D` continuous canvas — glide, push tight onto current detail (`addFocusZoom(..., { shotSize: 'CLOSEUP' })`), rack focus across Z layers (`addRackFocus`), zoom through (`addZoomThrough`), or parallax-track (`addParallaxGlide`)!
    - **Across Color Families or Dimensions (`Paper ↔ Noir ↔ 3D ↔ Video`)**: Use high-tension designed transitions (`mask_wipe_transition`, `morph_zoom_transition`, `optical_whip_bridge`, Match Cut) paired with `0.15–0.30s` **J-cut / L-cut** audio breath!
-2. **2.5D Disney-12 Motion Craft + Velocity Shutter Motion Blur (`engine/camera_25d.js` + `engine/kinetic_type.js`)**:
+3. **2.5D Disney-12 Motion Craft + Velocity Shutter Motion Blur (`engine/camera_25d.js` + `engine/kinetic_type.js`)**:
    - **`motionBlur: true`** (default ON in `CinemaCamera25D`) measures instantaneous camera velocity `(vx, vy, vZoom)` and applies parallax-scaled shutter blur during brisk whips/pushes automatically!
    - Use **`anticipation_burst`** / **`KineticType.applyAnticipationPop()`** (wind-up squash before launch + overshoot settle) and **`applyFollowThroughGroup()`** (secondary badges/captions/props trail parent motion by 50–90ms — Overlapping Action!).
-3. **`0–10s` Opening Hook Choreography (首帧即动 + 前 10 秒爆发递进!)**:
-   - Frame 1 (`t = 0.0s`) MUST ALREADY be in kinetic motion (`opening_hook_impact` verified — zero frozen `0–2s` open!).
 4. **Zero-Occlusion 3D Sightline Raycast (`audit_sightlines=True`) + Exact Clause-Action Lock (`±0.15s`) + Comma Pacing (`0.8–2.2s`)**:
    - Every 3D Blender script passes `strict_sightlines=True` with `0` blocked rays (with `motion_blur_position="START"` preventing Frame-1 sequence shutter misses!).
 
