@@ -103,12 +103,15 @@ def main():
     blender = find_blender()
     print(f"[1/5] Blender binary verified: {blender}")
 
-    # Verify v8.1.0 palettes, look-kit view transform, pure Klein Blue linear conversion & snap_settle monotonicity
-    assert "klein_gallery" in PALETTES and "klein_noir" in PALETTES
+    # Verify v8.2.0 palettes (restored v7.0.0 Architectural Klein Blue 75/15/10 under AgX - High Contrast!)
+    assert "klein_gallery" in PALETTES and "klein_noir" in PALETTES and "klein_architecture" in PALETTES
     assert PALETTES["klein_gallery"]["accent"] == "#0038FF"
     assert PALETTES["klein_noir"]["accent"] == "#0038FF"
+    assert PALETTES["klein_noir"]["bg"] == "#181C24", f"Expected v7.0.0 architectural bg #181C24, got {PALETTES['klein_noir']['bg']}"
     lk_noir = create_look_kit("klein_noir")
-    assert lk_noir["view_transform"] == "Standard", f"Expected Standard view_transform for klein_noir, got {lk_noir['view_transform']}"
+    assert lk_noir["view_transform"] == "AgX" and lk_noir["look"] == "AgX - High Contrast", (
+        f"Expected AgX - High Contrast for klein_noir, got {lk_noir['view_transform']} / {lk_noir['look']}"
+    )
     klein_lin = hex_to_lin("#0038FF")
     expected_g = srgb_to_linear(0x38 / 255.0)
     assert abs(klein_lin[0] - 0.0) < 1e-6 and abs(klein_lin[1] - expected_g) < 1e-6 and abs(klein_lin[2] - 1.0) < 1e-6, (
@@ -320,21 +323,33 @@ rig.add_frame_subject(
     lens0=42.0, lens1=48.0, fstop=1.9,
 )
 
-# v8.1.0 NEGATIVE test: sluggish_creep + same_world blackout cut caught by audit_camera_motion
-bad_rig = CinemaDirectorRig('BadCreepCam', dof_fstop=2.2, use_dof=False)
+# v8.2.0 test: smooth 2.5s continuous flight PASSES (no sluggish_creep!) while same_world blackout cut is CAUGHT!
+bad_rig = CinemaDirectorRig('BadCutCam', dof_fstop=2.2, use_dof=False)
 bad_rig.add_continuous_flight([
     {{'t': 0.0, 'pos': (0.0, -4.0, 2.0), 'tgt': (0.0, 5.0, 2.0), 'lens': 36.0}},
-    {{'t': 2.5, 'pos': (0.0, -3.2, 2.0), 'tgt': (0.0, 5.0, 2.0), 'lens': 36.0, 'curve': 'linear'}},
-], fps=30, default_curve='linear')
+    {{'t': 2.5, 'pos': (0.0, -3.2, 2.0), 'tgt': (0.0, 5.0, 2.0), 'lens': 36.0, 'curve': 'ease_in_out_cinema'}},
+], fps=30, default_curve='ease_in_out_cinema')
 bad_rig.add_hidden_cut_bridge(1.2, kind='mist_card', dur=0.20, scope='same_world', fps=30)
 bad_motion = bad_rig.audit_camera_motion(fps=30, total_frames=90, strict=False)
 bad_kinds = {{it['type'] for it in bad_motion}}
-assert 'sluggish_creep' in bad_kinds, f'Expected sluggish_creep catch, got {{bad_motion}}'
+assert 'sluggish_creep' not in bad_kinds, f'Smooth 2.5s flight must NOT be falsely blocked: {{bad_motion}}'
 assert 'same_world_blackout_cut' in bad_kinds, f'Expected same_world_blackout_cut catch, got {{bad_motion}}'
 for ch in list(bad_rig.cam_obj.children):
     bpy.data.objects.remove(ch, do_unlink=True)
 bpy.data.objects.remove(bad_rig.cam_obj, do_unlink=True)
 scene.camera = rig.cam_obj
+bpy.context.view_layer.update()
+
+# v8.2.0 3D Camera-Body Collision Clearance (<0.35m) NEGATIVE test
+bpy.ops.mesh.primitive_cube_add(size=0.40, location=(-2.6, -2.42, 2.3))
+col_stele = bpy.context.active_object
+col_stele.name = 'CollisionSteleMesh'
+bpy.context.view_layer.update()
+col_issues = rig.audit_sightlines(fps=30, total_frames=90, strict=False)
+assert any(it.get('type') == 'camera_body_collision' and it['blocker'] == 'CollisionSteleMesh' for it in col_issues), (
+    f'Expected camera_body_collision catch on CollisionSteleMesh, got {{col_issues}}'
+)
+bpy.data.objects.remove(col_stele, do_unlink=True)
 bpy.context.view_layer.update()
 
 # 3D Sightline Raycast NEGATIVE test
@@ -520,22 +535,32 @@ camV8.addPathFollow(2.55, 3.25, [
 camV8.addApertureDive(3.25, 3.85, {{ x: 1620, y: 400, z: -140 }}, {{ zoom1: 2.8, rot0: 0, rot1: 12 }});
 camV8.addColorFillZoom(3.85, 4.45, {{ x: 1640, y: 400, z: -160 }}, {{ zoom1: 3.4, cutKind: 'white_flash' }});
 
-const tel = camV8.getTelemetry(30);
+const tel = camV8.getTelemetry();
 if (tel.breathPx !== 0) throw new Error('Expected breathPx === 0, got ' + tel.breathPx);
 if (tel.drunkReversalCount !== 0) throw new Error('Expected drunkReversalCount === 0, got ' + tel.drunkReversalCount);
 if (tel.sluggishCreepCount !== 0) throw new Error('Expected sluggishCreepCount === 0, got ' + JSON.stringify(tel.sluggishLegs));
 if (!tel.shotKinds.includes('continuous_flight') || !tel.shotKinds.includes('path_follow_25d') ||
     !tel.shotKinds.includes('aperture_dive') || !tel.shotKinds.includes('color_fill_zoom')) {{
-  throw new Error('Missing v8.1.0 shot kinds in telemetry: ' + JSON.stringify(tel.shotKinds));
+  throw new Error('Missing v8.2.0 shot kinds in telemetry: ' + JSON.stringify(tel.shotKinds));
 }}
 
-// Part C: v8.1.0 NEGATIVE sluggish_creep catch in 2.5D
-const stageBad = mkEl('div');
-const camBad = ctx.CinemaCamera25D.create(stageBad, {{ startX: 960, startY: 540, startFocusZ: 0 }});
-camBad.addParallaxGlide(0.0, 2.8, {{ x1: 1120, y1: 540, focusZ1: 0, curve: 'linear' }});
-const telBad = camBad.getTelemetry(30);
-if (!(telBad.sluggishCreepCount >= 1)) {{
-  throw new Error('Expected sluggishCreepCount >= 1 for 2.8s 160px linear creep, got ' + JSON.stringify(telBad));
+// Part C: v8.2.0 Dead-Hold Telemetry Check (catches 5-10s frozen slideshows while allowing smooth 2.8s glides!)
+const stageSmooth = mkEl('div');
+const camSmooth = ctx.CinemaCamera25D.create(stageSmooth, {{ startX: 960, startY: 540, startFocusZ: 0 }});
+camSmooth.addParallaxGlide(0.0, 2.8, {{ x1: 1120, y1: 540, focusZ1: 0, curve: 'ease_in_out_cinema' }});
+const telSmooth = camSmooth.getTelemetry();
+if (telSmooth.sluggishCreepCount !== 0 || telSmooth.drunkReversalCount !== 0) {{
+  throw new Error('Smooth 2.8s single-direction glide should pass cleanly: ' + JSON.stringify(telSmooth));
+}}
+const stageFrozen = mkEl('div');
+const camFrozen = ctx.CinemaCamera25D.create(stageFrozen, {{ startX: 960, startY: 540, startFocusZ: 0 }});
+camFrozen.addContinuousFlight([
+  {{ t: 0.0, x: 960, y: 540, z: 0, zoom: 1.0, focusZ: 0, holdUntil: 6.5 }},
+  {{ t: 7.0, x: 2400, y: 540, z: -120, zoom: 1.4, focusZ: -120, holdUntil: 12.0 }},
+]);
+const telFrozen = camFrozen.getTelemetry();
+if (!(telFrozen.maxDeadHoldSec >= 5.0 && telFrozen.lockedHoldRatio >= 0.85 && telFrozen.longDeadHolds.length >= 2)) {{
+  throw new Error('Expected frozen slideshow telemetry detection, got ' + JSON.stringify(telFrozen));
 }}
 
 // Part D: v8.1.0 StageIPBridge interactive choreography + getIPTelemetry
@@ -957,7 +982,7 @@ console.log('CAMERA_25D_V81_OK');
         audit_res = json.loads(audit_proc.stdout)
         assert audit_res.get("all_pass") is True, f"audit_voxel_cinema failed: {audit_proc.stdout}"
         assert contact_png.exists() and contact_png.stat().st_size > 10_000, "Contact sheet PNG missing or empty!"
-        print(f"[5/5] ALL v8.1.0 END-TO-END SMOKE TESTS PASSED 100%! (contact sheet: {contact_png.stat().st_size // 1024} KB)")
+        print(f"[5/5] ALL v8.2.0 END-TO-END SMOKE TESTS PASSED 100%! (contact sheet: {contact_png.stat().st_size // 1024} KB)")
 
 
 if __name__ == "__main__":

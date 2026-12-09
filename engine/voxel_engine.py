@@ -111,16 +111,29 @@ PALETTES = {
         "sun": "#FAFAFA", "fill": "#F0F0EE",
     },
     "klein_noir": {
-        "bg": "#08090C",
-        "fog": "#0A0B0F",
-        "ground_a": "#14161A", "ground_b": "#1A1C21", "grout": "#0E1014",
-        "wall_a": "#22252B", "wall_b": "#1B1D22",
-        "wood_main": "#4C5059", "wood_dark": "#26282E", "wood_light": "#B8BCC4",
-        "slate_main": "#32353D", "slate_dark": "#14161A", "slate_light": "#D0D3D9",
-        "accent": "#0038FF",       # Klein Blue (sole vivid focus accent)
-        "accent_warm": "#DCDFE6",
-        "signal_cool": "#7A808C",
-        "sun": "#F5F7FA", "fill": "#D8DCE4",
+        # v8.2.0: Restored v7.0.0 Architectural Klein Blue 75/15/10 Palette (rich slate/silver tonal depth under AgX!)
+        "bg": "#181C24",
+        "fog": "#222834",
+        "ground_a": "#2E333E", "ground_b": "#262B35", "grout": "#1C2028",
+        "wall_a": "#3B4250", "wall_b": "#313744",
+        "wood_main": "#6E737D", "wood_dark": "#3A3F4A", "wood_light": "#B8BEC8",
+        "slate_main": "#4D5564", "slate_dark": "#232730", "slate_light": "#D4D8DF",
+        "accent": "#0038FF",       # Klein Electric Blue (sole vivid focus accent)
+        "accent_warm": "#D8DCE4",  # Neutral silver-white practical light (zero yellow/orange)
+        "signal_cool": "#7E899E",
+        "sun": "#F2F5FA", "fill": "#DCE4F2",
+    },
+    "klein_architecture": {
+        "bg": "#181C24",
+        "fog": "#222834",
+        "ground_a": "#2E333E", "ground_b": "#262B35", "grout": "#1C2028",
+        "wall_a": "#3B4250", "wall_b": "#313744",
+        "wood_main": "#6E737D", "wood_dark": "#3A3F4A", "wood_light": "#B8BEC8",
+        "slate_main": "#4D5564", "slate_dark": "#232730", "slate_light": "#D4D8DF",
+        "accent": "#0038FF",       # Klein Electric Blue (sole vivid focus accent)
+        "accent_warm": "#D8DCE4",
+        "signal_cool": "#7E899E",
+        "sun": "#F2F5FA", "fill": "#DCE4F2",
     },
     "editorial_daylight": {
         "bg": "#DDD5C7",
@@ -198,11 +211,13 @@ def create_look_kit(
     if accent_hex is not None:
         pal["accent"] = str(accent_hex)
 
-    is_noir = isinstance(palette_name, str) and palette_name == "klein_noir"
-    eff_vt = view_transform if view_transform is not None else ("Standard" if is_noir else "AgX")
-    eff_look = look if look is not None else ("None" if is_noir else "AgX - High Contrast")
-    eff_exp = float(exposure) if exposure is not None else (-0.18 if is_noir else -0.08)
-    eff_bg_str = float(bg_strength) if bg_strength is not None else (0.08 if is_noir else 0.24)
+    # v8.2.0: Universal filmic AgX - High Contrast across ALL architectural 3D worlds
+    # (Restores v7.0.0 rich slate/silver/voxel tonal depth; avoids Standard pitch-black neon clipping!)
+    is_dark_arch = isinstance(palette_name, str) and palette_name in ("klein_noir", "klein_architecture")
+    eff_vt = view_transform if view_transform is not None else "AgX"
+    eff_look = look if look is not None else "AgX - High Contrast"
+    eff_exp = float(exposure) if exposure is not None else -0.08
+    eff_bg_str = float(bg_strength) if bg_strength is not None else (0.22 if is_dark_arch else 0.24)
 
     return {
         "palette_name": palette_name if isinstance(palette_name, str) else "custom",

@@ -116,7 +116,8 @@ def _decode_gray(png_or_jpg_bytes: bytes) -> np.ndarray:
 
 
 def _has_local_stage_activity(g0: np.ndarray, g1: np.ndarray, gm: Optional[np.ndarray] = None) -> bool:
-    """Return True if internal props/diagrams/SVG visibly evolve on a locked or steady stage."""
+    """Return True ONLY when internal props/diagrams/SVG show genuine visible evolution on a locked stage.
+    v8.2.0: Tightened so tiny cursor blinks / 1-block flickers (0.3%) can NEVER excuse 5-10s dead static holds!"""
     pairs = [(g0, g1)]
     if gm is not None:
         pairs.append((g0, gm))
@@ -129,10 +130,10 @@ def _has_local_stage_activity(g0: np.ndarray, g1: np.ndarray, gm: Optional[np.nd
         bh, bw = h // 9, w // 16
         if bh > 0 and bw > 0:
             blocks = diff[: bh * 9, : bw * 16].reshape(9, bh, 16, bw).mean(axis=(1, 3))
-            peak_block = float(np.max(blocks))
+            active_blocks = int(np.count_nonzero(blocks >= 14.0))
         else:
-            peak_block = float(np.mean(diff))
-        if changed_frac >= 0.003 or peak_block >= 14.0:
+            active_blocks = 3 if float(np.mean(diff)) >= 14.0 else 0
+        if changed_frac >= 0.012 or active_blocks >= 3:
             return True
     return False
 
@@ -450,7 +451,7 @@ def audit_stage(
     storyboard_path: Optional[Path] = None,
     scene_id: Optional[str] = None,
     step_s: float = 0.45,
-    stall_window_s: float = 2.2,
+    stall_window_s: float = 1.8,
 ) -> dict:
     html_path = html_path.resolve()
     if not html_path.exists():
@@ -833,13 +834,25 @@ def audit_stage(
             })
 
     # ----------------------------------------------------------------------
-    # v8.1.0 CHECK C: No Sluggish Elevator Camera Creep
+    # v8.2.0: Deliberately removed `no_sluggish_creep` (which forced 5-10s dead static holds!).
+    # Instead, inspect long frozen camera holds (`lockedHoldRatio`, `maxDeadHoldSec`) alongside
+    # tightened `ip_free_no_dead_screen` (stall_window_s=1.8s) so dead static slides ALWAYS FAIL,
+    # while smooth 2-4s orbits/glides/push-ins AND genuinely evolving locked diagrams PASS!
     # ----------------------------------------------------------------------
-    sluggish_legs = list(tel.get("sluggishLegs") or [])
-    sluggish_count = int(tel.get("sluggishCreepCount", len(sluggish_legs)))
+    locked_hold_ratio = float(tel.get("lockedHoldRatio", 0.0))
+    max_dead_hold_s = float(tel.get("maxDeadHoldSec", 0.0))
+    excessive_cam_freeze = (dur >= 8.0 and locked_hold_ratio > 0.78)
+    if excessive_cam_freeze:
+        stall_spans.append({
+            "start_s": round(s0, 2),
+            "end_s": round(s1, 2),
+            "locked_hold_ratio": round(locked_hold_ratio, 3),
+            "max_cam_hold_s": round(max_dead_hold_s, 2),
+            "kind": "excessive_camera_freeze",
+        })
 
     # ----------------------------------------------------------------------
-    # v8.1.0 CHECK D: Interactive IP Check (Anti-Static-Corner-Mannequin)
+    # v8.1.0+ CHECK D: Interactive IP Check (Anti-Static-Corner-Mannequin)
     # ----------------------------------------------------------------------
     ip_static_fail = False
     ip_detail = "no StageIPBridge mounted (exempt)"
@@ -914,19 +927,13 @@ def audit_stage(
             ),
         },
         {
-            "name": "no_sluggish_creep",
-            "pass": sluggish_count == 0,
-            "detail": (
-                "0 sluggish elevator camera creeps"
-                if sluggish_count == 0
-                else f"{sluggish_count} sluggish creeping camera legs (>1.85s flat low velocity): {sluggish_legs[:3]}"
-            ),
-        },
-        {
             "name": "ip_free_no_dead_screen",
             "pass": len(stall_spans) == 0,
-            "detail": f"{len(stall_spans)} dead/frozen stage spans >= {stall_window_s}s (IP & subtitles masked!)"
-            + (f": {stall_spans[:3]}" if stall_spans else ""),
+            "detail": (
+                f"{len(stall_spans)} dead/frozen stage spans >= {stall_window_s}s "
+                f"(IP & subtitles masked; camHold={locked_hold_ratio * 100:.0f}%, maxCamHold={max_dead_hold_s:.1f}s)"
+                + (f": {stall_spans[:3]}" if stall_spans else "")
+            ),
         },
         {
             "name": "zero_early_spoiler",

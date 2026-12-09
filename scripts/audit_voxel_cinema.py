@@ -111,20 +111,21 @@ def _roi_has_local_evolution(
     b_roi: np.ndarray,
     m_roi: Optional[np.ndarray] = None,
 ) -> bool:
-    """Return True if an ROI shows genuine internal motion via 8x5 sub-tiles or active pixel fraction."""
+    """Return True ONLY if an ROI shows genuine visible evolution across multiple tiles
+    (v8.2.0: blocks tiny single-LED / cursor flickers from excusing 2-5s frozen cameras!)."""
     pairs = [(a_roi, b_roi)]
     if m_roi is not None:
         pairs.append((a_roi, m_roi))
         pairs.append((m_roi, b_roi))
     for a, b in pairs:
         diff = np.abs(b - a)
-        if float(np.mean(diff > 16.0)) >= 0.006:
+        if float(np.mean(diff > 16.0)) >= 0.015:
             return True
         h, w = diff.shape
         bh, bw = h // 5, w // 8
         if bh > 0 and bw > 0:
             tiles = diff[: bh * 5, : bw * 8].reshape(5, bh, 8, bw).mean(axis=(1, 3))
-            if float(np.max(tiles)) >= 6.5:
+            if int(np.count_nonzero(tiles >= 12.0)) >= 3:
                 return True
     return False
 

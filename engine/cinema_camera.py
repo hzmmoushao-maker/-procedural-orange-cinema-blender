@@ -1300,12 +1300,12 @@ class CinemaDirectorRig:
         fps: int = 30,
         default_lens: float = 44.0,
         default_fstop: float = 2.0,
-        default_curve: str = "snap_settle",
+        default_curve: str = "ease_in_out_cinema",
     ):
         """Build a 6-channel (pos, tgt, lens, focus_dist, fstop, roll) Fritsch-Carlson PCHIP
         continuous camera flight across arbitrary waypoints with mathematically zero overshoot.
-        v8.1.0: Non-hold travel legs default to `snap_settle` time-warping (front-loaded crisp
-        acceleration + smooth zero-rebound lock) so 3D camera moves feel sharp rather than sluggish."""
+        v8.2.0: Uses filmic `ease_in_out_cinema` by default (with per-waypoint `curve` support for
+        `snap_settle`, `snappy_station_whip`, `comma_push`, `dramatic_s_surge`, `pchip`, etc.)."""
         if not waypoints:
             raise ValueError("add_continuous_flight requires at least one waypoint")
 
@@ -1962,23 +1962,30 @@ class CinemaDirectorRig:
         min_gap_m: float = 0.65,
         ray_spread_m: float = 0.18,
         min_blocked_rays: int = 4,
+        camera_body_clearance_m: float = 0.35,
         ignore_prefixes: Tuple[str, ...] = ("WorldHorizon", "Floor", "Ground", "_HiddenCut_"),
         strict: bool = False,
         report_path=None,
     ) -> List[dict]:
-        """Cast a 3x3 center-frame ray bundle from camera -> hero target across every shot."""
+        """Cast a 3x3 center-frame ray bundle AND a 0.35m camera-body collision probe across every shot
+        (densely sampled every <=0.35s on long flights so mid-flight mesh clipping is never missed)."""
         scene = bpy.context.scene
         issues: List[dict] = []
         n_samp = max(2, int(samples_per_shot))
-        sample_us = [i / float(n_samp - 1) for i in range(n_samp)]
+        body_r = max(0.0, float(camera_body_clearance_m))
         total_bundles = 0
 
         for idx, s in enumerate(self.shots):
             if s["kind"] == "portal_plunge":
                 continue
+            shot_dur = max(0.0, float(s["t1"]) - float(s["t0"]))
+            n_shot_samp = max(n_samp, min(90, int(math.ceil(shot_dur / 0.35)) + 1))
+            sample_us = [i / float(n_shot_samp - 1) for i in range(n_shot_samp)]
             for u in sample_us:
                 t = lerp(s["t0"], s["t1"], u)
                 frame = max(1, min(total_frames, int(round(t * fps)) + 1))
+                if self._is_in_cut_window(frame, fps):
+                    continue
                 scene.frame_set(frame)
                 depsgraph = bpy.context.evaluated_depsgraph_get()
 
@@ -1996,6 +2003,58 @@ class CinemaDirectorRig:
                 mat = look_at_matrix_with_roll(pos, tgt, roll_deg=roll)
                 right = Vector((mat[0][0], mat[1][0], mat[2][0])).normalized()
                 up = Vector((mat[0][1], mat[1][1], mat[2][1])).normalized()
+
+                # 1. Camera-body collision clearance check (catches fly-through clipping into walls/steles!)
+                if body_r > 0.05:
+                    probe_dirs = (
+                        (Vector((1.0, 0.0, 0.0)), body_r),
+                        (Vector((-1.0, 0.0, 0.0)), body_r),
+                        (Vector((0.0, 1.0, 0.0)), body_r),
+                        (Vector((0.0, -1.0, 0.0)), body_r),
+                        (Vector((0.0, 0.0, 1.0)), body_r),
+                        (Vector((0.0, 0.0, -1.0)), min(0.22, body_r)),
+                        (fwd, body_r),
+                        (-fwd, body_r),
+                    )
+                    closest_body_hit = None
+                    for pdir, pdist in probe_dirs:
+                        bhit, bloc, _bnorm, _bpoly, bobj, _bmat = scene.ray_cast(
+                            depsgraph, pos, pdir, distance=pdist
+                        )
+                        if not bhit or bobj is None:
+                            continue
+                        if bobj.hide_render or bobj.name.startswith("_HiddenCut_") or bobj.name.startswith(ignore_prefixes):
+                            continue
+                        b_d = (bloc - pos).length
+                        if closest_body_hit is None or b_d < closest_body_hit[1]:
+                            closest_body_hit = (bobj.name, b_d)
+                    if closest_body_hit is not None:
+                        bname, bdist = closest_body_hit
+                        issue = {
+                            "type": "camera_body_collision",
+                            "shot_index": idx,
+                            "shot_kind": s["kind"],
+                            "frame": frame,
+                            "t": round(t, 3),
+                            "u": round(u, 2),
+                            "blocked_rays": 9,
+                            "total_rays": 9,
+                            "blocker": bname,
+                            "hit_dist": round(bdist, 3),
+                            "tgt_dist": round(tgt_dist, 3),
+                            "clearance_ratio": 0.0,
+                            "cam_pos": [round(pos.x, 3), round(pos.y, 3), round(pos.z, 3)],
+                            "cam_tgt": [round(tgt.x, 3), round(tgt.y, 3), round(tgt.z, 3)],
+                        }
+                        issues.append(issue)
+                        print(
+                            f"[SIGHTLINE_BLOCKED] shot#{idx} ({s['kind']}) f={frame} (t={t:.2f}s): "
+                            f"CAMERA BODY COLLISION within {bdist:.2f}m (< {body_r:.2f}m) of '{bname}'! "
+                            f"Lift/arc camera path clear of geometry before rendering!"
+                        )
+                        continue
+
+                # 2. 3x3 center-frame ray bundle from camera -> hero target
                 origin = pos + fwd * 0.12
 
                 blocked_hits: List[Tuple[str, float]] = []
@@ -2272,54 +2331,9 @@ class CinemaDirectorRig:
                                     })
                                     break
 
-        # (d) Sluggish elevator creep check on continuous_flight travel legs (v8.1.0)
-        # Blocks 2-6s flat-velocity crawling (< 0.75 m/s, peak/mean < 1.6x) unless explicitly
-        # tagged `allow_slow_reveal=True` or tracking a moving object via `follow_object`.
-        for idx, s in enumerate(self.shots):
-            if s["kind"] != "continuous_flight" or not s.get("pchip_knots"):
-                continue
-            knots = s["pchip_knots"]
-            shot_samples = [sm for sm in samples if sm["shot_idx"] == idx]
-            for k in range(len(knots) - 1):
-                ka, kb = knots[k], knots[k + 1]
-                if kb.get("is_hold_end") or kb.get("allow_slow_reveal"):
-                    continue
-                ta, tb = float(ka["t"]), float(kb["t"])
-                dur_leg = tb - ta
-                dist_m = (kb["pos"] - ka["pos"]).length
-                if dur_leg <= 1.8 or dist_m <= 0.08:
-                    continue
-                mean_v = dist_m / dur_leg
-                if mean_v >= 0.75:
-                    continue
-                seg = [sm for sm in shot_samples if (ta - 1e-6) <= sm["t"] <= (tb + 1e-6)]
-                if len(seg) < 4:
-                    continue
-                step_vs = [
-                    (seg[j]["raw_pos"] - seg[j - 1]["raw_pos"]).length * float(fps)
-                    for j in range(1, len(seg))
-                ]
-                peak_v = max(step_vs) if step_vs else mean_v
-                ratio = peak_v / max(1e-4, mean_v)
-                if ratio < 1.60 or peak_v < 1.15:
-                    issues.append({
-                        "type": "sluggish_creep",
-                        "frame": seg[0]["f"],
-                        "t": round(ta, 3),
-                        "shot_index": idx,
-                        "dur_s": round(dur_leg, 3),
-                        "dist_m": round(dist_m, 3),
-                        "mean_v_mps": round(mean_v, 3),
-                        "peak_v_mps": round(peak_v, 3),
-                        "peak_mean_ratio": round(ratio, 2),
-                        "reason": (
-                            f"sluggish elevator creep ({dist_m:.2f}m over {dur_leg:.2f}s = {mean_v:.2f}m/s, "
-                            f"peak={peak_v:.2f}m/s, peak/mean={ratio:.2f}x); replace with 0.45-0.85s snap_settle transit + locked hold "
-                            f"(or pass allow_slow_reveal=True for deliberate wide epic pullbacks)"
-                        ),
-                    })
-
-        # (e) Same-world blackout cut check (v8.1.0)
+        # (d) Same-world blackout cut check (v8.1.0+ — keeps continuous spatial flights in same 3D hall!)
+        # Note: v8.2.0 deliberately removed `sluggish_creep` so smooth 2-4s orbits, cranes, and dolly
+        # pushes are never penalized or forced into 5-10s dead static holds!
         for ev in self.cut_events:
             if str(ev.get("scope", "cross_world")).lower() == "same_world":
                 issues.append({
@@ -2344,7 +2358,7 @@ class CinemaDirectorRig:
                 encoding="utf-8",
             )
         if not issues:
-            print(f"[MOTION_PASS] 0 teleports/overshoots/unmotivated-rolls/sluggish-creeps across {total_frames} frames.")
+            print(f"[MOTION_PASS] 0 teleports/overshoots/unmotivated-rolls/same-world-cuts across {total_frames} frames.")
         else:
             for iss in issues[:6]:
                 print(f"[MOTION_BLOCKED] f={iss['frame']} (t={iss['t']:.2f}s) [{iss['type']}]: {iss['reason']}")

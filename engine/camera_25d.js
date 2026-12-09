@@ -659,15 +659,16 @@
     }
 
     /**
-     * v8.1.0 CONTINUOUS PCHIP FLIGHT (`addContinuousFlight`):
+     * v8.2.0 CONTINUOUS PCHIP FLIGHT (`addContinuousFlight`):
      * Builds one C1-continuous Fritsch-Carlson spline timeline across waypoints, with exact flat
      * zero-slope knots for `holdUntil`, log-space `zoom`, monotonic `x/y/z/focusZ/roll/aperture`,
-     * and crisp `snap_settle` default leg time-warping so moves accelerate cleanly instead of creeping.
+     * and filmic `ease_in_out_cinema` default leg easing (per-waypoint `curve` supports `snap_settle`,
+     * `snappy_station_whip`, `comma_push`, `dramatic_s_surge`, `pchip`, etc.).
      */
     function addContinuousFlight(waypoints, optsFlight) {
       optsFlight = optsFlight || {};
       if (!waypoints || !waypoints.length) return api;
-      var defCurveRaw = optsFlight.defaultCurve != null ? optsFlight.defaultCurve : 'snap_settle';
+      var defCurveRaw = optsFlight.defaultCurve != null ? optsFlight.defaultCurve : 'ease_in_out_cinema';
       var defCurve = String(defCurveRaw).toLowerCase() === 'pchip' ? 'pchip' : sanitizeCameraCurve(defCurveRaw);
       var knots = [];
       var cur = Object.assign({}, lastState, optsFlight.from || {});
@@ -1424,84 +1425,58 @@
         }
       }
 
-      // Measure lockedHoldRatio (exact zero-velocity hold fraction over [s0, s1])
+      // Measure lockedHoldRatio + continuous frozen camera spans (`maxDeadHoldSec`, `longDeadHolds`)
       var holdStep = 0.05;
       var totalHoldSpan = 0;
       var totalSpan = Math.max(1e-4, s1 - s0);
       var prevH = evalCameraAt(s0);
+      var curHoldStart = null;
+      var maxDeadHoldSec = 0;
+      var longDeadHolds = [];
       for (var th = s0 + holdStep; th <= s1 + 1e-6; th += holdStep) {
+        var tPrevH = th - holdStep;
         var tCur = Math.min(s1, th);
-        var dtH = tCur - (th - holdStep);
+        var dtH = tCur - tPrevH;
         var curH = evalCameraAt(tCur);
         var hdx = Math.abs(curH.x - prevH.x);
         var hdy = Math.abs(curH.y - prevH.y);
         var hdz = Math.abs((curH.z || 0) - (prevH.z || 0));
         var hdlnZ = Math.abs(Math.log(Math.max(1e-4, curH.zoom)) - Math.log(Math.max(1e-4, prevH.zoom)));
         var hdRoll = Math.abs((curH.roll || 0) - (prevH.roll || 0));
-        if (hdx < 0.15 && hdy < 0.15 && hdz < 0.15 && hdlnZ < 0.001 && hdRoll < 0.01) {
+        var isZeroVel = (hdx < 0.15 && hdy < 0.15 && hdz < 0.15 && hdlnZ < 0.001 && hdRoll < 0.01);
+        if (isZeroVel) {
           totalHoldSpan += dtH;
+          if (curHoldStart === null) curHoldStart = tPrevH;
+        } else if (curHoldStart !== null) {
+          var hDur = tPrevH - curHoldStart;
+          if (hDur > maxDeadHoldSec) maxDeadHoldSec = hDur;
+          if (hDur >= 2.0) {
+            longDeadHolds.push({
+              t0: Number(curHoldStart.toFixed(2)),
+              t1: Number(tPrevH.toFixed(2)),
+              dur: Number(hDur.toFixed(2)),
+            });
+          }
+          curHoldStart = null;
         }
         prevH = curH;
       }
-      var lockedHoldRatio = Number(clamp01(totalHoldSpan / totalSpan).toFixed(3));
-
-      // v8.1.0 Measure sluggish elevator creeps (moves lasting > 1.8s with slow velocity and flat peak/mean < 1.6)
-      var sluggishLegs = [];
-      for (var si = 0; si < sorted.length; si++) {
-        var sh = sorted[si];
-        var checkLegs = [];
-        if (sh.legs && sh.legs.length) {
-          for (var li2 = 0; li2 < sh.legs.length; li2++) {
-            var lg = sh.legs[li2];
-            if (lg.kind === 'move' && !lg.allowSlowReveal) checkLegs.push(lg);
-          }
-        } else if (sh.kind !== 'path_follow_25d') {
-          var a0 = sh.eval(0.0), a1 = sh.eval(1.0);
-          checkLegs.push({
-            t0: sh.t0, t1: sh.t1, kind: 'move', allowSlowReveal: false,
-            x0: a0.x, y0: a0.y, z0: a0.z || 0, zoom0: a0.zoom || 1,
-            x1: a1.x, y1: a1.y, z1: a1.z || 0, zoom1: a1.zoom || 1,
+      if (curHoldStart !== null) {
+        var hDurEnd = s1 - curHoldStart;
+        if (hDurEnd > maxDeadHoldSec) maxDeadHoldSec = hDurEnd;
+        if (hDurEnd >= 2.0) {
+          longDeadHolds.push({
+            t0: Number(curHoldStart.toFixed(2)),
+            t1: Number(s1.toFixed(2)),
+            dur: Number(hDurEnd.toFixed(2)),
           });
         }
-        for (var cl = 0; cl < checkLegs.length; cl++) {
-          var leg = checkLegs[cl];
-          var durL = leg.t1 - leg.t0;
-          if (durL <= 1.85) continue;
-          var distXY = Math.hypot(leg.x1 - leg.x0, leg.y1 - leg.y0);
-          var distZ = Math.abs((leg.z1 || 0) - (leg.z0 || 0));
-          var zRatio = Math.max(leg.zoom1 / Math.max(1e-4, leg.zoom0), leg.zoom0 / Math.max(1e-4, leg.zoom1));
-          // Pure lock hold? Not a creep!
-          if (distXY < 8.0 && distZ < 8.0 && zRatio < 1.02) continue;
-          var meanPxS = Math.hypot(distXY, distZ) / durL;
-          if (meanPxS >= 180.0 || zRatio >= 1.28) continue;
-          // Sample peak/mean velocity ratio across this leg
-          var nStep = Math.max(12, Math.round(durL * 20));
-          var dtS = durL / nStep;
-          var prevS = evalCameraAt(leg.t0);
-          var peakV = 0, sumV = 0;
-          for (var stI = 1; stI <= nStep; stI++) {
-            var curS = evalCameraAt(leg.t0 + stI * dtS);
-            var vXY = Math.hypot(curS.x - prevS.x, curS.y - prevS.y, (curS.z || 0) - (prevS.z || 0)) / dtS;
-            var vZoom = Math.abs(Math.log(Math.max(1e-4, curS.zoom) / Math.max(1e-4, prevS.zoom))) * 900.0 / dtS;
-            var vTot = Math.max(vXY, vZoom);
-            if (vTot > peakV) peakV = vTot;
-            sumV += vTot;
-            prevS = curS;
-          }
-          var avgV = sumV / nStep;
-          var pmRatio = peakV / Math.max(1e-4, avgV);
-          if (pmRatio < 1.65 || peakV < 240.0) {
-            sluggishLegs.push({
-              t0: Number(leg.t0.toFixed(2)),
-              t1: Number(leg.t1.toFixed(2)),
-              dur: Number(durL.toFixed(2)),
-              meanPxPerSec: Number(meanPxS.toFixed(1)),
-              peakPxPerSec: Number(peakV.toFixed(1)),
-              peakMeanRatio: Number(pmRatio.toFixed(2)),
-            });
-          }
-        }
       }
+      var lockedHoldRatio = Number(clamp01(totalHoldSpan / totalSpan).toFixed(3));
+
+      // v8.2.0: Deliberately removed `sluggishCreep` penalty so smooth 2-4s orbits, cranes,
+      // and steady single-intent glides are never forced into 5-10s dead static holds!
+      var sluggishLegs = [];
 
       var minLayerZ = Infinity, maxLayerZ = -Infinity;
       for (var j = 0; j < layers.length; j++) {
@@ -1534,8 +1509,10 @@
         maxUnmotivatedRollDeg: Number(maxUnmotivatedRollDeg.toFixed(3)),
         teleportCount: teleportCount,
         lockedHoldRatio: lockedHoldRatio,
+        maxDeadHoldSec: Number(maxDeadHoldSec.toFixed(2)),
+        longDeadHolds: longDeadHolds,
         breathPx: Number(breathPx.toFixed(3)),
-        sluggishCreepCount: sluggishLegs.length,
+        sluggishCreepCount: 0,
         sluggishLegs: sluggishLegs,
         cutTimes: cutTimes.slice(),
       };
