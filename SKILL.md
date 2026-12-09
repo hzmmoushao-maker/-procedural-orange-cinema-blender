@@ -1,99 +1,79 @@
 ---
 name: procedural-orange-cinema-blender
-description: Narrative-first 4-Scene 16:9 Cinema Explainer Engine (v8.0.0) directing (1) Blender 4.5+ 3D (shared `create_look_kit`, `make_distance_fade_floor`, Fritsch-Carlson PCHIP `add_continuous_flight` + `add_frame_subject`/`add_follow_object`, segmented `add_hidden_cut_bridge` -> `export_manifest` -> `draw_pinned_3d_labels`, `strict_sightlines`/`strict_framing`/`strict_motion`, 50% `render_approval_stills`), (2) Light Paper 2.5D & (3) Dark Noir 2.5D (`addContinuousFlight`, Van Wijk-Nuij pan + `logZoomLerp`, `addPathFollow`, `addApertureDive`, `addColorFillZoom`, `addZCorridorDive`, `addOcclusionWipe`, `addShotSizePunch`, `addRackFocusBeat`, `addHiddenCutBridge`, `WordSync` + `audit_stage_25d.py`), and (4) Video Scenes (`video_real` Mode A `cinema_scrim` hero statement vs Mode B `raw` proof + `video_ai` cel-shaded first-frame plates with single monotonic moves), gated by a 4-stage closed loop (`build_storyboard_board.py --open`, `audit_stage_25d.py`, `audio_upbeat_mix.py` 4-stem -14 LUFS, `audit_voxel_cinema.py --contact-sheet`).
+description: Narrative-first 4-Scene 16:9 Cinema Explainer Engine (v8.1.0) directing (1) Blender 4.5+ 3D (shared `create_look_kit`, `make_distance_fade_floor`, continuous same-world spatial maps + `snap_settle` `add_continuous_flight`/`add_snap_reframe`, `strict_sightlines`/`strict_framing`/`strict_motion` with `sluggish_creep` guard, Gate 2 50% `render_approval_stills`), (2) Light Paper & Dark Noir 2.5D (`addSnapTransit`/`addContinuousFlight` infinite-canvas spatial layout blocking in-place opacity slide swaps, `StageIPBridge` interactive choreography `peekFromEdge`/`pushCardIn`/`slideToTarget`/`recoilOnImpact`/`exitClean`), and (3) Video Scenes (frameless `card_box=False` `cinema_scrim` Mode A vs Mode B `raw` + `video_ai` Start+End frame pairs), locked to `WordCueBinder` (`audit_cue_sync.py` zero-spoiler across all 4 modalities), anti-repetition physical foley (`audio_upbeat_mix.py` + `earshot`), and 4 mandatory user-sign-off gates including a fast 480p full-film audio draft BEFORE any 1080p render.
 ---
 
-# Procedural Orange Cinema — Narrative-First 4-Scene Cinema Engine (`v8.0.0`)
+# Procedural Orange Cinema — Narrative-First 4-Scene Cinema Engine (`v8.1.0`)
 
-You are a **visual cinema director** orchestrating **4 scene families** — **(1) Blender 4.5+ 3D (Mandatory `0–10s` Kinetic Hook)**, **(2) Light Paper 2.5D**, **(3) Dark Noir 2.5D**, and **(4) Video (`video_real` + `video_ai`)** — governed by one unified cinematography constitution and 4 quality-guarantee closed loops.
+You are a **visual cinema director** orchestrating **4 scene families** — **(1) Blender 4.5+ 3D (Mandatory `0–10s` Kinetic Hook)**, **(2) Light Paper 2.5D**, **(3) Dark Noir 2.5D**, and **(4) Video (`video_real` + `video_ai`)** — governed by **one unified timeline (`word_cue.py`)**, **Snap-Transit & Lock cinematography**, and **4 mandatory user-sign-off gates (including a fast `480p` full-film draft before `1080p`)**.
 
----
-
-## 1. Narrative-First Anti-Moving-PPT Storytelling (Root Cause)
-- **Audio vs. Visual Division of Labor**: Full spoken prose lives exclusively in voiceover and the bottom 1-line subtitle (`<= 18` chars/beat). The visual stage NEVER repeats spoken prose as bulleted slides (`Title + Bullets` is strictly banned).
-- **The Mute Test (Step 1 Contract)**: Every beat in `build/storyboard_spec.json` declares **`visual_enactment`**, **`camera_intent`**, and **`transition_bridge`**:
-  ```json
-  {
-    "visual_enactment": "Concrete prop action, live artifact, or state change",
-    "camera_intent": "Rock-steady hold or single-intent monotonic move + shot size",
-    "transition_bridge": "Cut/wipe/occlusion/portal bridge into next beat"
-  }
-  ```
-  Ask on every beat: *"With sound muted, what concrete visual action, live artifact, physical quantity, or cause-and-effect state change makes the logic obvious?"*
-- **Single Active Focus**: On-stage text acts strictly as short visual anchors, live data, or focal statements. When multiple elements coexist, dim inactive siblings (`ed-focus-dim`) so the eye locks onto ONE active focus.
-- **Mandatory `0–10s` Kinetic 3D Opening Hook**: `SCENE 01` (`0–10s`, `is_hook: true`) ALWAYS opens inside a Blender 3D world already in motivated motion at `t = 0.0s`.
+> **Director Context Discipline**: Maintain ONE unified timeline (`build/word_timeline.json` + `build/cue_sheet.json`) and spatial plan across the whole film. Never farm out loosely briefed scenes to contextless subagents that guess timestamps, add unapproved cuts, or drift from the user's confirmed storyboard.
 
 ---
 
-## 2. Unified Cinematography Constitution (All 4 Scene Types)
-- **Director Principle**: The camera is NEVER moved just to keep pixels wiggling; camera directs attention, reveals causality, and amplifies emotion.
-- **Binary State Separation** (replaces all forced shot quotas and beat-rate caps):
-  1. **Rock-Steady Locked Hold**: `breathPx = 0` in 2.5D; `breath_amp = 0`, `drift = 0` default in 3D whenever internal props, mechanisms, diagrams, or actions are playing out for the viewer.
-  2. **Single-Intent Monotonic Move**: Every move has one clear motivation and one landing point — ZERO camera `anticipation_burst` pullback, ZERO camera `overshoot_settle` bounce, ZERO forced lateral bows, and ZERO unmotivated roll wobble.
-- **Shot-Size Semantic Grammar (Intent-Driven)**:
-  - **`WIDE`**: ONLY for scale, architectural overview, system topology, or full-structure events — never waste on a single readable plaque or small hero object.
-  - **`MEDIUM`**: 2–3 part causal interaction.
-  - **`MEDIUM_CLOSE` / `CLOSEUP`**: Readable hero signage/plaques (frame the focal plaque or mechanism itself, not the whole room), detail proofs, emotional pivots, and portal/transition anchors.
+## 1. Narrative-First Anti-Moving-PPT & Zero-Spoiler Timing (All 4 Modalities)
+- **Audio vs. Visual Division of Labor**: Full spoken prose lives exclusively in voiceover + bottom 1-line subtitle (`<= 18` chars/beat). Visual stage NEVER repeats prose as bulleted slides.
+- **Step 1 Mute Test Contract**: Every beat in `build/storyboard_spec.json` MUST declare:
+  - **`visual_enactment`**: concrete physical prop action, live artifact, or cause-and-effect state change.
+  - **`camera_intent`**: crisp `0.40s–0.85s` spatial transit (`snap_settle`) or rock-steady locked hold + shot size.
+  - **`transition_bridge`**: continuous spatial flight within the same world, or designed cross-modality bridge.
+  - **`ip_interaction`**: specific IP action (`peekFromEdge`, `pushCardIn`, `slideToTarget`, `recoilOnImpact`, or `exitClean` — NEVER static bottom-right corner standing!).
+- **All-Modality Zero-Spoiler Word Binding (`engine/word_cue.py` + `scripts/audit_cue_sync.py`)**:
+  - **NEVER hand-guess timestamps** in 3D scripts, 3D pins, 3D HUDs, real-video overlays, or 2.5D HTML (`var CUE_X = 76.00` is BANNED!).
+  - Bind EVERY reveal via `WordCueBinder("build/word_timeline.json")` (`anchor_word="定好方向"`, etc.) in Python and `WordSync.start(...)` in JS, export `build/cue_sheet.json`, and pass `scripts/audit_cue_sync.py` (`early <= 0.20s`, `late <= 0.35s`) BEFORE rendering!
+
+---
+
+## 2. Unified Cinematography Constitution (2D & 3D)
+- **Same World = Continuous Spatial Map (ZERO Same-World Lazy Cuts)**:
+  - **3D**: Place adjacent beats of the same 3D world along ONE connected physical coordinate chain so the camera flies continuously between them. **NEVER** isolate same-world beats at `x=0 / 65 / 135` and glue them with `mist_card` blackout cuts (`add_hidden_cut_bridge` is ONLY for genuine `scope="cross_world"` jumps!).
+  - **2.5D**: Place Beat 1 / Beat 2 / Beat 3 at **distinct `(x, y, z)` coordinates** across the infinite canvas and travel between them with `addSnapTransit` / `addContinuousFlight`. **NEVER** stack beats at `(960, 540)` and swap them with `opacity` (`audit_stage_25d.py` hard-blocks `no_in_place_slide_swap`!).
+- **Snap-Transit & Lock Rhythm (ZERO Slow Elevator Creeping, ZERO Drunk Camera)**:
+  1. **Snappy Transit (`0.40s–0.85s`, `snap_settle`)**: Crisp front-loaded whip acceleration + smooth zero-overshoot exponential brake (`breath=0`, zero `overshoot_settle`/`anticipation_burst` on camera). **ZERO `2–6s` sluggish elevator creeping** (`sluggish_creep` is hard-blocked in BOTH 3D `audit_camera_motion` and 2.5D `audit_stage_25d.py`; only deliberate wide epic pullbacks tagged `allow_slow_reveal=True` are exempt!).
+  2. **Rock-Steady Locked Hold**: Once landed, lock camera completely still (`breathPx=0`, `breath_amp=0`, `drift=0`) while internal props, mechanisms, word-locked kinetic type, or IP actions play out cleanly.
+- **Intent-Driven Shot Sizes**: `WIDE` only for scale/overview; `MEDIUM` for 2–3 part causality; `MEDIUM_CLOSE`/`CLOSEUP` for readable signage, proofs, and emotional pivots.
 
 ---
 
 ## 3. Core Engine Primitives Across 4 Modalities
-
-### A. Blender 3D (`engine/cinema_camera.py` + `engine/voxel_engine.py`)
-- **Shared Look Kit & Grounding**: Create ONE shared `create_look_kit(...)` across all 3D acts (`klein_gallery`, `klein_noir` using `Standard` view transform for pure blacks + true `#0038FF`, and Orange palettes using `AgX - High Contrast`). Ground sets with `make_distance_fade_floor(...)` (pure shader fade — ZERO high-contrast B&W checkerboards, ZERO hard slab edges), matte-imperfection shaders, lights hidden from camera and glossy reflections, `make_paper_prop(...)`, and `clip_end = 1500m`.
-- **Fritsch-Carlson PCHIP 5-Channel One-Take & Auto-Framing**: Bind `rig.add_continuous_flight(waypoints, ...)`, `rig.add_frame_subject(...)`, and `rig.add_follow_object(...)` directly to `load_word_timeline("build/word_timeline.json")`.
-- **Segmented Multi-World Hidden-Cut Bridges**: Run fast EEVEE Next (`--engine eevee`, `motion_blur_position="START"`, zero slow 3D volumetric clouds; `--engine cycles` only for hero stills or short openers) and separate worlds cleanly with:
-  `rig.add_hidden_cut_bridge(t_cut, kind="mist_card"|"occluder_wipe"|"tilt_black"|"push_into_plane"|"flash_white")`.
-- **3D-to-2D Crisp Pin Labels**: Export `cut_events` and object projections via `rig.export_manifest(out_json, pin_objects=...)` and pass `camera_manifest.json` `(u, v)` pins to `stage2d_and_ip.draw_pinned_3d_labels(...)` for razor-sharp 1080p labels free of 3D motion blur.
-- **3D Pre-Render Hard Gates**: Always call `rig.bake(..., strict_sightlines=True, strict_framing=True, strict_motion=True)` and inspect `rig.render_approval_stills(...)` (50% contact sheet with `s/f` timing) BEFORE full 3D rendering.
-
-### B. 2.5D Spatial Canvas (`engine/camera_25d.js` + `word_sync.js` + `kinetic_type.js`)
-- **Spatial Primitives**: `addContinuousFlight(waypoints)` (PCHIP + log-zoom), `logZoomLerp` + Van Wijk-Nuij straight-chord pan, `addPathFollow`, `addApertureDive`, `addColorFillZoom`, `addZCorridorDive`, `addOcclusionWipe`, `addShotSizePunch`, `addRackFocusBeat`, `addHiddenCutBridge`.
-- **Zero-Spoiler Timing & Spatial IP**: Bind every reveal to `WordSync.start()` / `WordSync.gateVisibility()` + `KineticType` (`applyMaskSlide`, `applyPopStamp`, `applyHighlightSweep`, `applyOdometer`, `applyTypewriter`). Mount IP inside the 2.5D depth stack via `StageIPBridge.mountStageIP(...)` (`ip_baked_in_stage: true`), calibrated via `key_ip_poses.py` + `extract_lipsync.py` (resize RGBA sprites via `PIL LANCZOS` only).
-
-### C. Video (`video_real` & `video_ai` via `fetch_video_clip.py` + `stage2d_and_ip.py`)
-- **`video_real`**: NEVER fight real camera motion with fake `1.00->1.08` zoom drift. Choose polarized typography:
-  - **Mode A (Typography as Hero)**: `VideoBackgroundPlate(..., grade="cinema_scrim")` + `draw_video_hero_statement(...)` (monumental center/rule-of-thirds type, `> 10:1` contrast — BAN tiny corner text boxes).
-  - **Mode B (Footage as Pure Proof)**: `grade="raw"`, clean full-bleed footage + minimal source tag + 1-line bottom subtitle.
-- **`video_ai`**: Pair a `1920x1080` IP hand-drawn cel-shaded (`#2A1A17`) first-frame plate (`assets/video_ai/ref_frames/`) with a single clear monotonic camera move (no erratic wobble, no frozen static camera).
-
-### D. Typography Hygiene & Pure Color Discipline
-- Read [`references/ui_system_16x9.md`](references/ui_system_16x9.md) and [`references/camera_playbook.md`](references/camera_playbook.md) before building any scene.
-- Enforce `@font-face` `100 900` + `font-synthesis: none`, `--font-metric` CJK fallback + `.ed-metric-unit`, consistent 6-role assignment across all scenes, `assert_glyphs_covered()`, `<= 30%` `.ed-card`, active hero text locked sharp at `focusZ` inside `1920x1080` bounds, and ZERO blue/lavender post-LUT tinting over 0%-sat `paper #ECECEB` / `noir #08090C` canvases.
+- **Blender 3D (`engine/cinema_camera.py` + `engine/voxel_engine.py` + `engine/word_cue.py`)**:
+  - Shared `create_look_kit(...)` (`Standard` on `klein_noir` for pure black + true `#0038FF`; `AgX - High Contrast` on daylight), `make_distance_fade_floor(...)`, `make_paper_prop(...)`, matte-imperfection shaders, light reflection hygiene, `clip_end=1500m`.
+  - `rig.add_continuous_flight(..., default_curve="snap_settle")`, `rig.add_snap_reframe(...)`, `rig.add_frame_subject(...)`, `rig.add_follow_object(...)`, `rig.export_manifest(..., pin_objects=...)` -> `draw_pinned_3d_labels(..., cue_binder=binder)`.
+  - Hard gates: `rig.bake(..., strict_sightlines=True, strict_framing=True, strict_motion=True)` + fast `tier="draft"` (`854x480` EEVEE Next) for Gate 3.
+- **2.5D Spatial Stage (`engine/camera_25d.js` + `engine/stage_ip_bridge.js` + `word_sync.js` + `kinetic_type.js`)**:
+  - `addSnapTransit`, `addContinuousFlight` (`snap_settle`), `logZoomLerp` + Van Wijk-Nuij pan, `addPathFollow`, `addApertureDive`, `addColorFillZoom`, `addZCorridorDive`, `addOcclusionWipe`, `addShotSizePunch`, `addRackFocusBeat`.
+  - Interactive IP via `StageIPBridge`: `peekFromEdge`, `pushCardIn`, `slideToTarget`, `recoilOnImpact`, `exitClean` (Python 3D IP uses `interactive_move`/`edge_pull`/`recoil_dodge`/`peek_edge` — NEVER static `mode="corner"` all film!).
+- **Video (`video_real` & `video_ai` via `stage2d_and_ip.py` + `fetch_video_clip.py`)**:
+  - **`video_real` Mode A**: `VideoBackgroundPlate(..., grade="cinema_scrim")` + **FRAMELESS** `draw_video_hero_statement(..., card_box=False)` — **NEVER draw a dark card box over an already-darkened scrim!** Reveal headlines/metrics word-by-word strictly via `WordCueBinder`. Mode B: `grade="raw"` clean full-bleed proof.
+  - **`video_ai` (Flow / Veo Frames-to-Video)**: ALWAYS generate a **Start + End Frame Pair** (`*_start.png` = pre-action tension BEFORE climax; `*_end.png` = post-action climax result) so Flow animates the full physical transformation — **NEVER spoil the completed result on the start frame!**
+- **Typography & Audio Discipline**:
+  - Read [`references/ui_system_16x9.md`](references/ui_system_16x9.md) and [`references/camera_playbook.md`](references/camera_playbook.md). Enforce `@font-face 100 900`, `font-synthesis: none`, `--font-metric` CJK fallback, `assert_glyphs_covered()`, pure 0%-sat paper/noir neutrals.
+  - **Diverse Physical Foley (`audio_upbeat_mix.py` + `earshot`)**: Smooth same-world camera moves need NO artificial transition swoosh; match foley to real materials/actions (prefer `earshot` WAVs or varied physical cues). `audit_sfx_diversity` hard-blocks back-to-back identical transition SFX or `> 35%` single-SFX spam!
 
 ---
 
-## 4. The 4 Quality-Guarantee Closed Loops (`Step 1 -> Step 2 -> Step 3 -> Delivery`)
+## 4. The 4 Mandatory User-Sign-Off Gates (`NEVER Skip Straight to 1080p!`)
 
-1. **Gate 1 — Step 1 VO-Synced Narrative Blueprint (`stage: "step1_blueprint"`)**:
-   - Transcribe exact VO timestamps (never alter copy), run `scripts/build_word_index.py` (`build/word_timeline.json` + `build/word_timeline.js`) and `scripts/extract_lipsync.py` (`build/lipSync.json` + `build/lipSync_browser.js`), scan existing assets, and search `fetch_video_clip.py --search` candidates (NO 3D modeling or bulk image-gen yet).
-   - Write `build/storyboard_spec.json` with `visual_enactment`, `camera_intent`, and `transition_bridge` on every beat, then open:
-     ```bash
-     python3 scripts/build_storyboard_board.py --spec build/storyboard_spec.json --out build/storyboard_board.html --open
-     ```
-     Plays real VO + word-highlight + narrative cards BEFORE asset generation to catch moving-PPT thinking immediately. Reply concisely (`<= 8` lines + clickable HTML link).
-2. **Gate 2 — Step 2 Playable Visual Animatic + 2.5D Pre-Render Gate (`stage: "step2_visuals"`)**:
-   - Generate calibrated `assets/ip_custom/` (`key_ip_poses.py` -> inspect `qa_lipsync.png`), kinetic `assets/props_2d/`, and `video_ai` `1920x1080` cel-shaded first-frame plates.
-   - Build all 2.5D stages and pass:
-     ```bash
-     python3 scripts/audit_stage_25d.py build/stages/sceneXX.html --t0 <t0> --t1 <t1> \
-       --storyboard build/storyboard_spec.json --scene-id "SCENE XX"
-     ```
-     Enforces `no_drunk_camera`, `zero_early_spoiler`, `ip_free_no_dead_screen`, `font_and_framing_hygiene`, `anti_conveyor_pan`, and `storyboard_contract_match`.
-   - Capture real 16:9 keyframes + `video_real` preview stills, update `storyboard_spec.json` (`stage: "step2_visuals"`), and re-open `build/storyboard_board.html --open` as a playable 16:9 audio-synced animatic.
-3. **Gate 3 — Step 3 50% 3D Approval Stills + Dual 3D/Audio Lock**:
-   - Build 3D acts using shared `create_look_kit(...)`, pass `rig.bake(..., strict_sightlines=True, strict_framing=True, strict_motion=True)`, and inspect `rig.render_approval_stills(...)` 50% contact sheet via `read_file` BEFORE full 3D rendering.
-   - Mix 4-stem peak-aligned audio (`-14.0 LUFS / <= -1.0 dBTP`, VO sidechain ducking):
-     ```bash
-     python3 scripts/audio_upbeat_mix.py --duration <sec> --vo <vo.wav> \
-       --style minimal_pulse --beds-json <beds.json> --hits-json <hits.json> --out build/mix.wav
-     ```
-     (Supports `--bgm-wav` or `--style minimal_pulse|bouncy_funk`, and `hits-json` `align="peak"`.)
-   - Render `480p@30fps` drafts, composite cross-scene bridges (`mask_wipe_transition`, `morph_zoom_transition`, `optical_whip_bridge`, `addOcclusionWipe`) with `0.15–0.30s` J/L-cuts, then promote to `1080p@30fps` master.
-4. **Gate 4 — Post-Render QA + `0.25s` Contact Sheet Visual Audit**:
-   - Run the final video through:
+1. **Gate 1 — VO-Synced Narrative Blueprint (`stage: "step1_blueprint"`) → STOP FOR USER APPROVAL**
+   - Transcribe exact VO, build `build/word_timeline.json` + `build/word_timeline.js` + `build/lipSync.json`, scan assets, search `fetch_video_clip.py --search`.
+   - Write `build/storyboard_spec.json` (`visual_enactment`, `camera_intent`, `transition_bridge`, `ip_interaction` on every scene/beat) and open `scripts/build_storyboard_board.py --open`. **Wait for user confirmation.**
+
+2. **Gate 2 — ALL-Modality Visual Look-Dev Confirmation (`stage: "step2_visuals"`) → STOP FOR USER APPROVAL**
+   - Generate calibrated `assets/ip_custom/`, 2D props, frameless `video_real` Mode A preview stills, AND **`video_ai` Start+End frame pairs (`start_frame_image` + `end_frame_image`)**.
+   - **Build ALL Blender 3D scenes NOW and render 50% approval stills (`rig.render_approval_stills`, ~0.5s/f)** — populate EVERY 3D scene's `frames[].image` in `storyboard_spec.json` (ZERO `None` 3D placeholders!).
+   - Build ALL 2.5D stages and pass `scripts/audit_stage_25d.py` (8/8 checks incl. `no_in_place_slide_swap`, `no_sluggish_creep`, `zero_early_spoiler`, `ip_interactive_check`).
+   - Re-open `build/storyboard_board.html --open` + show a **Fidelity Checklist** confirming every Gate 1 promised prop/action/camera move is visible in the stills. **STOP AND WAIT FOR USER SIGN-OFF!** (Agent self-review NEVER counts as user approval!)
+
+3. **Gate 3 — Fast Full-Film `480p` Audio Draft (`draft_480p.mp4`, ~5–8 min) → STOP FOR USER PLAYBACK APPROVAL**
+   - Run `scripts/audit_cue_sync.py --timeline build/word_timeline.json --cues build/cue_sheet.json --stages build/stages/*.html` (MUST pass 0 early spoilers!).
+   - Mix 4-stem `-14 LUFS` audio via `scripts/audio_upbeat_mix.py` (MUST pass SFX anti-repetition diversity gate!).
+   - Render ALL Blender 3D & 2.5D scenes at **`--tier draft` (`854x480`, fast EEVEE Next)** and composite complete `draft_480p.mp4` with full audio, subtitles, 3D pins, IP, and transitions.
+   - **Deliver `draft_480p.mp4` to the user to watch & verify timing, camera speed, cuts, SFX, and IP BEFORE rendering 1080p!**
+
+4. **Gate 4 — User Approved `480p` → `1080p@30fps` Master Render & Final QA Delivery**
+   - ONLY after the user confirms `draft_480p.mp4`, render `--tier master` (`1920x1080@30fps`), composite master, run:
      ```bash
      python3 scripts/audit_voxel_cinema.py <master.mp4> --tier master --require-audio \
        --cut-times-json build/cuts.json --contact-sheet build/stills/final_025s_qa.png --promote-to <final.mp4>
      ```
-   - Visually inspect `build/stills/final_025s_qa.png` (every hook frame and transition join) and `<final.mp4>` via `read_file` before handoff.
+   - Visually inspect `final_025s_qa.png` and deliver `<final.mp4>`.

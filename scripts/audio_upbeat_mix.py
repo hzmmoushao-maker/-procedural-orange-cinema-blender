@@ -261,8 +261,20 @@ def synthesize_minimal_pulse_bgm(duration_s: float, bpm: float = 96.0) -> np.nda
     return np.clip(out, -0.95, 0.95)
 
 
+TRANSITION_FOLEY_KINDS = frozenset({
+    "shutter_pass",
+    "air_whoosh_soft",
+    "sub_drop",
+    "paper_flip",
+    "mechanical_click",
+    "whoosh",
+    "whip",
+})
+
+
 def synth_foley_cue(kind: str) -> np.ndarray:
-    """Clean procedural tactile foley cues (zero continuous noise hiss!)."""
+    """Clean procedural tactile foley cues across distinct material families (zero hiss).
+    Tip: for hero foley, prefer external recorded WAVs generated via `earshot` via hit['path']!"""
     rng = np.random.default_rng(abs(hash(kind)) % 100000)
     if kind == "impact_hit":
         ln = int(0.32 * SR)
@@ -271,6 +283,86 @@ def synth_foley_cue(kind: str) -> np.ndarray:
         sig = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 11.0) * 0.72
         snap = rng.standard_normal(ln).astype(np.float32) * np.exp(-tt * 48.0) * 0.25
         return sig + snap
+    if kind == "sub_drop":
+        ln = int(0.46 * SR)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        f = 108.0 * np.exp(-tt * 7.5) + 32.0
+        env = np.minimum(1.0, tt / 0.018) * np.exp(-tt * 5.8)
+        return np.sin(2 * np.pi * np.cumsum(f) / SR) * env * 0.68
+    if kind == "air_whoosh_soft":
+        ln = int(0.34 * SR)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        env = np.sin(np.pi * tt / 0.34) ** 2.2
+        n = rng.standard_normal(ln).astype(np.float32)
+        ker = np.ones(42, dtype=np.float32) / 42.0
+        n = np.convolve(np.convolve(n, ker, mode="same"), ker, mode="same")
+        return n * env * 0.62
+    if kind == "paper_flip":
+        ln = int(0.24 * SR)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        n = rng.standard_normal(ln).astype(np.float32)
+        n[1:] -= 0.62 * n[:-1]
+        env = (np.sin(np.pi * tt / 0.24) ** 1.4) * (0.65 + 0.35 * np.sin(2 * np.pi * 16.0 * tt))
+        return n * env * 0.28
+    if kind == "mechanical_click":
+        ln = int(0.09 * SR)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        c1 = np.sin(2 * np.pi * 1950 * tt) * np.exp(-tt * 140.0) * 0.45
+        c2 = np.sin(2 * np.pi * 880 * tt) * np.exp(-tt * 90.0) * 0.35
+        imp = rng.standard_normal(ln).astype(np.float32) * np.exp(-tt * 220.0) * 0.30
+        return c1 + c2 + imp
+    if kind == "stamp_thud":
+        ln = int(0.28 * SR)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        f = 130.0 * np.exp(-tt * 30.0) + 42.0
+        thump = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 15.0) * 0.78
+        slap = rng.standard_normal(ln).astype(np.float32) * np.exp(-tt * 90.0) * 0.22
+        return thump + slap
+    if kind == "lock_snap":
+        ln = int(0.22 * SR)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        out = np.zeros(ln, dtype=np.float32)
+        for off_s, hz, amp in ((0.0, 1420.0, 0.42), (0.045, 2240.0, 0.48), (0.055, 510.0, 0.35)):
+            i0 = int(off_s * SR)
+            sub = tt[: ln - i0]
+            out[i0:] += np.sin(2 * np.pi * hz * sub) * np.exp(-sub * 75.0) * amp
+        return out
+    if kind == "laser_slice":
+        ln = int(0.42 * SR)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        f = 980.0 * np.exp(-tt * 3.8) + 210.0
+        env = np.minimum(1.0, tt / 0.015) * np.exp(-tt * 6.0)
+        buzz = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.42 + np.sin(4 * np.pi * np.cumsum(f) / SR) * 0.16
+        return buzz * env
+    if kind == "stone_rumble":
+        ln = int(0.58 * SR)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        n = rng.standard_normal(ln).astype(np.float32)
+        ker = np.ones(96, dtype=np.float32) / 96.0
+        low_n = np.convolve(np.convolve(n, ker, mode="same"), ker, mode="same")
+        sub = np.sin(2 * np.pi * 52.0 * tt) * 0.35
+        env = np.sin(np.pi * tt / 0.58) ** 1.3
+        return (low_n * 1.4 + sub) * env * 0.48
+    if kind == "glass_chime":
+        ln = int(0.48 * SR)
+        tt = np.arange(ln, dtype=np.float32) / SR
+        return (
+            np.sin(2 * np.pi * 1568 * tt) * 0.42
+            + np.sin(2 * np.pi * 2349 * tt) * 0.28
+            + np.sin(2 * np.pi * 3136 * tt) * 0.14
+        ) * np.exp(-tt * 8.5) * 0.45
+    if kind == "bean_scatter":
+        ln = int(0.55 * SR)
+        out = np.zeros(ln, dtype=np.float32)
+        for k in range(12):
+            off = int(rng.uniform(0.0, 0.42) * SR)
+            dur_t = min(int(0.045 * SR), ln - off)
+            if dur_t <= 4:
+                continue
+            sub = np.arange(dur_t, dtype=np.float32) / SR
+            hz = rng.uniform(1400.0, 3200.0)
+            out[off : off + dur_t] += np.sin(2 * np.pi * hz * sub) * np.exp(-sub * 115.0) * rng.uniform(0.14, 0.30)
+        return np.clip(out, -0.85, 0.85)
     if kind == "chime_tick":
         ln = int(0.28 * SR)
         tt = np.arange(ln, dtype=np.float32) / SR
@@ -305,6 +397,50 @@ def synth_foley_cue(kind: str) -> np.ndarray:
     n = rng.standard_normal(ln).astype(np.float32)
     n[1:] -= 0.55 * n[:-1]
     return n * np.sin(np.pi * tt / 0.22) * 0.22
+
+
+def audit_sfx_diversity(hits: Optional[list], max_same_transition_share: float = 0.35) -> List[str]:
+    """v8.1.0 Anti-Repetition SFX Gate:
+    Prevents slapping the exact same transition SFX (e.g. 11x `shutter_pass`) across every scene join.
+    Checks:
+      1. Zero back-to-back identical transition SFX tags (distinct external `.wav` paths are allowed).
+      2. When >= 4 transition hits exist, no single transition tag may exceed `max_same_transition_share` (35%)."""
+    if not hits:
+        return []
+    tr_seq = []
+    for h in sorted(hits, key=lambda x: float(x.get("t", 0.0))):
+        kind = str(h.get("kind", "") or "").strip().lower()
+        role = str(h.get("role", "") or "").strip().lower()
+        path = str(h.get("path", "") or "").strip()
+        is_tr = (role == "transition") or (kind in TRANSITION_FOLEY_KINDS)
+        if not is_tr:
+            continue
+        sig_id = f"wav:{Path(path).name}" if path else f"kind:{kind or 'unknown'}"
+        tr_seq.append((round(float(h.get("t", 0.0)), 2), sig_id))
+
+    issues: List[str] = []
+    if len(tr_seq) < 2:
+        return issues
+
+    for i in range(1, len(tr_seq)):
+        if tr_seq[i][1] == tr_seq[i - 1][1]:
+            issues.append(
+                f"Consecutive identical transition SFX '{tr_seq[i][1]}' at t={tr_seq[i - 1][0]}s and t={tr_seq[i][0]}s "
+                f"(vary material textures or drop redundant SFX on smooth camera flights!)"
+            )
+
+    if len(tr_seq) >= 4:
+        counts: Dict[str, int] = {}
+        for _, sid in tr_seq:
+            counts[sid] = counts.get(sid, 0) + 1
+        top_id, top_n = max(counts.items(), key=lambda kv: kv[1])
+        share = top_n / float(len(tr_seq))
+        if share > float(max_same_transition_share) + 1e-6:
+            issues.append(
+                f"Monotone transition SFX spam: '{top_id}' accounts for {top_n}/{len(tr_seq)} ({share * 100:.0f}% > "
+                f"{max_same_transition_share * 100:.0f}%) — diversify with physical foley / earshot WAVs!"
+            )
+    return issues
 
 
 def load_wav_48k_stereo(path: Path) -> np.ndarray:
@@ -517,8 +653,15 @@ def mix_audio(
     beds: Optional[list] = None,
     hits: Optional[list] = None,
     save_stems_dir: Optional[Path] = None,
+    strict_sfx_diversity: bool = True,
 ) -> Dict[str, str]:
     out_wav = Path(out_wav)
+    sfx_issues = audit_sfx_diversity((cues or []) + (hits or []))
+    if sfx_issues:
+        for iss in sfx_issues:
+            print(f"[SFX_DIVERSITY_BLOCKED] {iss}")
+        if strict_sfx_diversity:
+            raise ValueError(f"SFX Diversity Gate FAILED ({len(sfx_issues)} issues): {sfx_issues[0]}")
     n = int(round(duration_s * SR))
     bgm_duck = float(duck_ratio) if duck_ratio is not None else (10.0 ** (-7.0 / 20.0))  # -7 dB default
     beds_duck = 10.0 ** (-5.0 / 20.0)  # -5 dB default
@@ -732,10 +875,26 @@ def run_self_test() -> None:
             mix_audio(duration_s=2.0, out_wav=out_s, style=st, bpm=96.0 if st == "minimal_pulse" else 124.0)
             assert out_s.exists()
 
+        # 6. Verify v8.1.0 Anti-Repetition SFX Diversity Gate (blocks 5x shutter_pass, passes diverse foley)
+        bad_hits = [{"t": float(i + 1), "kind": "shutter_pass"} for i in range(5)]
+        bad_issues = audit_sfx_diversity(bad_hits)
+        assert len(bad_issues) >= 2, f"Expected monotone transition SFX failure, got {bad_issues}"
+        good_hits = [
+            {"t": 1.0, "kind": "paper_flip"},
+            {"t": 2.0, "kind": "sub_drop"},
+            {"t": 3.0, "kind": "air_whoosh_soft"},
+            {"t": 4.0, "kind": "mechanical_click"},
+            {"t": 5.0, "kind": "bean_scatter"},
+            {"t": 6.0, "kind": "lock_snap"},
+            {"t": 7.0, "kind": "laser_slice"},
+        ]
+        good_issues = audit_sfx_diversity(good_hits)
+        assert not good_issues, f"Expected diverse foley PASS, got {good_issues}"
+
         print(
             f"AUDIO_UPBEAT_MIX_SELF_TEST: PASS "
             f"(4-stem + peak_align_err={abs(measured_peak_t - target_event_t)*1000:.2f}ms <= 2ms, "
-            f"ducking verified, LUFS={lufs:.1f}, TP={tp:.1f} dBFS)"
+            f"ducking + sfx_diversity verified, LUFS={lufs:.1f}, TP={tp:.1f} dBFS)"
         )
 
 
@@ -759,6 +918,7 @@ def main() -> None:
     )
     ap.add_argument("--breaks-json", default=None, help="Optional JSON list of {t0, dur} brief BGM silence drops before punchlines")
     ap.add_argument("--save-stems-dir", default=None, help="Optional directory to save stem_voice/music/beds/hits.wav")
+    ap.add_argument("--allow-repeated-sfx", action="store_true", help="Disable anti-repetition transition SFX gate (testing only)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
@@ -790,6 +950,7 @@ def main() -> None:
         beds=beds,
         hits=hits,
         save_stems_dir=Path(args.save_stems_dir) if args.save_stems_dir else None,
+        strict_sfx_diversity=not args.allow_repeated_sfx,
     )
 
 

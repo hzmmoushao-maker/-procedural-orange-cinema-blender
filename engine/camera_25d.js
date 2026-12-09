@@ -219,6 +219,7 @@
   }
 
   var SPEED_CURVES = {
+    snap_settle:         function (u) { return cubicBezier(u, 0.24, 0.0, 0.14, 1.0); },
     ease_in_out_quint:   function (u) { return cubicBezier(u, 0.83, 0.0, 0.17, 1.0); },
     snappy_station_whip: function (u) { return cubicBezier(u, 0.72, 0.0, 0.20, 1.0); },
     comma_push:          function (u) { return cubicBezier(u, 0.16, 0.88, 0.24, 1.0); },
@@ -233,6 +234,7 @@
       return cubicBezier(u, 0.20, 0.90, 0.30, 1.0) + 0.042 * Math.exp(-5.2 * u) * Math.sin(u * Math.PI * 2.2);
     },
     anticipation_burst:  function (u) { return anticipationEase(u, 0.14); },
+    linear:              clamp01,
   };
 
   function sanitizeCameraCurve(name) {
@@ -657,14 +659,16 @@
     }
 
     /**
-     * v8.0.0 CONTINUOUS PCHIP FLIGHT (`addContinuousFlight`):
+     * v8.1.0 CONTINUOUS PCHIP FLIGHT (`addContinuousFlight`):
      * Builds one C1-continuous Fritsch-Carlson spline timeline across waypoints, with exact flat
      * zero-slope knots for `holdUntil`, log-space `zoom`, monotonic `x/y/z/focusZ/roll/aperture`,
-     * and per-leg metadata for pre-render telemetry.
+     * and crisp `snap_settle` default leg time-warping so moves accelerate cleanly instead of creeping.
      */
     function addContinuousFlight(waypoints, optsFlight) {
       optsFlight = optsFlight || {};
       if (!waypoints || !waypoints.length) return api;
+      var defCurveRaw = optsFlight.defaultCurve != null ? optsFlight.defaultCurve : 'snap_settle';
+      var defCurve = String(defCurveRaw).toLowerCase() === 'pchip' ? 'pchip' : sanitizeCameraCurve(defCurveRaw);
       var knots = [];
       var cur = Object.assign({}, lastState, optsFlight.from || {});
       var lastT = 0;
@@ -673,6 +677,8 @@
         var wp = waypoints[i] || {};
         var t = wp.t != null ? Number(wp.t) : (i === 0 ? 0 : lastT + 1.0);
         if (i > 0 && t <= lastT) t = lastT + 1e-3;
+        var wpCurveRaw = wp.curve != null ? wp.curve : defCurve;
+        var wpCurve = String(wpCurveRaw).toLowerCase() === 'pchip' ? 'pchip' : sanitizeCameraCurve(wpCurveRaw);
         var st = {
           t: t,
           x: wp.x != null ? Number(wp.x) : cur.x,
@@ -682,13 +688,16 @@
           roll: wp.roll != null ? Number(wp.roll) : cur.roll,
           focusZ: wp.focusZ != null ? Number(wp.focusZ) : cur.focusZ,
           aperture: wp.aperture != null ? Number(wp.aperture) : cur.aperture,
+          curve: wpCurve,
+          allowSlowReveal: !!(wp.allowSlowReveal || wp.allow_slow_reveal),
+          _isHoldEnd: false,
         };
         knots.push(st);
         lastT = t;
         var holdUntil = wp.holdUntil != null ? wp.holdUntil : wp.hold_until;
         if (holdUntil != null && Number(holdUntil) > t + 1e-4) {
           var th = Number(holdUntil);
-          knots.push(Object.assign({}, st, { t: th, _isHoldEnd: true }));
+          knots.push(Object.assign({}, st, { t: th, curve: 'pchip', _isHoldEnd: true }));
           lastT = th;
         }
         cur = st;
@@ -743,13 +752,34 @@
           t0: ka.t,
           t1: kb.t,
           kind: isHold ? 'hold' : 'move',
+          curve: isHold ? 'pchip' : kb.curve,
+          allowSlowReveal: !!kb.allowSlowReveal,
           x0: ka.x, y0: ka.y, z0: ka.z, zoom0: ka.zoom, focusZ0: ka.focusZ, roll0: ka.roll,
           x1: kb.x, y1: kb.y, z1: kb.z, zoom1: kb.zoom, focusZ1: kb.focusZ, roll1: kb.roll,
         });
       }
 
+      function warpTimeMonotone(tRaw) {
+        if (tRaw <= ts[0]) return ts[0];
+        if (tRaw >= ts[n - 1]) return ts[n - 1];
+        var lo = 0, hi = n - 1;
+        while (hi - lo > 1) {
+          var mid = (lo + hi) >> 1;
+          if (ts[mid] <= tRaw) lo = mid;
+          else hi = mid;
+        }
+        var ta = ts[lo], tb = ts[lo + 1];
+        var dt = tb - ta;
+        if (dt <= 1e-6) return tRaw;
+        var kb = knots[lo + 1];
+        if (kb._isHoldEnd || !kb.curve || kb.curve === 'pchip') return tRaw;
+        var uLeg = clamp01((tRaw - ta) / dt);
+        return ta + evalCurve(kb.curve, uLeg) * dt;
+      }
+
       return registerShot('continuous_flight', tStart, tEnd, 'pchip_fritsch_carlson', function (u) {
-        var t = tStart + clamp01(u) * span;
+        var tRaw = tStart + clamp01(u) * span;
+        var t = warpTimeMonotone(tRaw);
         return {
           x: evalPchip(ts, xs, mX, t),
           y: evalPchip(ts, ys, mY, t),
@@ -763,6 +793,36 @@
         legs: legs,
         motivatedRoll: !!(optsFlight.motivatedRoll || hasRoll),
       });
+    }
+
+    /**
+     * v8.1.0 SNAPPY INFINITE-CANVAS TRANSIT (`addSnapTransit`):
+     * Crisp 0.40s-0.85s spatial camera move to a distinct (x, y, z) station with `snap_settle`
+     * curve and optional rock-steady `holdUntil` lock (replaces in-place opacity slide swaps!).
+     */
+    function addSnapTransit(t0, t1, target, cfg) {
+      cfg = cfg || {};
+      target = target || {};
+      var s0 = Object.assign({}, lastState, cfg.from || {});
+      var x1 = target.x != null ? Number(target.x) : (cfg.x1 != null ? Number(cfg.x1) : s0.x);
+      var y1 = target.y != null ? Number(target.y) : (cfg.y1 != null ? Number(cfg.y1) : s0.y);
+      var z1 = target.z != null ? Number(target.z) : (cfg.z1 != null ? Number(cfg.z1) : s0.z);
+      var zoom1 = resolveZoom({ zoom: target.zoom != null ? target.zoom : cfg.zoom1, shotSize: target.shotSize || cfg.shotSize }, s0.zoom);
+      var f1 = target.focusZ != null ? Number(target.focusZ) : (cfg.focusZ1 != null ? Number(cfg.focusZ1) : z1);
+      var roll1 = target.roll != null ? Number(target.roll) : (cfg.roll1 != null ? Number(cfg.roll1) : 0);
+      var ap = cfg.aperture != null ? Number(cfg.aperture) : s0.aperture;
+      var curve = sanitizeCameraCurve(cfg.curve || 'snap_settle');
+      var holdUntil = cfg.holdUntil != null ? cfg.holdUntil : (cfg.hold_until != null ? cfg.hold_until : target.holdUntil);
+      return addContinuousFlight([
+        { t: Number(t0), x: s0.x, y: s0.y, z: s0.z, zoom: s0.zoom, focusZ: s0.focusZ, roll: s0.roll, aperture: ap },
+        {
+          t: Number(t1),
+          x: x1, y: y1, z: z1, zoom: zoom1, focusZ: f1, roll: roll1, aperture: ap,
+          curve: curve,
+          holdUntil: holdUntil,
+          allowSlowReveal: !!(cfg.allowSlowReveal || cfg.allow_slow_reveal),
+        },
+      ], { defaultCurve: curve, motivatedRoll: Math.abs(roll1) > 1e-4 });
     }
 
     /**
@@ -1385,6 +1445,64 @@
       }
       var lockedHoldRatio = Number(clamp01(totalHoldSpan / totalSpan).toFixed(3));
 
+      // v8.1.0 Measure sluggish elevator creeps (moves lasting > 1.8s with slow velocity and flat peak/mean < 1.6)
+      var sluggishLegs = [];
+      for (var si = 0; si < sorted.length; si++) {
+        var sh = sorted[si];
+        var checkLegs = [];
+        if (sh.legs && sh.legs.length) {
+          for (var li2 = 0; li2 < sh.legs.length; li2++) {
+            var lg = sh.legs[li2];
+            if (lg.kind === 'move' && !lg.allowSlowReveal) checkLegs.push(lg);
+          }
+        } else if (sh.kind !== 'path_follow_25d') {
+          var a0 = sh.eval(0.0), a1 = sh.eval(1.0);
+          checkLegs.push({
+            t0: sh.t0, t1: sh.t1, kind: 'move', allowSlowReveal: false,
+            x0: a0.x, y0: a0.y, z0: a0.z || 0, zoom0: a0.zoom || 1,
+            x1: a1.x, y1: a1.y, z1: a1.z || 0, zoom1: a1.zoom || 1,
+          });
+        }
+        for (var cl = 0; cl < checkLegs.length; cl++) {
+          var leg = checkLegs[cl];
+          var durL = leg.t1 - leg.t0;
+          if (durL <= 1.85) continue;
+          var distXY = Math.hypot(leg.x1 - leg.x0, leg.y1 - leg.y0);
+          var distZ = Math.abs((leg.z1 || 0) - (leg.z0 || 0));
+          var zRatio = Math.max(leg.zoom1 / Math.max(1e-4, leg.zoom0), leg.zoom0 / Math.max(1e-4, leg.zoom1));
+          // Pure lock hold? Not a creep!
+          if (distXY < 8.0 && distZ < 8.0 && zRatio < 1.02) continue;
+          var meanPxS = Math.hypot(distXY, distZ) / durL;
+          if (meanPxS >= 180.0 || zRatio >= 1.28) continue;
+          // Sample peak/mean velocity ratio across this leg
+          var nStep = Math.max(12, Math.round(durL * 20));
+          var dtS = durL / nStep;
+          var prevS = evalCameraAt(leg.t0);
+          var peakV = 0, sumV = 0;
+          for (var stI = 1; stI <= nStep; stI++) {
+            var curS = evalCameraAt(leg.t0 + stI * dtS);
+            var vXY = Math.hypot(curS.x - prevS.x, curS.y - prevS.y, (curS.z || 0) - (prevS.z || 0)) / dtS;
+            var vZoom = Math.abs(Math.log(Math.max(1e-4, curS.zoom) / Math.max(1e-4, prevS.zoom))) * 900.0 / dtS;
+            var vTot = Math.max(vXY, vZoom);
+            if (vTot > peakV) peakV = vTot;
+            sumV += vTot;
+            prevS = curS;
+          }
+          var avgV = sumV / nStep;
+          var pmRatio = peakV / Math.max(1e-4, avgV);
+          if (pmRatio < 1.65 || peakV < 240.0) {
+            sluggishLegs.push({
+              t0: Number(leg.t0.toFixed(2)),
+              t1: Number(leg.t1.toFixed(2)),
+              dur: Number(durL.toFixed(2)),
+              meanPxPerSec: Number(meanPxS.toFixed(1)),
+              peakPxPerSec: Number(peakV.toFixed(1)),
+              peakMeanRatio: Number(pmRatio.toFixed(2)),
+            });
+          }
+        }
+      }
+
       var minLayerZ = Infinity, maxLayerZ = -Infinity;
       for (var j = 0; j < layers.length; j++) {
         if (layers[j].z < minLayerZ) minLayerZ = layers[j].z;
@@ -1417,6 +1535,8 @@
         teleportCount: teleportCount,
         lockedHoldRatio: lockedHoldRatio,
         breathPx: Number(breathPx.toFixed(3)),
+        sluggishCreepCount: sluggishLegs.length,
+        sluggishLegs: sluggishLegs,
         cutTimes: cutTimes.slice(),
       };
     }
@@ -1438,6 +1558,7 @@
       addParallaxGlide: addParallaxGlide,
       addZoomThrough: addZoomThrough,
       addContinuousFlight: addContinuousFlight,
+      addSnapTransit: addSnapTransit,
       addPathFollow: addPathFollow,
       addApertureDive: addApertureDive,
       addColorFillZoom: addColorFillZoom,

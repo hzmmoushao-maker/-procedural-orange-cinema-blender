@@ -289,6 +289,7 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
                 "visual_enactment": str(fr.get("visual_enactment", "") or "").strip(),
                 "camera_intent": str(fr.get("camera_intent", "") or "").strip(),
                 "transition_bridge": str(fr.get("transition_bridge", "") or "").strip(),
+                "ip_interaction": str(fr.get("ip_interaction", "") or "").strip(),
             })
 
         assets_out = []
@@ -312,27 +313,50 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
         if isinstance(vplan_raw, dict):
             vplan_out = dict(vplan_raw)
             ref_img_candidate = str(
-                vplan_raw.get("ref_frame_image")
+                vplan_raw.get("start_frame_image")
+                or vplan_raw.get("ref_frame_image")
                 or vplan_raw.get("ref_image_preview")
                 or vplan_raw.get("ref_image")
                 or ""
             )
+            end_img_candidate = str(
+                vplan_raw.get("end_frame_image")
+                or vplan_raw.get("last_frame_image")
+                or vplan_raw.get("end_image")
+                or ""
+            )
             vplan_out["ref_frame_img_uri"] = _resolve_img(ref_img_candidate, base_dir, max_w=thumb_w)
+            vplan_out["end_frame_img_uri"] = _resolve_img(end_img_candidate, base_dir, max_w=thumb_w)
             vplan_out["ref_frame_path_display"] = str(
-                vplan_raw.get("ref_frame_path")
+                vplan_raw.get("start_frame_path")
+                or vplan_raw.get("ref_frame_path")
+                or vplan_raw.get("start_frame_image")
                 or vplan_raw.get("ref_frame_image")
                 or vplan_raw.get("ref_image")
                 or ""
             )
+            vplan_out["end_frame_path_display"] = str(
+                vplan_raw.get("end_frame_path")
+                or vplan_raw.get("end_frame_image")
+                or vplan_raw.get("last_frame_image")
+                or ""
+            )
             if "style_lock" not in vplan_out and st == "video_ai":
-                vplan_out["style_lock"] = "锚定白毛 IP 手绘暗墨赛璐璐 · 强动态电影运镜（禁固定机位 / 禁 35mm 写实 CGI）"
+                vplan_out["style_lock"] = "锚定白毛 IP 手绘暗墨赛璐璐 · 首尾帧状态演变 + 单一推进动态运镜"
             prompt_str = str(vplan_out.get("flow_prompt", ""))
             m_static = STATIC_CAM_PAT.search(prompt_str)
-            vplan_out["static_cam_warning"] = (
-                f"检测到静态/弱运镜词「{m_static.group(0)}」：AI 视频必须改写为强动态运镜（FPV 俯冲 / 低机位摇臂急升 / 高速环绕跟拍）！"
-                if (st == "video_ai" and m_static)
-                else ""
-            )
+            warns = []
+            if st == "video_ai" and m_static:
+                warns.append(f"检测到静态/弱运镜词「{m_static.group(0)}」：AI 视频必须改写为单一推进/推拉动态运镜！")
+            if st == "video_ai" and stage == "step2_visuals" and not vplan_out["end_frame_img_uri"]:
+                warns.append("缺少尾帧 (end_frame_image)：含状态变化的 Flow AI 镜头必须成对提供首帧(爆发前)+尾帧(爆发后)，严禁在首帧直接画完高潮结果！")
+            vplan_out["static_cam_warning"] = " | ".join(warns)
+
+        missing_3d_preview_warn = (
+            "缺少 3D 50% 预览静帧：Gate 2 必须先出 3D 50% 静帧交用户核对确认（不可留空），严禁绕过直接渲染 1080p！"
+            if (stage == "step2_visuals" and st in ("3d_plan", "3d_rendered") and not any(bool(fr["img"]) for fr in frames_out))
+            else ""
+        )
 
         scenes_out.append({
             "idx": len(scenes_out) + 1,
@@ -352,6 +376,8 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
             "visual_enactment": str(sc.get("visual_enactment", "") or "").strip(),
             "camera_intent": str(sc.get("camera_intent", "") or "").strip(),
             "transition_bridge": str(sc.get("transition_bridge", "") or "").strip(),
+            "ip_interaction": str(sc.get("ip_interaction", "") or "").strip(),
+            "missing_3d_preview_warning": missing_3d_preview_warn,
             "assets": assets_out,
             "plan_3d": sc.get("plan_3d") or None,
             "video_plan": vplan_out,
@@ -1022,26 +1048,55 @@ SCENES.forEach((sc, si) => {{
   const hookSuffix = sc.is_hook ? (is3d ? ' · HOOK 0-10s 3D 高张力' : ' · HOOK 0-10s') : '';
 
   let mainVisualHtml = '';
+  if (sc.missing_3d_preview_warning) {{
+    mainVisualHtml += `<div class="warn-banner" style="margin-bottom:12px;">${{esc(sc.missing_3d_preview_warning)}}</div>`;
+  }}
   if (isAi && sc.video_plan) {{
     const v = sc.video_plan;
     const pid = `prompt_${{si}}`;
-    mainVisualHtml += `
-      <div class="media-split">
-        <div class="plate-frame${{v.ref_frame_img_uri ? ' clickable' : ''}}" ${{v.ref_frame_img_uri ? `onclick="openRefPlateModal(${{si}})"` : ''}}>
+    const pairGrid = v.end_frame_img_uri
+      ? `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="plate-frame${{v.ref_frame_img_uri ? ' clickable' : ''}}" ${{v.ref_frame_img_uri ? `onclick="openRefPlateModal(${{si}}, 'start')"` : ''}}>
+            <div class="plate-canvas">
+              ${{v.ref_frame_img_uri
+                ? `<img src="${{v.ref_frame_img_uri}}" alt="AI Start Frame" /><span class="kf-shot-tag">首帧 START · 爆发前</span>`
+                : `<div class="plate-empty">待生成首帧 (爆发前)<br/>${{esc(v.ref_frame_path_display || 'assets/video_ai/ref_frames/ai_01_start.png')}}</div>`
+              }}
+            </div>
+          </div>
+          <div class="plate-frame clickable" onclick="openRefPlateModal(${{si}}, 'end')">
+            <div class="plate-canvas">
+              <img src="${{v.end_frame_img_uri}}" alt="AI End Frame" />
+              <span class="kf-shot-tag">尾帧 END · 爆发后</span>
+            </div>
+          </div>
+        </div>
+        <div class="plate-foot" style="margin-top:6px;">
+          <div class="plate-foot-title">${{esc(v.style_lock || '手绘暗墨赛璐璐 · 首尾帧演变')}}</div>
+          <code>${{esc(v.target_path || 'assets/video_ai/ai_01.mp4')}}</code>
+        </div>
+      `
+      : `
+        <div class="plate-frame${{v.ref_frame_img_uri ? ' clickable' : ''}}" ${{v.ref_frame_img_uri ? `onclick="openRefPlateModal(${{si}}, 'start')"` : ''}}>
           <div class="plate-canvas">
             ${{v.ref_frame_img_uri
-              ? `<img src="${{v.ref_frame_img_uri}}" alt="AI First-Frame Ref Plate" />`
-              : `<div class="plate-empty">待 Step 2 生成 16:9 手绘赛璐璐首帧垫图<br/>${{esc(v.ref_frame_path_display || 'assets/video_ai/ref_frames/ai_01_first.png')}}</div>`
+              ? `<img src="${{v.ref_frame_img_uri}}" alt="AI Start Frame Ref Plate" /><span class="kf-shot-tag">首帧 START</span>`
+              : `<div class="plate-empty">待 Gate 2 成对生成 16:9 手绘赛璐璐首帧(爆发前)+尾帧(爆发后)<br/>${{esc(v.ref_frame_path_display || 'assets/video_ai/ref_frames/ai_01_start.png')}}</div>`
             }}
           </div>
           <div class="plate-foot">
-            <div class="plate-foot-title">${{esc(v.style_lock || '手绘暗墨赛璐璐 · 动态运镜')}}</div>
+            <div class="plate-foot-title">${{esc(v.style_lock || '手绘暗墨赛璐璐 · 首尾帧动态运镜')}}</div>
             <code>${{esc(v.target_path || 'assets/video_ai/ai_01.mp4')}}</code>
           </div>
         </div>
+      `;
+    mainVisualHtml += `
+      <div class="media-split">
+        <div>${{pairGrid}}</div>
         <div class="prompt-panel">
           <div class="prompt-head">
-            <span class="prompt-label">Flow · Omni 1.2 Flash 动态运镜 I2V 提示词</span>
+            <span class="prompt-label">Flow · Frames-to-Video 首尾帧动态提示词</span>
             <button class="copy-btn" onclick="copyPrompt('${{pid}}', this)">复制提示词</button>
           </div>
           ${{v.static_cam_warning ? `<div class="warn-banner">${{esc(v.static_cam_warning)}}</div>` : ''}}
@@ -1071,6 +1126,7 @@ SCENES.forEach((sc, si) => {{
             f.visual_enactment ? `<b>演</b>${{esc(f.visual_enactment)}}` : '',
             f.camera_intent ? `<b>镜</b>${{esc(f.camera_intent)}}` : '',
             f.transition_bridge ? `<b>桥</b>${{esc(f.transition_bridge)}}` : '',
+            f.ip_interaction ? `<b>IP</b>${{esc(f.ip_interaction)}}` : '',
           ].filter(Boolean).join(' · ');
           return `
           <div class="kf-tile" onclick="openModal(${{si}}, ${{fi}})">
@@ -1098,6 +1154,7 @@ SCENES.forEach((sc, si) => {{
     sc.visual_enactment ? `<span class="narr-item"><b>画面演出</b>${{esc(sc.visual_enactment)}}</span>` : '',
     sc.camera_intent ? `<span class="narr-item"><b>运镜意图</b>${{esc(sc.camera_intent)}}</span>` : '',
     sc.transition_bridge ? `<span class="narr-item"><b>转场桥</b>${{esc(sc.transition_bridge)}}</span>` : '',
+    sc.ip_interaction ? `<span class="narr-item"><b>IP 交互</b>${{esc(sc.ip_interaction)}}</span>` : '',
   ].filter(Boolean);
   const scNarrHtml = scNarrParts.length ? `<div class="narrative-line">${{scNarrParts.join('')}}</div>` : '';
 
@@ -1418,13 +1475,14 @@ function openDrawer(si) {{
   if (sc.script_text) {{
     body += `<div class="drawer-sec"><div class="eyebrow">本幕逐字口播文案</div><div class="drawer-script">${{esc(sc.script_text)}}</div></div>`;
   }}
-  if (sc.visual_enactment || sc.camera_intent || sc.transition_bridge) {{
+  if (sc.visual_enactment || sc.camera_intent || sc.transition_bridge || sc.ip_interaction) {{
     body += `
       <div class="drawer-sec">
         <div class="eyebrow">导演叙事与运镜意图 · NARRATIVE & CAMERA INTENT</div>
         ${{sc.visual_enactment ? `<div class="plan-cell"><span class="plan-k">画面怎么演 / 静音能否看懂 (visual_enactment)</span><span class="plan-v">${{esc(sc.visual_enactment)}}</span></div>` : ''}}
         ${{sc.camera_intent ? `<div class="plan-cell"><span class="plan-k">镜头为何锁停或运动 (camera_intent)</span><span class="plan-v">${{esc(sc.camera_intent)}}</span></div>` : ''}}
-        ${{sc.transition_bridge ? `<div class="plan-cell"><span class="plan-k">暗切 / 几何转场桥 (transition_bridge)</span><span class="plan-v">${{esc(sc.transition_bridge)}}</span></div>` : ''}}
+        ${{sc.transition_bridge ? `<div class="plan-cell"><span class="plan-k">转场桥 (transition_bridge)</span><span class="plan-v">${{esc(sc.transition_bridge)}}</span></div>` : ''}}
+        ${{sc.ip_interaction ? `<div class="plan-cell"><span class="plan-k">IP 道具交互编排 (ip_interaction)</span><span class="plan-v">${{esc(sc.ip_interaction)}}</span></div>` : ''}}
       </div>
     `;
   }}
@@ -1575,13 +1633,14 @@ function openSceneAssetModal(si, ai) {{
   const sm = STATUS_META[a.status] || STATUS_META.to_generate;
   openRawModal(`${{sc.id}} · ${{sm.label}} · ${{a.kind}}`, a.name, a.path || '', a.img, a.note || '');
 }}
-function openRefPlateModal(si) {{
+function openRefPlateModal(si, which) {{
   const sc = SCENES[si], v = sc.video_plan || {{}};
+  const isEnd = which === 'end' && Boolean(v.end_frame_img_uri);
   openRawModal(
-    `${{sc.id}} · AI 首帧垫图 (16:9)`,
-    v.ref_frame_path_display || 'AI First-Frame Conditioning Plate',
+    `${{sc.id}} · AI ${{isEnd ? '尾帧 END · 爆发后 (16:9)' : '首帧 START · 爆发前 (16:9)'}}`,
+    (isEnd ? v.end_frame_path_display : v.ref_frame_path_display) || 'AI Conditioning Plate',
     v.style_lock || '',
-    v.ref_frame_img_uri || '',
+    (isEnd ? v.end_frame_img_uri : v.ref_frame_img_uri) || '',
     v.flow_prompt || ''
   );
 }}
@@ -1591,6 +1650,7 @@ function openModal(si, fi) {{
     f.visual_enactment ? '演出：' + f.visual_enactment : '',
     f.camera_intent ? '运镜：' + f.camera_intent : '',
     f.transition_bridge ? '转场：' + f.transition_bridge : '',
+    f.ip_interaction ? 'IP交互：' + f.ip_interaction : '',
   ].filter(Boolean).join('   ·   ');
   const tech = `${{f.z_layers ? 'Z层级：' + f.z_layers + '   ·   ' : ''}}${{f.props ? '道具：' + f.props + '   ·   ' : ''}}${{f.dof ? '景深：' + f.dof : ''}}   ${{f.ip ? '·   IP：' + f.ip : ''}}`.trim();
   openRawModal(

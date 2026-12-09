@@ -42,6 +42,7 @@ try:
         dramatic_s_surge,
         ease_in_out_cinema,
         ease_in_out_quint,
+        ease_snap_settle,
         eval_pchip,
         fast_in_slow_out,
         fritsch_carlson_tangents,
@@ -54,6 +55,7 @@ try:
         snappy_station_whip,
         weighted_steadicam,
     )
+    from .word_cue import WordCueBinder, load_cue_binder
     if not HAS_BLENDER:
         from .cinema_camera import Vector
 except ImportError:
@@ -67,6 +69,7 @@ except ImportError:
         dramatic_s_surge,
         ease_in_out_cinema,
         ease_in_out_quint,
+        ease_snap_settle,
         eval_pchip,
         fast_in_slow_out,
         fritsch_carlson_tangents,
@@ -79,6 +82,7 @@ except ImportError:
         snappy_station_whip,
         weighted_steadicam,
     )
+    from word_cue import WordCueBinder, load_cue_binder
     if not HAS_BLENDER:
         from cinema_camera import Vector
 

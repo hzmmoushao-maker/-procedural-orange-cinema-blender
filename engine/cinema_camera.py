@@ -257,7 +257,15 @@ def comma_push(u: float) -> float:
     return cubic_bezier_ease(u, 0.16, 0.88, 0.24, 1.0)
 
 
+def ease_snap_settle(u: float) -> float:
+    """v8.1.0 High-tension Snap-Transit & Lock curve (0.24, 0.0, 0.14, 1.0).
+    Strictly monotonic [0, 1] with ZERO overshoot/rebound and ZERO frame-1 pop:
+    smooth whip launch peaking near u=0.28 (~2.3x peak/mean velocity), then crisp exponential settle."""
+    return cubic_bezier_ease(u, 0.24, 0.0, 0.14, 1.0)
+
+
 SPEED_CURVES = {
+    "snap_settle": ease_snap_settle,
     "ease_in_out_quint": ease_in_out_quint,
     "snappy_station_whip": snappy_station_whip,
     "comma_push": comma_push,
@@ -267,12 +275,13 @@ SPEED_CURVES = {
     "dramatic_s_surge": dramatic_s_surge,
     "weighted_steadicam": weighted_steadicam,
     "overshoot_settle": overshoot_settle,
+    "linear": clamp01,
 }
 
 
 def sanitize_camera_curve(name: str) -> str:
-    """Redirect prop bounce curves (`overshoot_settle`) to `ease_in_out_quint` on camera rigs."""
-    n = str(name or "ease_in_out_cinema").strip()
+    """Redirect prop bounce curves (`overshoot_settle`, `anticipation_burst`) to `ease_in_out_quint` on camera rigs."""
+    n = str(name or "snap_settle").strip()
     if n in ("overshoot_settle", "anticipation_burst"):
         return "ease_in_out_quint"
     return n
@@ -1291,11 +1300,16 @@ class CinemaDirectorRig:
         fps: int = 30,
         default_lens: float = 44.0,
         default_fstop: float = 2.0,
+        default_curve: str = "snap_settle",
     ):
         """Build a 6-channel (pos, tgt, lens, focus_dist, fstop, roll) Fritsch-Carlson PCHIP
-        continuous camera flight across arbitrary waypoints with mathematically zero overshoot."""
+        continuous camera flight across arbitrary waypoints with mathematically zero overshoot.
+        v8.1.0: Non-hold travel legs default to `snap_settle` time-warping (front-loaded crisp
+        acceleration + smooth zero-rebound lock) so 3D camera moves feel sharp rather than sluggish."""
         if not waypoints:
             raise ValueError("add_continuous_flight requires at least one waypoint")
+
+        def_curve_norm = "pchip" if str(default_curve or "").lower() == "pchip" else sanitize_camera_curve(default_curve)
 
         knots: List[dict] = []
         for idx, wp in enumerate(waypoints):
@@ -1308,6 +1322,9 @@ class CinemaDirectorRig:
             lens = float(wp.get("lens", default_lens))
             fstop = float(wp.get("fstop", default_fstop))
             roll = float(wp.get("roll", 0.0))
+            wp_curve_raw = wp.get("curve", def_curve_norm)
+            wp_curve = "pchip" if str(wp_curve_raw or "").lower() == "pchip" else sanitize_camera_curve(str(wp_curve_raw))
+            allow_slow = bool(wp.get("allow_slow_reveal", False))
 
             if "subject" in wp and wp["subject"] is not None:
                 names = self._resolve_subject_names(wp["subject"])
@@ -1361,6 +1378,9 @@ class CinemaDirectorRig:
                 "focus_dist": focus_dist,
                 "fstop": fstop,
                 "roll": roll,
+                "curve": wp_curve,
+                "allow_slow_reveal": allow_slow,
+                "is_hold_end": False,
             }
 
             if knots and abs(t_wp - knots[-1]["t"]) <= 1e-6:
@@ -1374,6 +1394,8 @@ class CinemaDirectorRig:
                 hold_st["pos"] = pos.copy()
                 hold_st["tgt"] = tgt.copy()
                 hold_st["t"] = float(hold_until)
+                hold_st["curve"] = "pchip"
+                hold_st["is_hold_end"] = True
                 knots.append(hold_st)
 
         if len(knots) == 1:
@@ -1381,6 +1403,8 @@ class CinemaDirectorRig:
             end_st["pos"] = knots[0]["pos"].copy()
             end_st["tgt"] = knots[0]["tgt"].copy()
             end_st["t"] = knots[0]["t"] + 0.04
+            end_st["curve"] = "pchip"
+            end_st["is_hold_end"] = True
             knots.append(end_st)
 
         ts = [k["t"] for k in knots]
@@ -1399,8 +1423,36 @@ class CinemaDirectorRig:
         tangents = {k: fritsch_carlson_tangents(ts, ys) for k, ys in channels.items()}
         t_start, t_end = ts[0], ts[-1]
 
+        def _warp_time_monotone(t_q: float) -> float:
+            if t_q <= ts[0]:
+                return ts[0]
+            if t_q >= ts[-1]:
+                return ts[-1]
+            # Locate active interval [ts[i], ts[i+1]]
+            lo, hi = 0, len(ts) - 1
+            while hi - lo > 1:
+                mid = (lo + hi) // 2
+                if ts[mid] <= t_q:
+                    lo = mid
+                else:
+                    hi = mid
+            ta, tb = ts[lo], ts[lo + 1]
+            dt = tb - ta
+            if dt <= 1e-6:
+                return t_q
+            kb = knots[lo + 1]
+            if kb.get("is_hold_end"):
+                return t_q
+            c_name = str(kb.get("curve", "pchip"))
+            if c_name == "pchip":
+                return t_q
+            u_leg = clamp01((t_q - ta) / dt)
+            e_leg = eval_curve(c_name, u_leg)
+            return ta + e_leg * dt
+
         def _eval(u: float) -> dict:
-            t_q = lerp(t_start, t_end, clamp01(u))
+            t_raw = lerp(t_start, t_end, clamp01(u))
+            t_q = _warp_time_monotone(t_raw)
             pos_v = Vector((
                 eval_pchip(ts, channels["px"], tangents["px"], t_q),
                 eval_pchip(ts, channels["py"], tangents["py"], t_q),
@@ -1424,6 +1476,59 @@ class CinemaDirectorRig:
             "continuous_flight", t_start, t_end, "pchip_monotone", _eval,
             pchip_knots=knots,
         )
+
+    def add_snap_reframe(
+        self,
+        t0: float,
+        t1: float,
+        *,
+        subject=None,
+        pos=None,
+        tgt=None,
+        shot_size: str = "MEDIUM_CLOSE",
+        az_deg: float = 0.0,
+        el_deg: float = 10.0,
+        lens: float = 42.0,
+        fstop: float = 2.2,
+        roll: float = 0.0,
+        hold_until: Optional[float] = None,
+        curve: str = "snap_settle",
+        fps: int = 30,
+        subtitle_safe_v: float = 0.18,
+    ):
+        """v8.1.0 Crisp Snap-Transit & Lock primitive (recommended 0.40s-0.85s move + rock-steady hold).
+        Starts cleanly from previous rig pose and snaps directly to `subject` or `(pos, tgt)` with
+        zero overshoot, zero drift, and crisp `snap_settle` acceleration."""
+        if self._last_state is None:
+            raise RuntimeError("add_snap_reframe requires an existing starting pose (call after an initial shot/waypoint)")
+        wp0 = {
+            "t": float(t0),
+            "pos": self._last_state["pos"].copy(),
+            "tgt": self._last_state["tgt"].copy(),
+            "lens": float(self._last_state["lens"]),
+            "fstop": float(self._last_state["fstop"]),
+            "roll": float(self._last_state["roll"]),
+        }
+        wp1 = {
+            "t": float(t1),
+            "lens": float(lens),
+            "fstop": float(fstop),
+            "roll": float(roll),
+            "curve": sanitize_camera_curve(curve),
+            "subtitle_safe_v": float(subtitle_safe_v),
+        }
+        if subject is not None:
+            wp1["subject"] = subject
+            wp1["shot_size"] = shot_size
+            wp1["az_deg"] = float(az_deg)
+            wp1["el_deg"] = float(el_deg)
+        if pos is not None:
+            wp1["pos"] = pos
+        if tgt is not None:
+            wp1["tgt"] = tgt
+        if hold_until is not None and float(hold_until) > float(t1) + 1e-4:
+            wp1["hold_until"] = float(hold_until)
+        return self.add_continuous_flight([wp0, wp1], fps=fps, default_lens=lens, default_fstop=fstop, default_curve=curve)
 
     # ------------------------------------------------------------------
     # EEVEE-NEXT HIDDEN-CUT BRIDGES (5 Seamless Cross-World Cover Transitions)
@@ -1628,17 +1733,27 @@ class CinemaDirectorRig:
     def add_hidden_cut_bridge(
         self,
         t_cut: float,
-        kind: str = "mist_card",
+        kind: str = "occluder_wipe",
         dur: float = 0.35,
         color_hex: str = "#08090C",
         reset_continuity: bool = True,
         fps: int = 30,
+        scope: str = "cross_world",
     ):
-        """Insert a 100%-screen EEVEE-Next cover transition at `t_cut` and optionally reset rig continuity."""
+        """Insert a 100%-screen EEVEE-Next cover transition at `t_cut` and optionally reset rig continuity.
+        v8.1.0: `scope='cross_world'` ONLY (for jumping between genuinely different worlds/eras).
+        NEVER use `mist_card` or blackout cuts to jump between adjacent beats inside the SAME 3D set;
+        connect beats in the same world with continuous spatial camera flight instead!"""
         valid_kinds = ("mist_card", "occluder_wipe", "tilt_black", "push_into_plane", "flash_white")
         k_norm = str(kind).strip().lower()
         if k_norm not in valid_kinds:
             raise ValueError(f"Unknown hidden-cut bridge kind '{kind}'. Supported: {valid_kinds}")
+        scope_norm = str(scope or "cross_world").strip().lower()
+        if scope_norm == "same_world":
+            print(
+                f"[CINEMA_WARNING] add_hidden_cut_bridge({t_cut:.2f}s, kind={k_norm!r}, scope='same_world'): "
+                f"Same-world blackout/cover cuts break one-take continuity — use continuous spatial flight instead!"
+            )
 
         t_c = float(t_cut)
         d = max(0.06, float(dur))
@@ -1661,6 +1776,7 @@ class CinemaDirectorRig:
             "kind": k_norm,
             "dur": round(d, 4),
             "color_hex": str(color_hex),
+            "scope": scope_norm,
         })
         if reset_continuity:
             self._last_state = None
@@ -2156,6 +2272,65 @@ class CinemaDirectorRig:
                                     })
                                     break
 
+        # (d) Sluggish elevator creep check on continuous_flight travel legs (v8.1.0)
+        # Blocks 2-6s flat-velocity crawling (< 0.75 m/s, peak/mean < 1.6x) unless explicitly
+        # tagged `allow_slow_reveal=True` or tracking a moving object via `follow_object`.
+        for idx, s in enumerate(self.shots):
+            if s["kind"] != "continuous_flight" or not s.get("pchip_knots"):
+                continue
+            knots = s["pchip_knots"]
+            shot_samples = [sm for sm in samples if sm["shot_idx"] == idx]
+            for k in range(len(knots) - 1):
+                ka, kb = knots[k], knots[k + 1]
+                if kb.get("is_hold_end") or kb.get("allow_slow_reveal"):
+                    continue
+                ta, tb = float(ka["t"]), float(kb["t"])
+                dur_leg = tb - ta
+                dist_m = (kb["pos"] - ka["pos"]).length
+                if dur_leg <= 1.8 or dist_m <= 0.08:
+                    continue
+                mean_v = dist_m / dur_leg
+                if mean_v >= 0.75:
+                    continue
+                seg = [sm for sm in shot_samples if (ta - 1e-6) <= sm["t"] <= (tb + 1e-6)]
+                if len(seg) < 4:
+                    continue
+                step_vs = [
+                    (seg[j]["raw_pos"] - seg[j - 1]["raw_pos"]).length * float(fps)
+                    for j in range(1, len(seg))
+                ]
+                peak_v = max(step_vs) if step_vs else mean_v
+                ratio = peak_v / max(1e-4, mean_v)
+                if ratio < 1.60 or peak_v < 1.15:
+                    issues.append({
+                        "type": "sluggish_creep",
+                        "frame": seg[0]["f"],
+                        "t": round(ta, 3),
+                        "shot_index": idx,
+                        "dur_s": round(dur_leg, 3),
+                        "dist_m": round(dist_m, 3),
+                        "mean_v_mps": round(mean_v, 3),
+                        "peak_v_mps": round(peak_v, 3),
+                        "peak_mean_ratio": round(ratio, 2),
+                        "reason": (
+                            f"sluggish elevator creep ({dist_m:.2f}m over {dur_leg:.2f}s = {mean_v:.2f}m/s, "
+                            f"peak={peak_v:.2f}m/s, peak/mean={ratio:.2f}x); replace with 0.45-0.85s snap_settle transit + locked hold "
+                            f"(or pass allow_slow_reveal=True for deliberate wide epic pullbacks)"
+                        ),
+                    })
+
+        # (e) Same-world blackout cut check (v8.1.0)
+        for ev in self.cut_events:
+            if str(ev.get("scope", "cross_world")).lower() == "same_world":
+                issues.append({
+                    "type": "same_world_blackout_cut",
+                    "frame": int(ev.get("frame", 1)),
+                    "t": round(float(ev.get("t", 0.0)), 3),
+                    "shot_index": -1,
+                    "kind": ev.get("kind"),
+                    "reason": f"same-world hidden cut ({ev.get('kind')}) breaks continuous spatial camera — connect stations via continuous flight",
+                })
+
         self.motion_issues = issues
         if report_path is not None:
             rp = Path(report_path)
@@ -2169,7 +2344,7 @@ class CinemaDirectorRig:
                 encoding="utf-8",
             )
         if not issues:
-            print(f"[MOTION_PASS] 0 teleports/overshoots/unmotivated-rolls across {total_frames} frames.")
+            print(f"[MOTION_PASS] 0 teleports/overshoots/unmotivated-rolls/sluggish-creeps across {total_frames} frames.")
         else:
             for iss in issues[:6]:
                 print(f"[MOTION_BLOCKED] f={iss['frame']} (t={iss['t']:.2f}s) [{iss['type']}]: {iss['reason']}")

@@ -1099,12 +1099,16 @@ def draw_video_hero_statement(
     align: str = "center",
     scrim_alpha: int = 172,
     max_width: int = 1480,
+    card_box: bool = False,
 ) -> Optional[Tuple[int, int, int, int]]:
     """Mode A high-tension video typography overlay (`align`: 'center' | 'left_third' | 'right_third').
+    v8.1.0: Defaults to `card_box=False` (100% FRAMELESS monumental typography over `cinema_scrim`
+    darkened video — NEVER draws a redundant dark-grey rectangle card on top of an already-darkened
+    scrim!). Set `card_box=True` ONLY when explicitly overlaying bright un-scrimmed raw video.
     Auto-fits 108-148px HouZunSongTi headline inside `max_width` (1480px default), optional 156px
-    DIN Condensed Bold metric_val + HouZun metric_unit + PT Mono kicker, smooth dark scrim,
-    exact ink-bbox stacking (zero vertical overlap), WCAG-high-contrast accent badge for low-luma
-    accents (e.g. Klein Blue #0038FF on dark scrim), animated accent sweep bar, and upward reveal."""
+    DIN Condensed Bold metric_val + HouZun metric_unit + PT Mono kicker, exact ink-bbox stacking,
+    WCAG-high-contrast accent badge for low-luma accents (e.g. Klein Blue #0038FF), animated accent
+    sweep bar, and upward masked reveal."""
     if not headline or not (t0 <= t <= t1):
         return None
     u = clamp01((t - t0 + 0.04) / 0.34)
@@ -1181,8 +1185,8 @@ def draw_video_hero_statement(
             metric_row_w = badge_w
             metric_row_h = badge_h
 
-    pad_x = 58
-    pad_y = 44
+    pad_x = 58 if card_box else 32
+    pad_y = 44 if card_box else 28
     gap_kicker = 28 if kicker_str else 0
     gap_metric = 28 if has_metric else 0
     bar_gap = 28
@@ -1212,13 +1216,14 @@ def draw_video_hero_statement(
 
     plate = Image.new("RGBA", (block_w, block_h), (0, 0, 0, 0))
     pd = ImageDraw.Draw(plate)
-    pd.rounded_rectangle(
-        [0, 0, block_w - 1, block_h - 1],
-        radius=14,
-        fill=(8, 9, 12, int(max(0, min(255, scrim_alpha)))),
-        outline=(255, 255, 255, 34),
-        width=1,
-    )
+    if card_box:
+        pd.rounded_rectangle(
+            [0, 0, block_w - 1, block_h - 1],
+            radius=14,
+            fill=(8, 9, 12, int(max(0, min(255, scrim_alpha)))),
+            outline=(255, 255, 255, 34),
+            width=1,
+        )
 
     def _row_x(rw: int) -> int:
         if align_norm == "left_third":
@@ -1232,7 +1237,8 @@ def draw_video_hero_statement(
         kx = _row_x(kicker_w)
         ky_mid = cur_y + kicker_h // 2
         pd.rectangle([kx, ky_mid - 5, kx + 10, ky_mid + 5], fill=(*acc_rgb, 255))
-        pd.text((kx + 24 - kb[0], cur_y - kb[1]), kicker_str, fill=(216, 220, 228, 245), font=f_kicker)
+        pd.text((kx + 24 - kb[0] + 2, cur_y - kb[1] + 2), kicker_str, fill=(0, 0, 0, 210), font=f_kicker)
+        pd.text((kx + 24 - kb[0], cur_y - kb[1]), kicker_str, fill=(224, 228, 236, 250), font=f_kicker)
         cur_y += kicker_h + gap_kicker
 
     if has_metric:
@@ -1251,25 +1257,25 @@ def draw_video_hero_statement(
         else:
             vx = mx - mvb[0]
             vy = m_top - mvb[1]
-            pd.text((vx + 3, vy + 3), val_str, fill=(0, 0, 0, 190), font=f_mval)
+            pd.text((vx + 4, vy + 4), val_str, fill=(0, 0, 0, 220), font=f_mval)
             pd.text((vx, vy), val_str, fill=(*acc_rgb, 255), font=f_mval)
         if unit_str:
             ux = mx + badge_w + 22 - mub[0]
             u_top = m_top + badge_h - badge_py - mu_h - (0 if low_luma_accent else 4)
             uy = u_top - mub[1]
-            pd.text((ux + 2, uy + 2), unit_str, fill=(0, 0, 0, 165), font=f_munit)
-            pd.text((ux, uy), unit_str, fill=(242, 244, 248, 255), font=f_munit)
+            pd.text((ux + 3, uy + 3), unit_str, fill=(0, 0, 0, 210), font=f_munit)
+            pd.text((ux, uy), unit_str, fill=(246, 248, 252, 255), font=f_munit)
         cur_y += metric_row_h + gap_metric
 
     # Masked upward slide reveal for headline using exact ink-bbox origin
-    pad_m = 12
+    pad_m = 14
     mask_h = head_h + pad_m * 2
     hl_layer = Image.new("RGBA", (block_w, mask_h), (0, 0, 0, 0))
     hld = ImageDraw.Draw(hl_layer)
     hx = _row_x(head_w) - hb[0]
     hy = pad_m - hb[1]
     dy = int(round(lerp(float(mask_h), 0.0, e)))
-    hld.text((hx + 3, hy + dy + 3), headline, fill=(0, 0, 0, 210), font=head_font)
+    hld.text((hx + 4, hy + dy + 5), headline, fill=(0, 0, 0, 235), font=head_font)
     hld.text((hx, hy + dy), headline, fill=(255, 255, 255, 255), font=head_font)
     plate.alpha_composite(hl_layer, (0, cur_y - pad_m))
     cur_y += head_h + bar_gap
@@ -1277,7 +1283,7 @@ def draw_video_hero_statement(
     # Animated accent sweep bar
     bar_full_w = min(content_w, block_w - pad_x * 2)
     bar_x0 = _row_x(bar_full_w)
-    pd.rounded_rectangle([bar_x0, cur_y, bar_x0 + bar_full_w, cur_y + bar_h], radius=3, fill=(255, 255, 255, 34))
+    pd.rounded_rectangle([bar_x0, cur_y, bar_x0 + bar_full_w, cur_y + bar_h], radius=3, fill=(255, 255, 255, 42))
     bar_cur_w = int(round(bar_full_w * bar_e))
     if bar_cur_w > 2:
         if align_norm == "right_third":
@@ -1473,12 +1479,21 @@ def draw_pinned_3d_labels(
     accent="orange",
     surface: str = "noir",
     ip_rect=None,
+    cue_binder=None,
+    seg_t0: float = 0.0,
 ) -> List[dict]:
     """3D-Pin Callout Receiver: projects Blender normalized `(u, v)` pins (v=0 bottom, v=1 top)
     from `camera_manifest.json` onto crisp 1080p PIL callouts with zero motion blur, auto-flipping
-    callout arms away from screen edges, `SAFE_16X9['subtitle_zone']`, and `ip_rect`."""
+    callout arms away from screen edges, `SAFE_16X9['subtitle_zone']`, and `ip_rect`.
+    v8.1.0: If `cue_binder` (`WordCueBinder`) is supplied, any spec declaring `anchor_word`
+    automatically resolves exact segment-local `t0` (and optional `end_word` -> `t1`)!"""
     if not label_specs:
         return []
+    if cue_binder is not None and any(isinstance(s, dict) and s.get("anchor_word") and not s.get("_bound_v81") for s in label_specs):
+        bound = cue_binder.bind_specs(label_specs, seg_t0=float(seg_t0), modality="3d_pin", strict=False)
+        for idx, b in enumerate(bound):
+            b["_bound_v81"] = True
+            label_specs[idx] = b
     manifest = _load_manifest_cached(manifest_or_path)
     pins = manifest.get("pins") or {}
     if not pins:

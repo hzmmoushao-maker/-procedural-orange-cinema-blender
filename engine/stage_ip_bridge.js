@@ -173,10 +173,71 @@
       customPoses: customPoses,
       camera: opts.camera || null,
       layer: spatialLayer,
+      telemetry: {
+        samples: 0,
+        visibleSamples: 0,
+        minX: Infinity, maxX: -Infinity,
+        minY: Infinity, maxY: -Infinity,
+        posesSeen: {},
+        interactionsUsed: {},
+        exitCount: 0,
+      },
     };
     root.__STAGE_IPS__ = root.__STAGE_IPS__ || [];
     root.__STAGE_IPS__.push(ctrl);
     return ctrl;
+  }
+
+  function _recordIPTelemetry(ctrl, state, interactionTag) {
+    if (!ctrl || !ctrl.telemetry) return;
+    var tel = ctrl.telemetry;
+    tel.samples++;
+    var op = state.opacity != null ? Number(state.opacity) : (ctrl.layer ? Number(ctrl.layer.opacity != null ? ctrl.layer.opacity : 1) : 1);
+    var vis = state.visible !== false && op > 0.08;
+    if (vis) {
+      tel.visibleSamples++;
+      var cx = state.x != null ? Number(state.x) : (ctrl.layer ? Number(ctrl.layer.x) : 0);
+      var cy = state.y != null ? Number(state.y) : (ctrl.layer ? Number(ctrl.layer.y) : 0);
+      if (isFinite(cx)) {
+        if (cx < tel.minX) tel.minX = cx;
+        if (cx > tel.maxX) tel.maxX = cx;
+      }
+      if (isFinite(cy)) {
+        if (cy < tel.minY) tel.minY = cy;
+        if (cy > tel.maxY) tel.maxY = cy;
+      }
+      if (ctrl.curPose) tel.posesSeen[ctrl.curPose] = true;
+    }
+    if (interactionTag) {
+      tel.interactionsUsed[interactionTag] = true;
+      if (interactionTag === 'exitClean') tel.exitCount++;
+    }
+  }
+
+  function getIPTelemetry(ctrl) {
+    var list = ctrl ? [ctrl] : (root.__STAGE_IPS__ || []);
+    var maxTravelX = 0, maxTravelY = 0, poseSet = {}, interSet = {}, visSamples = 0, totalSamples = 0;
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i] && list[i].telemetry;
+      if (!t) continue;
+      totalSamples += t.samples;
+      visSamples += t.visibleSamples;
+      if (isFinite(t.maxX - t.minX)) maxTravelX = Math.max(maxTravelX, t.maxX - t.minX);
+      if (isFinite(t.maxY - t.minY)) maxTravelY = Math.max(maxTravelY, t.maxY - t.minY);
+      Object.keys(t.posesSeen).forEach(function (k) { poseSet[k] = true; });
+      Object.keys(t.interactionsUsed).forEach(function (k) { interSet[k] = true; });
+    }
+    return {
+      ipCount: list.length,
+      totalSamples: totalSamples,
+      visibleSamples: visSamples,
+      maxTravelX: Number(maxTravelX.toFixed(1)),
+      maxTravelY: Number(maxTravelY.toFixed(1)),
+      maxTravelPx: Number(Math.hypot(maxTravelX, maxTravelY).toFixed(1)),
+      uniquePoses: Object.keys(poseSet),
+      interactionsUsed: Object.keys(interSet),
+      interactionCount: Object.keys(interSet).length,
+    };
   }
 
   function setIPState(ctrl, t, state) {
@@ -217,6 +278,8 @@
         'translate3d(' + x.toFixed(1) + 'px, ' + (y + breath).toFixed(1) + 'px, 0) ' +
         'scale(' + sc.toFixed(4) + ') rotate(' + rot.toFixed(2) + 'deg)';
     }
+
+    _recordIPTelemetry(ctrl, state, state._interaction || null);
 
     // Live 4-state audio lip-sync mouth update (works identically on default + custom auto-calibrated poses!)
     var anc = ctrl.anchors[pose];
@@ -339,6 +402,141 @@
     }
   }
 
+  // -------------------------------------------------------------------------
+  // v8.1.0 Interactive IP Choreography Primitives (Anti-Static-Corner-Mannequin!)
+  // -------------------------------------------------------------------------
+  function peekFromEdge(ctrl, t, t0, t1, opts) {
+    opts = opts || {};
+    var edge = opts.edge || 'right';
+    var durIn = Math.max(0.18, Number(opts.durIn || 0.36));
+    var durOut = Math.max(0.18, Number(opts.durOut || 0.32));
+    var uIn = clamp01((t - t0) / durIn);
+    var uOut = t1 != null ? clamp01((t1 - t) / durOut) : 1.0;
+    var e = easeOutBack(uIn, 1.15) * easeOutExpo(uOut);
+    var baseX = opts.baseX != null ? Number(opts.baseX) : (edge === 'left' ? 240 : 1640);
+    var baseY = opts.baseY != null ? Number(opts.baseY) : 1055;
+    var offsetPx = opts.offsetPx != null ? Number(opts.offsetPx) : 340;
+    var x = baseX, y = baseY, rot = 0;
+    if (edge === 'right') {
+      x = lerp(baseX + offsetPx, baseX, e);
+      rot = lerp(12, -4, e);
+    } else if (edge === 'left') {
+      x = lerp(baseX - offsetPx, baseX, e);
+      rot = lerp(-12, 4, e);
+    } else {
+      y = lerp(baseY + offsetPx, baseY, e);
+    }
+    var visible = (t >= t0 - 0.02) && (t1 == null || t <= t1 + 0.02) && e > 0.02;
+    setIPState(ctrl, t, Object.assign({}, opts.ipState || {}, {
+      pose: opts.pose || 'pose_window_peek',
+      x: x, y: y, rot: rot,
+      z: opts.z != null ? opts.z : (ctrl.layer ? ctrl.layer.z : 0),
+      scale: opts.scale != null ? opts.scale : 0.78,
+      flip: opts.flip != null ? opts.flip : (edge === 'left'),
+      opacity: clamp01(e * 2.5),
+      visible: visible,
+      globalT: opts.globalT != null ? opts.globalT : t,
+      _interaction: 'peekFromEdge',
+    }));
+  }
+
+  function pushCardIn(ctrl, cardEl, t, t0, dur, opts) {
+    opts = opts || {};
+    var u = clamp01((t - t0) / Math.max(0.18, Number(dur || 0.48)));
+    var e = easeOutExpo(u);
+    var fromSide = opts.fromSide || 'right';
+    var sign = fromSide === 'left' ? -1 : 1;
+    var travel = opts.travelPx != null ? Number(opts.travelPx) : 520;
+    var restX = opts.restX != null ? Number(opts.restX) : (fromSide === 'left' ? 320 : 1560);
+    var restY = opts.restY != null ? Number(opts.restY) : 1055;
+    var ipX = lerp(restX + sign * travel, restX, e);
+    var lean = Math.sin(u * Math.PI) * (-sign * 8.5);
+    setIPState(ctrl, t, Object.assign({}, opts.ipState || {}, {
+      pose: opts.pose || 'pose_point',
+      x: ipX, y: restY, rot: lean,
+      z: opts.z != null ? opts.z : (ctrl.layer ? ctrl.layer.z : 0),
+      scale: opts.scale != null ? opts.scale : 0.78,
+      flip: opts.flip != null ? opts.flip : (fromSide === 'left'),
+      opacity: clamp01(u * 4.0),
+      visible: t >= t0 - 0.02,
+      globalT: opts.globalT != null ? opts.globalT : t,
+      _interaction: 'pushCardIn',
+    }));
+    if (cardEl) {
+      var cardDx = lerp(sign * travel, 0, e);
+      var cardTilt = Math.sin(u * Math.PI) * (-sign * 2.6);
+      cardEl.style.opacity = clamp01(u * 3.5).toFixed(3);
+      cardEl.style.transform = 'translate3d(' + cardDx.toFixed(1) + 'px, 0, 0) rotate(' + cardTilt.toFixed(2) + 'deg)';
+    }
+  }
+
+  function slideToTarget(ctrl, t, t0, t1, fromPos, toPos, opts) {
+    opts = opts || {};
+    fromPos = fromPos || { x: 1620, y: 1055, z: 0 };
+    toPos = toPos || { x: 1280, y: 1055, z: 0 };
+    var u = clamp01((t - t0) / Math.max(0.15, Number(t1 - t0)));
+    var e = easeOutExpo(u);
+    var x = lerp(fromPos.x, toPos.x, e);
+    var y = lerp(fromPos.y, toPos.y, e);
+    var z = lerp(fromPos.z != null ? fromPos.z : 0, toPos.z != null ? toPos.z : 0, e);
+    var hopY = -Math.sin(u * Math.PI) * (opts.hopPx != null ? Number(opts.hopPx) : 24);
+    var lean = Math.sin(u * Math.PI) * (toPos.x < fromPos.x ? -5.0 : 5.0);
+    setIPState(ctrl, t, Object.assign({}, opts.ipState || {}, {
+      pose: opts.pose || 'point_up_eureka',
+      x: x, y: y + hopY, z: z, rot: lean,
+      scale: opts.scale != null ? opts.scale : 0.78,
+      flip: opts.flip != null ? opts.flip : false,
+      opacity: opts.opacity != null ? opts.opacity : 1.0,
+      visible: true,
+      globalT: opts.globalT != null ? opts.globalT : t,
+      _interaction: 'slideToTarget',
+    }));
+  }
+
+  function recoilOnImpact(ctrl, t, tImpact, opts) {
+    opts = opts || {};
+    var dur = Math.max(0.25, Number(opts.dur || 0.55));
+    var u = clamp01((t - tImpact) / dur);
+    var k = t >= tImpact ? dampedRecoil(u, opts.decay || 5.2) : 0;
+    var dir = opts.dirX != null ? Number(opts.dirX) : 1;
+    var dist = opts.distPx != null ? Number(opts.distPx) : 64;
+    var baseX = opts.baseX != null ? Number(opts.baseX) : (ctrl.layer ? ctrl.layer.x : 1620);
+    var baseY = opts.baseY != null ? Number(opts.baseY) : (ctrl.layer ? ctrl.layer.y : 1055);
+    setIPState(ctrl, t, Object.assign({}, opts.ipState || {}, {
+      pose: (t >= tImpact && u < 0.85) ? (opts.shockPose || 'shocked_cheeks') : (opts.restPose || 'jaw_drop_awe'),
+      x: baseX + dir * dist * k,
+      y: baseY - Math.abs(k) * 18,
+      rot: dir * 9.5 * k,
+      scale: (opts.scale != null ? opts.scale : 0.78) * (1.0 - 0.07 * k),
+      opacity: opts.opacity != null ? opts.opacity : 1.0,
+      visible: true,
+      globalT: opts.globalT != null ? opts.globalT : t,
+      _interaction: 'recoilOnImpact',
+    }));
+  }
+
+  function exitClean(ctrl, t, t0, opts) {
+    opts = opts || {};
+    var dur = Math.max(0.18, Number(opts.dur || 0.34));
+    var u = clamp01((t - t0) / dur);
+    var e = easeOutExpo(u);
+    var edge = opts.edge || 'right';
+    var baseX = opts.baseX != null ? Number(opts.baseX) : (ctrl.layer ? ctrl.layer.x : 1620);
+    var baseY = opts.baseY != null ? Number(opts.baseY) : (ctrl.layer ? ctrl.layer.y : 1055);
+    var dist = opts.distPx != null ? Number(opts.distPx) : 420;
+    var x = edge === 'right' ? lerp(baseX, baseX + dist, e) : (edge === 'left' ? lerp(baseX, baseX - dist, e) : baseX);
+    var y = edge === 'bottom' ? lerp(baseY, baseY + dist, e) : baseY;
+    var op = clamp01(1.0 - u * 1.35);
+    setIPState(ctrl, t, Object.assign({}, opts.ipState || {}, {
+      pose: opts.pose || ctrl.curPose || 'front',
+      x: x, y: y,
+      opacity: op,
+      visible: op > 0.02,
+      globalT: opts.globalT != null ? opts.globalT : t,
+      _interaction: 'exitClean',
+    }));
+  }
+
   root.StageIPBridge = {
     DEFAULT_ANCHORS: DEFAULT_ANCHORS,
     MOUTH_STATES: MOUTH_STATES,
@@ -347,6 +545,12 @@
     dampedRecoil: dampedRecoil,
     mountStageIP: mountStageIP,
     setIPState: setIPState,
+    getIPTelemetry: getIPTelemetry,
+    peekFromEdge: peekFromEdge,
+    pushCardIn: pushCardIn,
+    slideToTarget: slideToTarget,
+    recoilOnImpact: recoilOnImpact,
+    exitClean: exitClean,
     ipPushElement: ipPushElement,
     ipPullCurtain: ipPullCurtain,
     ipDealPair: ipDealPair,

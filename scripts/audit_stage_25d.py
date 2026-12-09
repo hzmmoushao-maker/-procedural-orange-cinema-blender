@@ -32,7 +32,9 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import math
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -43,6 +45,43 @@ import numpy as np
 from playwright.sync_api import sync_playwright
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
+
+_HARDCODED_CUE_RE = re.compile(
+    r"""(?:var|let|const)\s+(CUE_[A-Za-z0-9_]+)\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*;""",
+    re.MULTILINE,
+)
+
+_LAYER_STATE_SAMPLE_JS = """(t) => {
+  window.renderAt(t);
+  const cam = window.__CINEMA_CAM__;
+  if (!cam || !Array.isArray(cam.layers)) return [];
+  const bgPat = /(bleed|aura|reticle|grid|bg|rain|code|backdrop|decor|vignette)/i;
+  const out = [];
+  for (let i = 0; i < cam.layers.length; i++) {
+    const l = cam.layers[i];
+    if (!l || !l.el || l.isIP || l.role === 'occluder') continue;
+    const idCls = String(l.el.id || '') + ' ' + String(l.el.className || '');
+    if (bgPat.test(idCls)) continue;
+    if (Number(l.z || 0) <= -200 && l.depthDim === false) continue;
+    const cs = getComputedStyle(l.el);
+    const elOp = parseFloat(cs.opacity || '1');
+    const lOp = l.opacity != null ? Number(l.opacity) : 1.0;
+    const vis = l.visible !== false && cs.display !== 'none' && cs.visibility !== 'hidden';
+    const effOp = vis ? Math.min(elOp, lOp) : 0.0;
+    const r = l.el.getBoundingClientRect();
+    out.push({
+      idx: i,
+      id: l.el.id || ('layer_' + i),
+      x: Number(l.x || 0),
+      y: Number(l.y || 0),
+      z: Number(l.z || 0),
+      op: Number(effOp.toFixed(3)),
+      w: Math.round(r.width || l.el.offsetWidth || 0),
+      h: Math.round(r.height || l.el.offsetHeight || 0),
+    });
+  }
+  return out;
+}"""
 
 
 def _find_chrome_executable() -> Optional[str]:
@@ -551,8 +590,29 @@ def audit_stage(
             }"""
         )
 
-        # Sample typography & framing hygiene across timeline BEFORE hiding IP/subtitles (selectors already exclude them)
-        hygiene_samples = [page.evaluate(_FONT_HYGIENE_SAMPLE_JS, [t, i]) for i, t in enumerate(sample_ts)]
+        # Sample typography & framing hygiene AND layer spatial/opacity timelines BEFORE hiding IP/subtitles
+        hygiene_samples = []
+        layer_timeline: List[tuple] = []
+        for i, t in enumerate(sample_ts):
+            hygiene_samples.append(page.evaluate(_FONT_HYGIENE_SAMPLE_JS, [t, i]))
+            layer_timeline.append((t, page.evaluate(_LAYER_STATE_SAMPLE_JS, t)))
+
+        # Read occlusion wipes and IP telemetry while IP is still visible!
+        occ_wipe_spans = page.evaluate(
+            """() => {
+              const cam = window.__CINEMA_CAM__;
+              if (!cam || !Array.isArray(cam.occlusionWipes)) return [];
+              return cam.occlusionWipes.map(w => ({ t0: Number(w.t0 || 0), t1: Number(w.t1 || 0) }));
+            }"""
+        )
+        ip_tel = page.evaluate(
+            """() => {
+              if (window.StageIPBridge && typeof window.StageIPBridge.getIPTelemetry === 'function') {
+                return window.StageIPBridge.getIPTelemetry();
+              }
+              return null;
+            }"""
+        )
 
         # ------------------------------------------------------------------
         # CHECK 3: IP-FREE & SUBTITLE-FREE Pure-Stage Dead Screen Detection
@@ -686,6 +746,117 @@ def audit_stage(
             i += 2
 
     # ----------------------------------------------------------------------
+    # v8.1.0 CHECK A: Hardcoded CUE_* = <number> bypass scan in stage HTML
+    # ----------------------------------------------------------------------
+    html_src = html_path.read_text(encoding="utf-8", errors="ignore")
+    for m_hc in _HARDCODED_CUE_RE.finditer(html_src):
+        line_no = html_src[: m_hc.start()].count("\n") + 1
+        spoiler_issues.append({
+            "id": m_hc.group(1),
+            "kind": "hardcoded_cue_bypass",
+            "line": line_no,
+            "value": float(m_hc.group(2)),
+            "reason": "Hardcoded numeric CUE_* bypasses WordSync.start()",
+        })
+
+    # ----------------------------------------------------------------------
+    # v8.1.0 CHECK B: No In-Place Stacked Opacity Slide Swaps
+    # Catches stacking Beat 1/2/3 at the exact same (x, y, z) and opacity-swapping like PPT!
+    # ----------------------------------------------------------------------
+    layer_records: Dict[int, dict] = {}
+    for t_s, llist in layer_timeline:
+        for item in llist:
+            idx_l = int(item["idx"])
+            rec = layer_records.setdefault(idx_l, {
+                "id": item["id"],
+                "xs": [], "ys": [], "zs": [],
+                "max_w": 0, "max_h": 0,
+                "series": [],
+            })
+            rec["max_w"] = max(rec["max_w"], int(item["w"]))
+            rec["max_h"] = max(rec["max_h"], int(item["h"]))
+            rec["series"].append((float(t_s), float(item["op"]), float(item["x"]), float(item["y"]), float(item["z"])))
+            if float(item["op"]) > 0.25:
+                rec["xs"].append(float(item["x"]))
+                rec["ys"].append(float(item["y"]))
+                rec["zs"].append(float(item["z"]))
+
+    major_layers = []
+    for idx_l, rec in layer_records.items():
+        if rec["xs"] and rec["max_w"] >= 320 and rec["max_h"] >= 180:
+            vis_ts = [pt[0] for pt in rec["series"] if pt[1] >= 0.65]
+            if not vis_ts:
+                continue
+            major_layers.append({
+                "idx": idx_l,
+                "id": rec["id"],
+                "cx": float(np.median(rec["xs"])),
+                "cy": float(np.median(rec["ys"])),
+                "cz": float(np.median(rec["zs"])),
+                "t_first": min(vis_ts),
+                "t_last": max(vis_ts),
+                "series": rec["series"],
+            })
+
+    in_place_swaps: List[dict] = []
+    for ia in range(len(major_layers)):
+        for ib in range(ia + 1, len(major_layers)):
+            la, lb = major_layers[ia], major_layers[ib]
+            dist_xy = math.hypot(la["cx"] - lb["cx"], la["cy"] - lb["cy"])
+            dist_z = abs(la["cz"] - lb["cz"])
+            if dist_xy >= 300.0 or dist_z >= 180.0:
+                continue
+            # Check if A and B are mutually exclusive in time (one fades out, the other fades in at same spot)
+            first_l, second_l = (la, lb) if la["t_first"] <= lb["t_first"] else (lb, la)
+            # Count samples where A is strongly on while B is off, AND later samples where B is strongly on while A is off
+            a_only_ts = [ptA[0] for ptA, ptB in zip(first_l["series"], second_l["series"]) if ptA[1] >= 0.65 and ptB[1] <= 0.12]
+            b_only_ts = [ptA[0] for ptA, ptB in zip(first_l["series"], second_l["series"]) if ptB[1] >= 0.65 and ptA[1] <= 0.12]
+            if not a_only_ts or not b_only_ts:
+                continue
+            t_a_end = max(a_only_ts)
+            t_b_start = min(b_only_ts)
+            if t_b_start < t_a_end - 0.55:
+                continue  # Interleaved/coexisting, not a sequential slide swap
+            # Exempt if bridged by an explicit foreground occlusion wipe covering [t_a_end, t_b_start]
+            bridged_by_occ = any(
+                (w["t0"] - 0.35) <= (0.5 * (t_a_end + t_b_start)) <= (w["t1"] + 0.35)
+                for w in (occ_wipe_spans or [])
+            )
+            if bridged_by_occ:
+                continue
+            in_place_swaps.append({
+                "from": first_l["id"],
+                "to": second_l["id"],
+                "at_s": round(0.5 * (t_a_end + t_b_start), 2),
+                "dist_xy_px": round(dist_xy, 1),
+                "dist_z": round(dist_z, 1),
+            })
+
+    # ----------------------------------------------------------------------
+    # v8.1.0 CHECK C: No Sluggish Elevator Camera Creep
+    # ----------------------------------------------------------------------
+    sluggish_legs = list(tel.get("sluggishLegs") or [])
+    sluggish_count = int(tel.get("sluggishCreepCount", len(sluggish_legs)))
+
+    # ----------------------------------------------------------------------
+    # v8.1.0 CHECK D: Interactive IP Check (Anti-Static-Corner-Mannequin)
+    # ----------------------------------------------------------------------
+    ip_static_fail = False
+    ip_detail = "no StageIPBridge mounted (exempt)"
+    if ip_tel and int(ip_tel.get("ipCount", 0)) > 0:
+        tot_s = max(1, int(ip_tel.get("totalSamples", 0)))
+        vis_ratio = int(ip_tel.get("visibleSamples", 0)) / float(tot_s)
+        max_trv = float(ip_tel.get("maxTravelPx", 0.0))
+        inter_cnt = int(ip_tel.get("interactionCount", 0))
+        n_poses = len(ip_tel.get("uniquePoses") or [])
+        if dur >= 5.0 and vis_ratio >= 0.55 and max_trv < 25.0 and inter_cnt == 0 and n_poses <= 1:
+            ip_static_fail = True
+        ip_detail = (
+            f"travel={max_trv:.0f}px, interactions={ip_tel.get('interactionsUsed') or []}, "
+            f"poses={n_poses}, vis={vis_ratio * 100:.0f}%"
+        )
+
+    # ----------------------------------------------------------------------
     # CHECK 1: Anti-Conveyor-Pan (ONLY blocks dumb 1D horizontal PPT slides!)
     # ----------------------------------------------------------------------
     zoom_range = float(tel["zoomRange"])
@@ -734,6 +905,24 @@ def audit_stage(
             ),
         },
         {
+            "name": "no_in_place_slide_swap",
+            "pass": len(in_place_swaps) == 0,
+            "detail": (
+                "0 stacked in-place opacity slide swaps (true spatial layout)"
+                if not in_place_swaps
+                else f"{len(in_place_swaps)} stacked opacity slide swaps at same (x,y,z): {in_place_swaps[:3]}"
+            ),
+        },
+        {
+            "name": "no_sluggish_creep",
+            "pass": sluggish_count == 0,
+            "detail": (
+                "0 sluggish elevator camera creeps"
+                if sluggish_count == 0
+                else f"{sluggish_count} sluggish creeping camera legs (>1.85s flat low velocity): {sluggish_legs[:3]}"
+            ),
+        },
+        {
             "name": "ip_free_no_dead_screen",
             "pass": len(stall_spans) == 0,
             "detail": f"{len(stall_spans)} dead/frozen stage spans >= {stall_window_s}s (IP & subtitles masked!)"
@@ -742,7 +931,7 @@ def audit_stage(
         {
             "name": "zero_early_spoiler",
             "pass": len(spoiler_issues) == 0,
-            "detail": f"{len(spoiler_issues)} premature spoilers across {len(cues)} cued elements"
+            "detail": f"{len(spoiler_issues)} premature spoilers / hardcoded CUE_* bypasses across {len(cues)} cued elements"
             + (f": {spoiler_issues[:3]}" if spoiler_issues else ""),
         },
         {
@@ -750,6 +939,11 @@ def audit_stage(
             "pass": len(font_hygiene_issues) == 0,
             "detail": f"{len(font_hygiene_issues)} font/blur/clipping issues"
             + (f": {font_hygiene_issues[:4]}" if font_hygiene_issues else ""),
+        },
+        {
+            "name": "ip_interactive_check",
+            "pass": not ip_static_fail,
+            "detail": ip_detail,
         },
     ]
 
