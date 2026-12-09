@@ -1,8 +1,8 @@
 {
   "character_id": "default_white_hair_host",
-  "version": "2.0.0",
+  "version": "8.3.0",
   "mouths_dir": "mouths",
-  "mouth_upper_lip_ratio": 0.3125,
+  "mouth_upper_lip_ratio": 0.25,
   "identity_lock": {
     "hair": "fluffy tousled off-white / warm-cream hair (#EDEBE4) with dark-ink comic linework",
     "eyes": "expressive pale sky-blue eyes with dark thick upper lashes",
@@ -19,68 +19,129 @@
     "front": {
       "framing": "full_body",
       "mouthEnabled": true,
-      "mouthAnchor": {"x": 0.440, "y": 0.224, "widthRatio": 0.165, "rotateDeg": -2.0},
-      "use": "Standing neutral reference; safe for 3D ground placement (`place_ip_in_3d_world`) and image-generator identity anchor"
+      "mouthAnchor": {
+        "x": 0.422,
+        "y": 0.228,
+        "widthRatio": 0.095,
+        "rotateDeg": -2.0
+      },
+      "use": "Standing neutral reference; safe for 3D ground placement (`place_ip_in_3d_world`) and image-generator identity anchor",
+      "mouthErased": true
     },
     "arms_open_welcome": {
       "framing": "upper_body",
       "mouthEnabled": true,
-      "mouthAnchor": {"x": 0.506, "y": 0.344, "widthRatio": 0.168, "rotateDeg": -4.0},
-      "use": "Presenting a big reveal, overview, or welcoming hook"
+      "mouthAnchor": {
+        "x": 0.5181,
+        "y": 0.3533,
+        "widthRatio": 0.0662,
+        "rotateDeg": -0.5
+      },
+      "use": "Presenting a big reveal, overview, or welcoming hook",
+      "mouthErased": true
     },
     "cross_arms_no": {
       "framing": "upper_body",
       "mouthEnabled": true,
-      "mouthAnchor": {"x": 0.480, "y": 0.335, "widthRatio": 0.255, "rotateDeg": 0.0},
-      "use": "Debunking myths, rejecting bad assumptions, warning"
+      "mouthAnchor": {
+        "x": 0.48,
+        "y": 0.342,
+        "widthRatio": 0.13,
+        "rotateDeg": 0.0
+      },
+      "use": "Debunking myths, rejecting bad assumptions, warning",
+      "mouthErased": true
     },
     "fist_pump_hype": {
       "framing": "upper_body",
       "mouthEnabled": true,
-      "mouthAnchor": {"x": 0.455, "y": 0.308, "widthRatio": 0.255, "rotateDeg": -10.0},
-      "use": "Breakthrough, victory, climax hype, strong payoff"
+      "mouthAnchor": {
+        "x": 0.4559,
+        "y": 0.2885,
+        "widthRatio": 0.0771,
+        "rotateDeg": -4.9
+      },
+      "use": "Breakthrough, victory, climax hype, strong payoff",
+      "mouthErased": true
     },
     "headscratch_confused": {
       "framing": "upper_body",
       "mouthEnabled": true,
-      "mouthAnchor": {"x": 0.412, "y": 0.316, "widthRatio": 0.250, "rotateDeg": -4.0},
-      "use": "Puzzled question, contradiction, investigating a mystery"
+      "mouthAnchor": {
+        "x": 0.4098,
+        "y": 0.3236,
+        "widthRatio": 0.1075,
+        "rotateDeg": 0.2
+      },
+      "use": "Puzzled question, contradiction, investigating a mystery",
+      "mouthErased": true
     },
     "jaw_drop_awe": {
       "framing": "upper_body",
       "mouthEnabled": true,
-      "mouthAnchor": {"x": 0.478, "y": 0.318, "widthRatio": 0.200, "rotateDeg": 0.0},
-      "use": "Astonishing scale, mind-blowing number, unexpected twist"
+      "mouthAnchor": {
+        "x": 0.4881,
+        "y": 0.3094,
+        "widthRatio": 0.0774,
+        "rotateDeg": -1.8
+      },
+      "use": "Astonishing scale, mind-blowing number, unexpected twist",
+      "mouthErased": true
     },
     "point_up_eureka": {
       "framing": "upper_body",
       "mouthEnabled": true,
-      "mouthAnchor": {"x": 0.398, "y": 0.318, "widthRatio": 0.225, "rotateDeg": -4.0},
-      "use": "Key insight, aha moment, core thesis callout"
+      "mouthAnchor": {
+        "x": 0.4072,
+        "y": 0.32,
+        "widthRatio": 0.0939,
+        "rotateDeg": -9.1
+      },
+      "use": "Key insight, aha moment, core thesis callout",
+      "mouthErased": true
     },
     "pose_point": {
       "framing": "upper_body",
       "mouthEnabled": true,
-      "mouthAnchor": {"x": 0.352, "y": 0.340, "widthRatio": 0.140, "rotateDeg": 4.0},
-      "use": "Directing attention laterally toward an on-screen 3D/2.5D subject or chart"
+      "mouthAnchor": {
+        "x": 0.354,
+        "y": 0.344,
+        "widthRatio": 0.068,
+        "rotateDeg": 4.0
+      },
+      "use": "Directing attention laterally toward an on-screen 3D/2.5D subject or chart",
+      "mouthErased": true
     },
     "pose_window_peek": {
       "framing": "edge_peek",
       "mouthEnabled": false,
       "mouthAnchor": null,
-      "use": "Playful `peek_edge` / `edge_pull` peeking over bottom/top/card edges (mouth intentionally behind ledge)"
+      "use": "Playful `peek_edge` / `edge_pull` peeking over bottom/top/card edges (mouth intentionally behind ledge)",
+      "mouthErased": false
     },
     "shocked_cheeks": {
       "framing": "upper_body",
       "mouthEnabled": true,
-      "mouthAnchor": {"x": 0.475, "y": 0.396, "widthRatio": 0.290, "rotateDeg": 0.0},
-      "use": "Alarm, crisis, overload panic, dramatic `recoil_dodge`"
+      "mouthAnchor": {
+        "x": 0.4965,
+        "y": 0.3998,
+        "widthRatio": 0.1129,
+        "rotateDeg": -0.5
+      },
+      "use": "Alarm, crisis, overload panic, dramatic `recoil_dodge`",
+      "mouthErased": true
     },
     "shrug_both_hands": {
       "framing": "upper_body",
       "mouthEnabled": true,
-      "mouthAnchor": {"x": 0.472, "y": 0.338, "widthRatio": 0.148, "rotateDeg": -5.0},
-      "use": "Dry humor, ironic twist, 'what can you do' beat"
+      "mouthAnchor": {
+        "x": 0.4876,
+        "y": 0.3262,
+        "widthRatio": 0.0734,
+        "rotateDeg": -1.8
+      },
+      "use": "Dry humor, ironic twist, 'what can you do' beat",
+      "mouthErased": true
     }
   }
 }

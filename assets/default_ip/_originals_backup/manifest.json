@@ -1,0 +1,86 @@
+{
+  "character_id": "default_white_hair_host",
+  "version": "2.0.0",
+  "mouths_dir": "mouths",
+  "mouth_upper_lip_ratio": 0.3125,
+  "identity_lock": {
+    "hair": "fluffy tousled off-white / warm-cream hair (#EDEBE4) with dark-ink comic linework",
+    "eyes": "expressive pale sky-blue eyes with dark thick upper lashes",
+    "face": "distinctive soft terracotta-peach blush band across nose bridge & cheeks, black round hoop/stud earrings, skin #F4CFBF",
+    "outfit": "white short-sleeve raglan t-shirt with black sleeves and black crew-neck collar, dark charcoal trousers",
+    "linework": "crisp dark warm-ink comic outlines (#2A1A17) with subtle linear cross-hatching shading, flat cel colors, transparent RGBA background",
+    "reference_files": [
+      "front.png",
+      "point_up_eureka.png"
+    ]
+  },
+  "dynamic_extension_rule": "NEVER rely passively on ONLY these 11 base poses when a new script has unique physical/emotional beats or scene interactions! In Stage 1, audit the script and generate 1-4 bespoke interactive poses/expressions on #00FF00 chroma green using `front.png` + `point_up_eureka.png` as visual references, key cleanly via `scripts/key_ip_poses.py`, save to `<project>/assets/ip_custom/`, and load via `MultiPoseIPHost(custom_ip_dir, fallback_default=True)`. Always drive live 4-state talking mouth animation via `scripts/extract_lipsync.py`!",
+  "base_poses": {
+    "front": {
+      "framing": "full_body",
+      "mouthEnabled": true,
+      "mouthAnchor": {"x": 0.440, "y": 0.224, "widthRatio": 0.165, "rotateDeg": -2.0},
+      "use": "Standing neutral reference; safe for 3D ground placement (`place_ip_in_3d_world`) and image-generator identity anchor"
+    },
+    "arms_open_welcome": {
+      "framing": "upper_body",
+      "mouthEnabled": true,
+      "mouthAnchor": {"x": 0.506, "y": 0.344, "widthRatio": 0.168, "rotateDeg": -4.0},
+      "use": "Presenting a big reveal, overview, or welcoming hook"
+    },
+    "cross_arms_no": {
+      "framing": "upper_body",
+      "mouthEnabled": true,
+      "mouthAnchor": {"x": 0.480, "y": 0.335, "widthRatio": 0.255, "rotateDeg": 0.0},
+      "use": "Debunking myths, rejecting bad assumptions, warning"
+    },
+    "fist_pump_hype": {
+      "framing": "upper_body",
+      "mouthEnabled": true,
+      "mouthAnchor": {"x": 0.455, "y": 0.308, "widthRatio": 0.255, "rotateDeg": -10.0},
+      "use": "Breakthrough, victory, climax hype, strong payoff"
+    },
+    "headscratch_confused": {
+      "framing": "upper_body",
+      "mouthEnabled": true,
+      "mouthAnchor": {"x": 0.412, "y": 0.316, "widthRatio": 0.250, "rotateDeg": -4.0},
+      "use": "Puzzled question, contradiction, investigating a mystery"
+    },
+    "jaw_drop_awe": {
+      "framing": "upper_body",
+      "mouthEnabled": true,
+      "mouthAnchor": {"x": 0.478, "y": 0.318, "widthRatio": 0.200, "rotateDeg": 0.0},
+      "use": "Astonishing scale, mind-blowing number, unexpected twist"
+    },
+    "point_up_eureka": {
+      "framing": "upper_body",
+      "mouthEnabled": true,
+      "mouthAnchor": {"x": 0.398, "y": 0.318, "widthRatio": 0.225, "rotateDeg": -4.0},
+      "use": "Key insight, aha moment, core thesis callout"
+    },
+    "pose_point": {
+      "framing": "upper_body",
+      "mouthEnabled": true,
+      "mouthAnchor": {"x": 0.352, "y": 0.340, "widthRatio": 0.140, "rotateDeg": 4.0},
+      "use": "Directing attention laterally toward an on-screen 3D/2.5D subject or chart"
+    },
+    "pose_window_peek": {
+      "framing": "edge_peek",
+      "mouthEnabled": false,
+      "mouthAnchor": null,
+      "use": "Playful `peek_edge` / `edge_pull` peeking over bottom/top/card edges (mouth intentionally behind ledge)"
+    },
+    "shocked_cheeks": {
+      "framing": "upper_body",
+      "mouthEnabled": true,
+      "mouthAnchor": {"x": 0.475, "y": 0.396, "widthRatio": 0.290, "rotateDeg": 0.0},
+      "use": "Alarm, crisis, overload panic, dramatic `recoil_dodge`"
+    },
+    "shrug_both_hands": {
+      "framing": "upper_body",
+      "mouthEnabled": true,
+      "mouthAnchor": {"x": 0.472, "y": 0.338, "widthRatio": 0.148, "rotateDeg": -5.0},
+      "use": "Dry humor, ironic twist, 'what can you do' beat"
+    }
+  }
+}

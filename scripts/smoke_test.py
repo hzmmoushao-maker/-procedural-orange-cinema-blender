@@ -212,9 +212,9 @@ sys.path.insert(0, {str(SKILL_ROOT / "engine")!r})
 import bpy
 from voxel_engine import (
     CinemaDirectorRig, PALETTES, VoxelGrid, add_area_light, add_sun_light, animate_3d_ip_hop,
-    animate_3d_reveal, build_voxel_materials, build_world_horizon, create_look_kit,
+    animate_3d_ip_motion, animate_3d_reveal, build_voxel_materials, build_world_horizon, create_look_kit,
     load_cue_binder, load_word_timeline, make_distance_fade_floor, make_paper_prop,
-    place_animated_screen_in_3d, place_ip_in_3d_world,
+    place_animated_screen_in_3d, place_ip_in_3d_world, place_talking_ip_in_3d,
     render_scene_output, setup_eevee_tier, stamp_3d_voxel_text,
 )
 from voxel_primitives import vox_desk, vox_open_book, vox_pedestal, vox_skyscraper, vox_tree
@@ -297,8 +297,15 @@ t_cut = binder.at('核心', label='cut_core', kind='camera_lead')
 assert 1.1 <= t_cut <= 1.5, f'Unexpected word cue start: {{t_cut}}'
 
 rig = CinemaDirectorRig('V81CinemaCam', dof_fstop=2.0, use_dof=True)
-ip3d, _ = place_ip_in_3d_world('IP3D', {str(tex_dir / "actor.png")!r}, height_m=1.8, location=(-3.8, 2.4, 0.25), face_camera=rig.cam_obj)
-animate_3d_ip_hop(ip3d, (-3.8, 2.4, 0.25), 1, 90)
+ip3d, _ = place_talking_ip_in_3d(
+    'IP3DTalking', pose_name='front', fps=30, total_frames=90,
+    height_m=1.9, location=(-3.8, 2.4, 0.25), face_camera=rig.cam_obj,
+    cache_dir=out_dir / 'ip3d_smoke_cache', ground_shadow=True,
+)
+animate_3d_ip_motion(ip3d, [
+    {{'t': 0.0, 'loc': (-3.8, 2.4, 0.25), 'scale': 1.0}},
+    {{'t': 1.5, 'loc': (-3.1, 2.8, 0.25), 'scale': 1.05, 'curve': 'cinema_glide', 'hop': True}},
+], fps=30)
 
 # v8.1.0: Snap-Transit & Lock (add_continuous_flight snap_settle + add_snap_reframe + cross_world occluder_wipe + frame_subject + follow_object)
 rig.add_continuous_flight([
@@ -470,12 +477,13 @@ ctx.window = ctx;
 ctx.globalThis = ctx;
 vm.runInNewContext(fs.readFileSync({str(SKILL_ROOT / "engine" / "camera_25d.js")!r}, 'utf8'), ctx);
 vm.runInNewContext(fs.readFileSync({str(SKILL_ROOT / "engine" / "stage_ip_bridge.js")!r}, 'utf8'), ctx);
+vm.runInNewContext(fs.readFileSync({str(SKILL_ROOT / "engine" / "stage_video_bg.js")!r}, 'utf8'), ctx);
 
-// Verify logZoomLerp & anticipation_burst sanitization
+// Verify logZoomLerp & v8.3.0 cinema_glide sanitization
 if (Math.abs(ctx.CinemaCamera25D.logZoomLerp(1.0, 4.0, 0.5) - 2.0) > 1e-6) {{
   throw new Error('logZoomLerp geometric midpoint failed');
 }}
-if (ctx.CinemaCamera25D.sanitizeCameraCurve('anticipation_burst') !== 'ease_in_out_quint') {{
+if (ctx.CinemaCamera25D.sanitizeCameraCurve('anticipation_burst') !== 'cinema_glide') {{
   throw new Error('anticipation_burst sanitization failed');
 }}
 if (ctx.CinemaCamera25D.anticipationEase(0.11, 0.14) >= 0) {{
@@ -493,7 +501,7 @@ cam.registerLayer(fgBar, {{ x: 960, y: 540, z: 160 }});
 
 cam.addParallaxGlide(0.0, 1.0, {{ x1: 1360, focusZ1: 0, curve: 'anticipation_burst' }})
    .addFocusZoom(1.0, 1.8, {{ x: 960, y: 540, z: -140 }}, {{ shotSize: 'CLOSEUP', holdUntil: 2.2 }});
-if (cam.shots[0].curve !== 'ease_in_out_quint') {{
+if (cam.shots[0].curve !== 'cinema_glide') {{
   throw new Error('anticipation_burst curve on camera shot was not sanitized: ' + cam.shots[0].curve);
 }}
 
@@ -563,14 +571,25 @@ if (!(telFrozen.maxDeadHoldSec >= 5.0 && telFrozen.lockedHoldRatio >= 0.85 && te
   throw new Error('Expected frozen slideshow telemetry detection, got ' + JSON.stringify(telFrozen));
 }}
 
-// Part D: v8.1.0 StageIPBridge interactive choreography + getIPTelemetry
+// Part D: v8.3.0 StageIPBridge causal physical-coupling primitives + StageVideoBg + getIPTelemetry
 const ipAct = ctx.StageIPBridge.mountStageIP(stageV8, {{ camera: camV8, ipDir: '/ip', customDir: '/custom', x: 1580, y: 1055, z: 20 }});
-ctx.StageIPBridge.peekFromEdge(ipAct, 0.3, 0.0, 0.5, {{ edge: 'right', baseX: 1580 }});
-ctx.StageIPBridge.slideToTarget(ipAct, 1.0, 0.7, 1.2, {{ x: 1580, y: 1055, z: 20 }}, {{ x: 1120, y: 1020, z: 20 }}, {{ pose: 'point_up_eureka' }});
-ctx.StageIPBridge.recoilOnImpact(ipAct, 1.45, 1.35, {{ dirX: 1, distPx: 70 }});
+const oldCard = mkEl('div'), newCard = mkEl('div'), barEl = mkEl('div'), revEl = mkEl('div');
+ctx.StageIPBridge.pullSwapPanel(ipAct, oldCard, newCard, 0.4, 0.0, 0.72, {{ dir: -1 }});
+ctx.StageIPBridge.rideBarOrChart(ipAct, barEl, 0.9, 340, {{ velocity: 200 }});
+ctx.StageIPBridge.magnifyingLensScan(ipAct, revEl, 1.2, 1.0, 2.0, [{{ x: 500, y: 460 }}, {{ x: 1200, y: 520 }}]);
+ctx.StageIPBridge.slapScatterElements(ipAct, [oldCard], 1.5, 1.35);
 const ipTel = ctx.StageIPBridge.getIPTelemetry(ipAct);
-if (!(ipTel.interactionCount >= 3 && ipTel.maxTravelPx >= 150)) {{
-  throw new Error('StageIPBridge interactive telemetry check failed: ' + JSON.stringify(ipTel));
+if (!(ipTel.coupledCount >= 4 && ipTel.maxTravelPx >= 150 && String(revEl.style.clipPath || '').includes('circle('))) {{
+  throw new Error('StageIPBridge v8.3 causal coupling telemetry failed: ' + JSON.stringify(ipTel));
+}}
+if (typeof tel.maxScreenVelPxPerFrame !== 'number') {{
+  throw new Error('Missing maxScreenVelPxPerFrame telemetry');
+}}
+const vbgStage = mkEl('div');
+vbgStage.insertBefore = (c) => {{ vbgStage.children.unshift(c); return c; }};
+const vbg = ctx.StageVideoBg.mount(vbgStage, {{ dir: '/vf', count: 60, fps: 30, t0: 0, scrim: 'cinema_scrim' }});
+if (!vbg.setTime(0.5).endsWith('/vf/f_0015.jpg')) {{
+  throw new Error('StageVideoBg deterministic frame index mismatch');
 }}
 console.log('CAMERA_25D_V81_OK');
 """
@@ -982,7 +1001,7 @@ console.log('CAMERA_25D_V81_OK');
         audit_res = json.loads(audit_proc.stdout)
         assert audit_res.get("all_pass") is True, f"audit_voxel_cinema failed: {audit_proc.stdout}"
         assert contact_png.exists() and contact_png.stat().st_size > 10_000, "Contact sheet PNG missing or empty!"
-        print(f"[5/5] ALL v8.2.0 END-TO-END SMOKE TESTS PASSED 100%! (contact sheet: {contact_png.stat().st_size // 1024} KB)")
+        print(f"[5/5] ALL v8.3.0 END-TO-END SMOKE TESTS PASSED 100%! (contact sheet: {contact_png.stat().st_size // 1024} KB)")
 
 
 if __name__ == "__main__":

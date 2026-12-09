@@ -207,34 +207,50 @@ def cubic_bezier_ease(u: float, x1: float, y1: float, x2: float, y2: float) -> f
     return ((ay * s + by) * s + cy) * s
 
 
+def cinema_glide(u: float) -> float:
+    """v8.3.0 Silky Cinema Glide (0.42, 0.0, 0.30, 1.0): graceful ease-in -> fluid acceleration
+    -> velvety long-tail deceleration (v_peak=2.37x, v(0)=0, v(1)=0 — NEVER whips!)."""
+    return cubic_bezier_ease(u, 0.42, 0.0, 0.30, 1.0)
+
+
 def ease_in_out_cinema(u: float) -> float:
-    """Smooth cinema acceleration, cruise, and gentle deceleration."""
-    return cubic_bezier_ease(u, 0.44, 0.0, 0.56, 1.0)
+    """Symmetric filmic S-curve (0.45, 0.0, 0.55, 1.0, v_peak=1.82x)."""
+    return cubic_bezier_ease(u, 0.45, 0.0, 0.55, 1.0)
+
+
+def ease_slow_to_fast(u: float) -> float:
+    """Silky 先慢后快 acceleration (0.50, 0.0, 0.80, 0.54, v(0)=0, v(1)=2.30x) for portal entries."""
+    return cubic_bezier_ease(u, 0.50, 0.0, 0.80, 0.54)
+
+
+def ease_fast_to_slow(u: float) -> float:
+    """Silky 先快后慢 deceleration (0.20, 0.46, 0.45, 1.0, v(0)=2.30x, v(1)=0) for emergence/settle."""
+    return cubic_bezier_ease(u, 0.20, 0.46, 0.45, 1.0)
 
 
 def ease_in_out_quint(u: float) -> float:
-    """High-inertia quintic S-curve (0.83, 0.0, 0.17, 1.0) with zero spring overshoot."""
-    return cubic_bezier_ease(u, 0.83, 0.0, 0.17, 1.0)
+    """High-inertia S-curve (0.62, 0.0, 0.38, 1.0, v_peak=2.63x) with zero violent whip or overshoot."""
+    return cubic_bezier_ease(u, 0.62, 0.0, 0.38, 1.0)
 
 
 def slow_in_fast_out(u: float) -> float:
-    """Deliberate slow lock-on accelerating cleanly through portals/reveals."""
-    return cubic_bezier_ease(u, 0.68, 0.0, 0.90, 0.28)
+    """Deliberate slow lock-on accelerating cleanly through portals/reveals (controlled v(1)=2.30x)."""
+    return cubic_bezier_ease(u, 0.50, 0.0, 0.80, 0.54)
 
 
 def fast_in_slow_out(u: float) -> float:
-    """Brisk arrival feathering into a long-tail deceleration glide."""
-    return cubic_bezier_ease(u, 0.12, 0.86, 0.22, 1.0)
+    """Brisk arrival feathering smoothly into a long-tail deceleration glide (controlled v(0)=2.30x)."""
+    return cubic_bezier_ease(u, 0.20, 0.46, 0.38, 1.0)
 
 
 def dramatic_s_surge(u: float) -> float:
-    """Slow onset, explosive mid-transit surge, and deep soft brake."""
-    return cubic_bezier_ease(u, 0.80, 0.0, 0.18, 1.0)
+    """Energetic S-curve surge with smooth ease-in/ease-out (v_peak=2.79x, zero harsh snap)."""
+    return cubic_bezier_ease(u, 0.60, 0.0, 0.32, 1.0)
 
 
 def weighted_steadicam(u: float) -> float:
-    """Weighted Steadicam dolly curve with natural takeoff and calm settle."""
-    return cubic_bezier_ease(u, 0.26, 0.08, 0.28, 1.0)
+    """Weighted Steadicam dolly curve with natural takeoff and calm settle (v_peak=2.17x)."""
+    return cubic_bezier_ease(u, 0.38, 0.0, 0.34, 1.0)
 
 
 def overshoot_settle(u: float) -> float:
@@ -248,23 +264,24 @@ def overshoot_settle(u: float) -> float:
 
 
 def snappy_station_whip(u: float) -> float:
-    """Brisk 0.25-0.45s station transition with shutter blur and clean landing."""
-    return cubic_bezier_ease(u, 0.72, 0.0, 0.20, 1.0)
+    """Crisp station transition with smooth acceleration & velvety brake (v_peak=2.82x)."""
+    return cubic_bezier_ease(u, 0.56, 0.0, 0.28, 1.0)
 
 
 def comma_push(u: float) -> float:
-    """Clause-paced push with crisp entry and long calm tail."""
-    return cubic_bezier_ease(u, 0.16, 0.88, 0.24, 1.0)
+    """Clause-paced push with smooth entry and long calm tail (v_peak=2.34x, zero frame-1 pop)."""
+    return cubic_bezier_ease(u, 0.28, 0.12, 0.24, 1.0)
 
 
 def ease_snap_settle(u: float) -> float:
-    """v8.1.0 High-tension Snap-Transit & Lock curve (0.24, 0.0, 0.14, 1.0).
-    Strictly monotonic [0, 1] with ZERO overshoot/rebound and ZERO frame-1 pop:
-    smooth whip launch peaking near u=0.28 (~2.3x peak/mean velocity), then crisp exponential settle."""
-    return cubic_bezier_ease(u, 0.24, 0.0, 0.14, 1.0)
+    """v8.3.0 Decisive Smooth-Transit & Lock curve (0.36, 0.0, 0.22, 1.0, v_peak=2.56x, v(0)=0, v(1)=0)."""
+    return cubic_bezier_ease(u, 0.36, 0.0, 0.22, 1.0)
 
 
 SPEED_CURVES = {
+    "cinema_glide": cinema_glide,
+    "ease_slow_to_fast": ease_slow_to_fast,
+    "ease_fast_to_slow": ease_fast_to_slow,
     "snap_settle": ease_snap_settle,
     "ease_in_out_quint": ease_in_out_quint,
     "snappy_station_whip": snappy_station_whip,
@@ -280,16 +297,19 @@ SPEED_CURVES = {
 
 
 def sanitize_camera_curve(name: str) -> str:
-    """Redirect prop bounce curves (`overshoot_settle`, `anticipation_burst`) to `ease_in_out_quint` on camera rigs."""
-    n = str(name or "snap_settle").strip()
-    if n in ("overshoot_settle", "anticipation_burst"):
-        return "ease_in_out_quint"
+    """Redirect prop bounce curves (`overshoot_settle`, `anticipation_burst`) to `cinema_glide` on camera rigs."""
+    n = str(name or "cinema_glide").strip()
+    if n in ("overshoot_settle", "anticipation_burst") or n not in SPEED_CURVES:
+        return "cinema_glide"
     return n
 
 
 def eval_curve(name: str, u: float) -> float:
-    fn = SPEED_CURVES.get(name, ease_in_out_cinema)
+    fn = SPEED_CURVES.get(name, cinema_glide)
     return fn(clamp01(u))
+
+
+eval_speed_curve = eval_curve
 
 
 # ---------------------------------------------------------------------------
@@ -2331,9 +2351,7 @@ class CinemaDirectorRig:
                                     })
                                     break
 
-        # (d) Same-world blackout cut check (v8.1.0+ — keeps continuous spatial flights in same 3D hall!)
-        # Note: v8.2.0 deliberately removed `sluggish_creep` so smooth 2-4s orbits, cranes, and dolly
-        # pushes are never penalized or forced into 5-10s dead static holds!
+        # (d) Same-world blackout cut check + v8.3.0 Beat-Locked Pacing Advisory (anti-sluggish-drone-crawl!)
         for ev in self.cut_events:
             if str(ev.get("scope", "cross_world")).lower() == "same_world":
                 issues.append({
@@ -2344,6 +2362,35 @@ class CinemaDirectorRig:
                     "kind": ev.get("kind"),
                     "reason": f"same-world hidden cut ({ev.get('kind')}) breaks continuous spatial camera — connect stations via continuous flight",
                 })
+
+        # Flag ultra-long (>3.8s) drone-slow single shots (<1.15 m/s AND <16 deg sweep AND <12% lens change)
+        # so 3D scenes maintain decisive beat-locked 1.5-2.6s phrasing instead of 5-second sleepwalking pushes!
+        sluggish_warnings = []
+        for idx, s in enumerate(self.shots):
+            sdur = float(s["t1"]) - float(s["t0"])
+            if sdur <= 3.8 or s["kind"] in ("continuous_flight", "follow_object") or s.get("allow_slow_reveal"):
+                continue
+            shot_sm = [sm for sm in samples if sm["shot_idx"] == idx]
+            if len(shot_sm) < 4:
+                continue
+            path_len = sum((shot_sm[k]["raw_pos"] - shot_sm[k - 1]["raw_pos"]).length for k in range(1, len(shot_sm)))
+            avg_spd = path_len / max(0.1, sdur)
+            v0 = (shot_sm[0]["tgt"] - shot_sm[0]["raw_pos"]).normalized()
+            v1 = (shot_sm[-1]["tgt"] - shot_sm[-1]["raw_pos"]).normalized()
+            ang_deg = math.degrees(math.acos(max(-1.0, min(1.0, float(v0.dot(v1))))))
+            l0, l1 = float(shot_sm[0]["lens"]), float(shot_sm[-1]["lens"])
+            lens_pct = abs(l1 - l0) / max(1.0, l0)
+            if avg_spd < 1.15 and ang_deg < 16.0 and lens_pct < 0.12:
+                sluggish_warnings.append({
+                    "shot_index": idx,
+                    "shot_kind": s["kind"],
+                    "dur_s": round(sdur, 2),
+                    "avg_mps": round(avg_spd, 2),
+                    "ang_deg": round(ang_deg, 1),
+                    "reason": f"{s['kind']} stretches {sdur:.2f}s at glacial {avg_spd:.2f}m/s ({ang_deg:.1f}deg) — break into decisive 1.5-2.6s beat-locked cadence!",
+                })
+        for sw in sluggish_warnings:
+            print(f"[PACING_ADVISORY] shot#{sw['shot_index']} ({sw['shot_kind']}): {sw['reason']}")
 
         self.motion_issues = issues
         if report_path is not None:

@@ -1,34 +1,33 @@
-# 16:9 Editorial UI, Pure Color, Typography Hygiene, Video Overlay & Interactive IP Constitution (`v8.2.0`)
+# 16:9 Editorial UI, Video-as-2.5D-Canvas, Transparent Lip-Sync & Causal IP Constitution (`v8.3.0`)
 
-Single Source of Truth: [`../engine/design_tokens.py`](../engine/design_tokens.py) · [`../engine/stage2d_and_ip.py`](../engine/stage2d_and_ip.py) · [`../engine/word_cue.py`](../engine/word_cue.py) · [`../engine/camera_25d.js`](../engine/camera_25d.js) · [`../engine/kinetic_type.js`](../engine/kinetic_type.js) · [`../engine/word_sync.js`](../engine/word_sync.js) · [`../engine/stage_ip_bridge.js`](../engine/stage_ip_bridge.js) · [`../scripts/audit_stage_25d.py`](../scripts/audit_stage_25d.py) · [`../scripts/audit_cue_sync.py`](../scripts/audit_cue_sync.py).
+Single Source of Truth: [`../engine/design_tokens.py`](../engine/design_tokens.py) · [`../engine/stage2d_and_ip.py`](../engine/stage2d_and_ip.py) · [`../engine/stage_video_bg.js`](../engine/stage_video_bg.js) · [`../engine/stage_ip_bridge.js`](../engine/stage_ip_bridge.js) · [`../engine/word_cue.py`](../engine/word_cue.py) · [`../engine/camera_25d.js`](../engine/camera_25d.js) · [`../engine/kinetic_type.js`](../engine/kinetic_type.js) · [`../engine/word_sync.js`](../engine/word_sync.js) · [`../scripts/key_ip_poses.py`](../scripts/key_ip_poses.py) · [`../scripts/audit_stage_25d.py`](../scripts/audit_stage_25d.py).
 
 ---
 
 ## 0. Narrative-First Anti-Moving-PPT Visual Design & All-Modality Word Sync
 
-1. **Audio vs. Visual Division of Labor & Mute Test**:
+1. **Audio vs. Visual Division of Labor & Vertical Matrix Continuity**:
    - Voiceover + bottom 1-line subtitle (`<= 18` chars/beat) carry full spoken prose; the visual stage NEVER repeats prose as bulleted slides (`Title + Bullets` strictly banned).
-   - Every beat declares **`visual_enactment`**, **`camera_intent`**, **`transition_bridge`**, and **`ip_interaction`** in `build/storyboard_spec.json`.
-   - Pair concepts with **tactile RGBA visual props (`assets/props_2d/`)** and real depth layers (`z = +130..+240` blurred foreground & `z = -140..-300` deep background) that move, feed, split, or transform on beat!
+   - Every scene in `build/storyboard_spec.json` declares **4–6 sequential beat states (`frames`)** with `visual_enactment`, `camera_intent`, `motion_to_next`, `element_morph`, `ease_curve`, `ip_interaction`, plus scene-level `bridge_to_next`, rendered in the **`Frontal AI` vertical-column matrix** by `scripts/build_storyboard_board.py`.
+   - Pair concepts with **tactile RGBA visual props (`assets/props_2d/`)** and real Z-depth layers (`z = +130..+240` foreground bokeh, `z = 0` sharp midground hero, `z = -140..-320` background) that visibly transform on beat!
 2. **Spatial Infinite Canvas + Anti-Card-Spam (`<= 30%` `.ed-card`)**:
-   - Place successive beats at **distinct `(x, y, z)` coordinates** across the 2.5D canvas — NEVER stack Beat 1/2/3 on top of each other at `(960, 540)` swapping opacity (`no_in_place_slide_swap` is hard-gated!).
-   - At least `70%` of 2.5D beats use frameless primitives: **`.ed-bare-stage`**, **`.ed-split-duel`**, **`.ed-stat-takeover`**, **`.ed-highlight-bar` + `.hl-sweep`**, **`.ed-diagram-bare`**, **`.ed-curtain-panel`**. Reserve `.ed-card` (`<= 30%`) for genuine software UI, terminals, or archival documents.
-3. **Single-Focus Hierarchy & Evidence Spotlight**:
-   - Keep ONLY the active spoken subject 100% sharp; dim inactive siblings (`ed-focus-dim`).
-   - Cite documents via full-page blurred backing + razor-sharp `clip-path: inset(...)` accent spotlight (`Shot`). Replace lists with `Ticker`, negation with `FallAway` / crimson stamp, and use solid SVG arrows (`markerUnits="userSpaceOnUse"`).
-4. **All-Modality Zero-Spoiler Word-Locked Kinetic Typography**:
-   - **2.5D**: Bind every reveal to `WordSync.start()` / `WordSync.gateVisibility()` (`visibility: hidden` until spoken word) + `KineticType` (`applyMaskSlide`, `applyPopStamp`, `applyHighlightSweep`, `applyOdometer`, `applyTypewriter`). **NEVER bypass with hardcoded numeric `var CUE_X = 76.00`!**
-   - **3D / Embedded 3D Screens / 3D Pins / Video Mode A**: Bind EVERY reveal, headline, metric, and prop arrival to `WordCueBinder("build/word_timeline.json")` -> `build/cue_sheet.json`, verified by `scripts/audit_cue_sync.py` (`early <= 0.20s`, `late <= 0.35s`)! Reveal multi-part statements incrementally on each spoken phrase — never spoil a verdict 3–5s early!
+   - Place successive beats at distinct `(x, y, z)` coordinates spaced `700–1,200px` apart (NEVER stack opacity swaps at `(960, 540)` — `no_in_place_slide_swap` hard-gated!).
+   - At least `70%` of 2.5D beats use frameless primitives (`.ed-bare-stage`, `.ed-split-duel`, `.ed-stat-takeover`, `.ed-highlight-bar`, `.ed-diagram-bare`, `.ed-curtain-panel`); keep only 1 active sharp focus (`ed-focus-dim` on siblings), cite documents via blurred backing + sharp `clip-path: inset(...)` spotlight (`Shot`).
+3. **All-Modality Zero-Spoiler Word-Locked Reveals**:
+   - **2.5D & Video-HTML**: Bind every reveal via `WordSync.start()` / `WordSync.gateVisibility()` + `KineticType` (ZERO hardcoded numeric `CUE_*`!).
+   - **3D & Python Compositing**: Bind every reveal via `WordCueBinder("build/word_timeline.json")` -> `build/cue_sheet.json`, verified by `scripts/audit_cue_sync.py` (`early <= 0.20s`, `late <= 0.35s`).
 
 ---
 
-## 1. Pure Color Discipline (`2 × 2` Monochrome + Single Accent)
+## 1. Pure Color Discipline (`3` Monochrome/Video Surfaces × `2` Focal Accents)
 
-- **2 Monochrome 2.5D Surfaces (`data-surface`)**: **`paper` (`#ECECEB`)** (matte silver-grey collage grid + `#0C0D10` ink) and **`noir` (`#08090C`)** (matte black + pure `#FFFFFF` display type).
-- **2 Focal Accents (`data-accent`)**: **`klein` (`#0038FF` / `#0A3BFF`)** or **`orange` (`#F25114`)** (*Emergency Crimson `#E61E2A` reserved exclusively for failure/rejection cues `<= 10%` frame area*).
-- **3D Architectural Color Harmony**: Use `create_look_kit("klein_noir")` (restored `v7.0.0` Architectural Klein Blue 75/15/10 `#181C24`–`#D4D8DF` + `#0038FF`), `"klein_gallery"`, or `"editorial_daylight"` / `"slate_atelier"` (Blaze Orange) under **`AgX - High Contrast`** with skylight & wall-wash lighting — ZERO pitch-black `Standard` neon-void clipping!
-- **Low-Luma Accent Contrast Rule**: Never print dark `#0038FF` text directly on dark `#0A0B0F` scrims (`2.84:1` fails WCAG); use solid `#0038FF` badge/pill with stark `#FFFFFF` text (`7.0:1` contrast, 100% pure `#0038FF` chroma!).
-- **Strict Pure-Color Bans**: ZERO blue/lavender post-LUT tinting over 0%-sat 2.5D canvases; ZERO yellow/gold/beige; ZERO macOS traffic-light dots; ZERO raw OS color emojis.
+- **3 First-Class 2.5D Surfaces (`data-surface`)**:
+  - **`paper` (`#ECECEB`)**: matte silver-grey collage grid + `#0C0D10` ink.
+  - **`noir` (`#08090C`)**: matte black + pure `#FFFFFF` display type.
+  - **`video` (`StageVideoBg`)**: graded real footage (`cinema_scrim` / `editorial_bw` / `editorial_dim`) acting as a live motion-graphics canvas with full SVG/2.5D/IP layers on top!
+- **2 Focal Accents (`data-accent`)**: **`klein` (`#0038FF` / `#0A3BFF`)** or **`orange` (`#F25114`)** (*Emergency Crimson `#E61E2A` for failure/rejection `<= 10%` area*).
+- **3D Architectural Color Harmony**: `create_look_kit("klein_noir")` / `"klein_gallery"` / `"editorial_daylight"` / `"slate_atelier"` under **`AgX - High Contrast`** with skylight + wall-wash area lights.
+- **Strict Bans**: ZERO blue/lavender post-LUT tinting over 0%-sat paper/noir; ZERO dark `#0038FF` text on dark scrims (use solid `#0038FF` badge + `#FFFFFF` text); ZERO yellow/gold/beige; ZERO macOS dots; ZERO raw OS emojis.
 
 ---
 
@@ -46,32 +45,32 @@ Single Source of Truth: [`../engine/design_tokens.py`](../engine/design_tokens.p
 | `inline_en` | **`Baskerville`** | **`>= 30px`** (or BG bleed) | Supporting English typographic contrast. |
 | `tag_mono` | **`PT Mono`** | **`>= 26px`** (`--fs-label`, absolute floor) | Coordinate headers (`01. SOURCE // ...`). |
 
-- Active hero text stays locked sharp at `focusZ` inside `1920x1080` bounds (`audit_stage_25d.py` `font_and_framing_hygiene`). Always call `design_tokens.assert_glyphs_covered({...})` and inspect mobile legibility (`make_mobile_preview(img, 390)`).
+- Active hero text stays locked sharp at `focusZ` inside `1920x1080` bounds (`audit_stage_25d.py`). Always verify `design_tokens.assert_glyphs_covered({...})` and `make_mobile_preview(img, 390)`.
 
 ---
 
-## 3. Frameless Video Typography, Flow Start/End Frames & Embedded/Pinned 3D UI
+## 3. Video-as-2.5D-Canvas, Flow Start/End Frames & Embedded/Pinned 3D UI
 
-- **`video_real` Polarized Modes** (ZERO fake zoom drift, ZERO corner micro-text, ZERO dark card over dark scrim!):
-  - **Mode A — Frameless Typography as Hero**: `VideoBackgroundPlate(..., grade="cinema_scrim")` + **`draw_video_hero_statement(..., card_box=False)`** — pure frameless monumental center-stage typography (`108–148px`, `> 12:1` contrast, soft shadow + animated accent bar — **NEVER stack a dark-grey rectangle card on top of an already-darkened scrim!**). Time every beat via `WordCueBinder`.
-  - **Mode B — Footage as Pure Proof**: `VideoBackgroundPlate(..., grade="raw")` + minimal source tag + 1-line bottom subtitle.
-- **`video_ai` Start + End Frame Pairs (Flow / Veo Frames-to-Video)**:
-  - ALWAYS generate BOTH **`*_start.png`** (pre-action tension BEFORE climax) AND **`*_end.png`** (post-action climax result) locked to the white-hair IP's hand-drawn dark-ink (`#2A1A17`) cel-shaded style. Embed both in `storyboard_spec.json` (`start_frame_image` + `end_frame_image`). **NEVER draw the already-completed climax on frame 1!**
-- **3D Embedded Screens + Crisp Pin Callouts**:
-  - Prefer physically mounted opaque 3D screens (`place_2d_screen_in_3d` / `place_animated_screen_in_3d`, `alpha=255`, `anti_glare=True`) inside micro-voxel architecture for rich in-world displays (`$1,000,000`, `41 DAYS`, charts), complemented by `rig.export_manifest(..., pin_objects=...)` -> `stage2d_and_ip.draw_pinned_3d_labels(..., cue_binder=binder)` when crisp 1080p overlay callouts are needed.
+- **`video_real` Mode A — Full 2.5D Motion Graphics Over Real Footage (DEFAULT!)**:
+  - **NEVER reduce a 15–20s real-video scene to "darkened footage + plain centered white text"!**
+  - Pre-extract graded frames via `stage2d_and_ip.extract_video_frames_for_stage(mp4, out_dir, grade="cinema_scrim")`, mount `StageVideoBg.mount(vp, { dir, count, fps, t0 })` inside a full HTML stage, and compose rich SVG data flows, live verification dashboards, `Shot` clip-path spotlights, tactile 2D props, multi-depth `CinemaCamera25D` parallax, and causal `StageIPBridge` IP interactions right over the live footage!
+- **`video_real` Mode B — Pure Proof Footage**: `VideoBackgroundPlate(..., grade="raw")` + minimal source tag + 1-line subtitle (ZERO fake zoom drift!).
+- **`video_ai` Start + End Pairs**: Generate BOTH `*_start.png` (pre-climax) and `*_end.png` (post-climax) locked to `#2A1A17` cel-shaded comic linework.
+- **3D Embedded Screens + Crisp Pins**: Mount opaque `place_2d_screen_in_3d` / `place_animated_screen_in_3d` (`alpha=255`, `anti_glare=True`) inside micro-voxel architecture, complemented by `draw_pinned_3d_labels(..., cue_binder=binder)`.
 
 ---
 
-## 4. Interactive Z-Layer Spatial IP (ZERO Corner Mannequin Standing!)
+## 4. Dual-Eye Transparent Lip-Sync & Causal Physical-Coupling IP (ZERO Mannequin Standing!)
 
-- **Anti-Static-Mannequin Rule**: NEVER park the IP statically in the bottom-right corner across scenes. Every scene featuring IP MUST use purposeful physical interaction declared in `ip_interaction`:
-  - **2.5D (`StageIPBridge` inside `CinemaCamera25D`)**:
-    - `StageIPBridge.peekFromEdge(ip, t, t0, t1, { edge: 'right'|'left'|'bottom' })` — peek into frame on cue.
-    - `StageIPBridge.pushCardIn(ip, cardEl, t, t0, dur, { fromSide })` — physically shove a card/dossier onto the stage in sync with the IP's hands.
-    - `StageIPBridge.slideToTarget(ip, t, t0, t1, fromPos, toPos, { pose })` — move across spatial depth to inspect/point at a prop.
-    - `StageIPBridge.recoilOnImpact(ip, t, tImpact, { shockPose })` — physical kickback & shock reaction when stamps slam, errors trigger, or structures collapse.
-    - `StageIPBridge.exitClean(ip, t, t0, { edge })` — clear off-stage cleanly during epic wide reveals or emotional quotes.
-  - **3D Compositing (`MultiPoseIPHost`)**: Use `mode="interactive_move"`, `"edge_pull"`, `"peek_edge"`, `"recoil_dodge"`, `"slide_track"`, or `"hidden"` — NEVER static `mode="corner"` all film!
-- **Custom Poses, Lip-Sync & Compositing Safeguards**:
-  - Key `2x2` chroma sheets via `scripts/key_ip_poses.py` + `scripts/extract_lipsync.py`.
-  - Paint 3D screen textures on 100% opaque (`alpha=255`) backgrounds; resize RGBA sprites via `PIL Image.Resampling.LANCZOS` only; run Gate 3 at `--tier draft` (`854x480`) before `--tier master` (`1920x1080`).
+- **Transparent Mouths + Local-Skin Erasure (`scripts/key_ip_poses.py`)**:
+  - Built-in `assets/default_ip/` poses are cleanly mouth-erased and paired with 100% transparent-background `mouth_*.png` (`UPPER_LIP_RATIO = 0.25`, ZERO hardcoded warm-peach blobs!).
+  - Key custom `2×2` chroma sheets with `scripts/key_ip_poses.py` (dual-eye `blue_iris -> white_sclera -> blush_core` detection + nose-skip + local-skin Telea erasure + `--mouth-override` if needed) and **visually inspect the 5-column `qa_lipsync.png` (`DETECT + 4 states`)** before Gate 2!
+- **6 Causal 2.5D Physical-Coupling Primitives (`StageIPBridge`)**:
+  1. **`pullSwapPanel(ip, oldEl, newEl, t, t0, dur)`**: IP grabs & yanks old panel off-screen while pulling new panel in on the same force vector.
+  2. **`rideBarOrChart(ip, barEl, t, heightPx, { velocity })`**: IP perches atop a live growing/crashing bar or headline — rising with surges and tilting/panicking on crashes!
+  3. **`magnifyingLensScan(ip, revealEl, t, t0, t1, pathPts, { lensRingEl })`**: IP's loupe center live-drives `clip-path: circle(r at lx ly)` on a razor-sharp zoomed X-ray layer!
+  4. **`slapScatterElements(ip, targetEls, t, tImpact)`**: IP swipes/slaps myth text or cards -> ballistic scatter + Newton's-3rd-law IP recoil!
+  5. **`peelCurtainReveal(ip, curtainEl, t, t0, dur)`**: IP grabs top/side curtain ledge and pulls it across the frame to bridge worlds!
+  6. **`liftHeroProp(ip, propEl, t, t0, dur)`**: IP physically hoists a hero stat or prop up into center spotlight!
+  *(Plus `pushCardIn`, `recoilOnImpact`, `peekFromEdge`, `slideToTarget`, `exitClean`, and Z-layer depth sandwiching behind blurred foreground props / in front of monumental background text!)*
+- **True 3D World Talking IP (`voxel_engine.py`)**: Place IP directly inside 3D Blender halls via **`place_talking_ip_in_3d(...)`** + **`animate_3d_ip_motion(...)`** so IP interacts with 3D lighting, DOF, and architectural pillars (NEVER leave 3D scenes IP-empty or trapped as a flat corner sticker!).

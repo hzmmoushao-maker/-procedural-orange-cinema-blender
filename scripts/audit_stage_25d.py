@@ -852,7 +852,7 @@ def audit_stage(
         })
 
     # ----------------------------------------------------------------------
-    # v8.1.0+ CHECK D: Interactive IP Check (Anti-Static-Corner-Mannequin)
+    # v8.3.0 CHECK D: Interactive IP Check (Anti-Static-Corner-Mannequin & Causal Coupling!)
     # ----------------------------------------------------------------------
     ip_static_fail = False
     ip_detail = "no StageIPBridge mounted (exempt)"
@@ -860,13 +860,18 @@ def audit_stage(
         tot_s = max(1, int(ip_tel.get("totalSamples", 0)))
         vis_ratio = int(ip_tel.get("visibleSamples", 0)) / float(tot_s)
         max_trv = float(ip_tel.get("maxTravelPx", 0.0))
+        max_trv_z = float(ip_tel.get("maxTravelZ", 0.0))
         inter_cnt = int(ip_tel.get("interactionCount", 0))
+        coupled_cnt = int(ip_tel.get("coupledCount", 0))
+        coupled_list = ip_tel.get("coupledInteractions") or []
         n_poses = len(ip_tel.get("uniquePoses") or [])
         if dur >= 5.0 and vis_ratio >= 0.55 and max_trv < 25.0 and inter_cnt == 0 and n_poses <= 1:
             ip_static_fail = True
+        elif dur >= 8.0 and vis_ratio >= 0.45 and coupled_cnt == 0 and max_trv_z < 40.0 and (max_trv < 180.0 or n_poses < 2):
+            ip_static_fail = True
         ip_detail = (
-            f"travel={max_trv:.0f}px, interactions={ip_tel.get('interactionsUsed') or []}, "
-            f"poses={n_poses}, vis={vis_ratio * 100:.0f}%"
+            f"travel={max_trv:.0f}px (dz={max_trv_z:.0f}), coupled={coupled_cnt} {coupled_list}, "
+            f"interactions={ip_tel.get('interactionsUsed') or []}, poses={n_poses}, vis={vis_ratio * 100:.0f}%"
         )
 
     # ----------------------------------------------------------------------
@@ -892,11 +897,13 @@ def audit_stage(
     teleports = int(drunk_tel["teleportCount"])
     max_roll = float(drunk_tel["maxUnmotivatedRollDeg"])
     breath_px = float(drunk_tel["breathPx"])
+    max_vel_pf = float(tel.get("maxScreenVelPxPerFrame", 0.0))
     no_drunk_ok = (
         drunk_revs == 0
         and teleports == 0
         and max_roll <= 3.0
         and breath_px <= 1.2
+        and max_vel_pf <= 240.0
     )
 
     checks = [
@@ -914,7 +921,8 @@ def audit_stage(
             "pass": no_drunk_ok,
             "detail": (
                 f"drunkReversals={drunk_revs} (==0), teleports={teleports} (==0), "
-                f"maxRoll={max_roll:.2f}deg (<=3.0), breathPx={breath_px:.2f} (<=1.2) [{drunk_tel['source']}]"
+                f"maxRoll={max_roll:.2f}deg (<=3.0), breathPx={breath_px:.2f} (<=1.2), "
+                f"peakVel={max_vel_pf:.1f}px/f (<=240.0) [{drunk_tel['source']}]"
             ),
         },
         {

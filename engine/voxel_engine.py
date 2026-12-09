@@ -1029,6 +1029,276 @@ def place_ip_in_3d_world(name: str, pose_png_path, height_m: float = 2.6,
     return obj, tex
 
 
+def place_talking_ip_in_3d(
+    name: str,
+    pose_name: str = "front",
+    lip_sync_path=None,
+    ip_dir=None,
+    seg_t0: float = 0.0,
+    fps: int = 30,
+    total_frames: int = 300,
+    height_m: float = 2.1,
+    location=(0.0, 0.0, 0.0),
+    rotation_euler=(0.0, 0.0, 0.0),
+    flip: bool = False,
+    emit: float = 0.38,
+    face_camera=None,
+    cache_dir=None,
+    ground_shadow: bool = True,
+):
+    """v8.3.0 True 3D World Talking IP Actor: places the white-hair IP physically INSIDE the
+    Blender 3D architectural world with real 3D parallax, pillar/prop occlusion, optical DOF,
+    contact ground shadow, and live 4-state audio-synced lip-sync (`closed`/`small`/`open`/`wide_o`)
+    driven by `CONSTANT`-keyframed ShaderNodeMix selectors (100% deterministic under CLI render,
+    and automatically bridges to system `python3` when Blender's bundled Python lacks Pillow!)."""
+    import json
+    import shutil
+    import subprocess
+    import tempfile
+
+    MOUTH_STATES = ("closed", "small", "open", "wide_o")
+    cdir = Path(cache_dir) if cache_dir is not None else (Path(tempfile.gettempdir()) / "v83_ip3d_cache")
+    cdir.mkdir(parents=True, exist_ok=True)
+    tag = f"{pose_name}_{'f' if flip else 'n'}"
+    state_paths = [cdir / f"{tag}_m{idx}.png" for idx in range(4)]
+
+    # Bake the 4 composite RGBA states (pose + transparent mouth) if not already cached
+    if not all(p.exists() and p.stat().st_size > 128 for p in state_paths):
+        try:
+            from stage2d_and_ip import MultiPoseIPHost
+
+            host = MultiPoseIPHost(
+                ip_dir=Path(ip_dir) if ip_dir is not None else None,
+                target_height_1080=960,
+                fallback_default=True,
+                lip_sync_path=None,
+            )
+            for idx, st in enumerate(MOUTH_STATES):
+                im = host.get_pose(pose_name, flip=flip, mouth_state=st)
+                if im is None:
+                    raise FileNotFoundError(f"IP pose '{pose_name}' not found in {host.search_dirs}")
+                im.save(state_paths[idx])
+        except ImportError:
+            # Blender's bundled Python lacks Pillow/OpenCV — bake cleanly via system python3!
+            eng_dir = str(Path(__file__).resolve().parent)
+            py_candidates = [
+                "/Library/Frameworks/Python.framework/Versions/3.12/bin/python3",
+                "/opt/homebrew/bin/python3",
+                "/usr/local/bin/python3",
+                shutil.which("python3") or "python3",
+            ]
+            sys_py = next((p for p in py_candidates if p and Path(p).exists() and "Blender.app" not in str(p)), "python3")
+            helper = "\n".join([
+                "import sys",
+                "from pathlib import Path",
+                f"sys.path.insert(0, {eng_dir!r})",
+                "from stage2d_and_ip import MOUTH_STATES, MultiPoseIPHost",
+                f"ip_dir = Path({str(ip_dir)!r}) if {ip_dir is not None!r} else None",
+                "host = MultiPoseIPHost(ip_dir=ip_dir, target_height_1080=960, fallback_default=True)",
+                f"cdir = Path({str(cdir)!r})",
+                "cdir.mkdir(parents=True, exist_ok=True)",
+                "for idx, st in enumerate(MOUTH_STATES):",
+                f"    im = host.get_pose({pose_name!r}, flip={bool(flip)!r}, mouth_state=st)",
+                "    assert im is not None, f'Pose not found in {host.search_dirs}'",
+                f"    im.save(cdir / f'{tag}_m{{idx}}.png')",
+            ])
+            subprocess.run([sys_py, "-c", helper], check=True)
+
+    # Pure-stdlib lipSync.json loader (zero PIL dependency inside Blender!)
+    lip_fps = 30.0
+    lip_codes = []
+    if lip_sync_path is not None and Path(lip_sync_path).exists():
+        try:
+            ls_data = json.loads(Path(lip_sync_path).read_text(encoding="utf-8"))
+            lip_fps = float(ls_data.get("fps", 30.0))
+            raw_codes = ls_data.get("codes") or ls_data.get("states") or []
+            for c in raw_codes:
+                if isinstance(c, int):
+                    lip_codes.append(max(0, min(3, c)))
+                elif isinstance(c, str) and c in MOUTH_STATES:
+                    lip_codes.append(MOUTH_STATES.index(c))
+                else:
+                    lip_codes.append(0)
+        except Exception:
+            lip_codes = []
+
+    mat = bpy.data.materials.new(name=f"IP3DTalk_{name}")
+    mat.use_nodes = True
+    if hasattr(mat, "surface_render_method"):
+        try:
+            mat.surface_render_method = "DITHERED"
+        except Exception:
+            pass
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.92
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.02
+
+    tex_nodes = []
+    iw, ih = 1, 1
+    for idx, fp in enumerate(state_paths):
+        img = bpy.data.images.load(str(fp), check_existing=False)
+        img.colorspace_settings.name = "sRGB"
+        if idx == 0:
+            iw, ih = int(img.size[0] or 1), int(img.size[1] or 1)
+        t_node = nt.nodes.new("ShaderNodeTexImage")
+        t_node.image = img
+        t_node.interpolation = "Linear"
+        t_node.extension = "CLIP"
+        tex_nodes.append(t_node)
+
+    width_m = height_m * (iw / float(max(1, ih)))
+
+    # Cascade 3 RGBA mix stages driven by CONSTANT-stepped Value selectors (s1=small, s2=open, s3=wide_o)
+    def _mix_rgba(col_a, alp_a, col_b, alp_b, val_node):
+        mc = nt.nodes.new("ShaderNodeMix")
+        mc.data_type = "RGBA"
+        mc.clamp_factor = True
+        nt.links.new(val_node.outputs["Value"], mc.inputs["Factor"])
+        nt.links.new(col_a, mc.inputs[6])
+        nt.links.new(col_b, mc.inputs[7])
+
+        ma = nt.nodes.new("ShaderNodeMix")
+        ma.data_type = "FLOAT"
+        ma.clamp_factor = True
+        nt.links.new(val_node.outputs["Value"], ma.inputs["Factor"])
+        nt.links.new(alp_a, ma.inputs[2])
+        nt.links.new(alp_b, ma.inputs[3])
+        return mc.outputs[2], ma.outputs[0]
+
+    sel_nodes = []
+    cur_c, cur_a = tex_nodes[0].outputs["Color"], tex_nodes[0].outputs["Alpha"]
+    for idx in (1, 2, 3):
+        vn = nt.nodes.new("ShaderNodeValue")
+        vn.label = f"MouthSel_{idx}"
+        vn.outputs["Value"].default_value = 0.0
+        sel_nodes.append(vn)
+        cur_c, cur_a = _mix_rgba(cur_c, cur_a, tex_nodes[idx].outputs["Color"], tex_nodes[idx].outputs["Alpha"], vn)
+
+    nt.links.new(cur_c, bsdf.inputs["Base Color"])
+    nt.links.new(cur_a, bsdf.inputs["Alpha"])
+    if emit > 0.0:
+        nt.links.new(cur_c, bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = float(emit)
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    # Keyframe mouth state transitions cleanly across 1..total_frames with CONSTANT interpolation!
+    if lip_codes:
+        prev_code = -1
+        for f in range(1, int(total_frames) + 1):
+            gt = float(seg_t0) + (f - 1) / float(max(1, fps))
+            lidx = max(0, min(len(lip_codes) - 1, int(round(gt * lip_fps))))
+            code = int(lip_codes[lidx])
+            if code != prev_code or f == 1:
+                for idx_s, vn in enumerate(sel_nodes, start=1):
+                    vn.outputs["Value"].default_value = 1.0 if code == idx_s else 0.0
+                    vn.outputs["Value"].keyframe_insert("default_value", frame=f)
+                prev_code = code
+        if nt.animation_data and nt.animation_data.action:
+            for fc in nt.animation_data.action.fcurves:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "CONSTANT"
+
+    mesh = bpy.data.meshes.new(f"MeshIP3DTalk_{name}")
+    hw = width_m * 0.5
+    verts = [(-hw, 0.0, 0.0), (hw, 0.0, 0.0), (hw, 0.0, height_m), (-hw, 0.0, height_m)]
+    mesh.from_pydata(verts, [], [(0, 1, 2, 3)])
+    uv_layer = mesh.uv_layers.new(name="UVMap")
+    for i, uv in enumerate([(0, 0), (1, 0), (1, 1), (0, 1)]):
+        uv_layer.data[i].uv = uv
+    mesh.materials.append(mat)
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = location
+    obj.rotation_euler = rotation_euler
+    bpy.context.collection.objects.link(obj)
+
+    if ground_shadow:
+        # Subtle soft elliptical contact shadow parented to IP feet so it reads grounded on 3D floor!
+        sm = bpy.data.meshes.new(f"MeshIPShadow_{name}")
+        segs = 24
+        rx, ry = width_m * 0.42, width_m * 0.16
+        sverts = [(0.0, 0.0, 0.012)] + [
+            (rx * math.cos(2 * math.pi * k / segs), ry * math.sin(2 * math.pi * k / segs), 0.012)
+            for k in range(segs)
+        ]
+        sfaces = [(0, k + 1, (k + 1) % segs + 1) for k in range(segs)]
+        sm.from_pydata(sverts, [], sfaces)
+        smat = bpy.data.materials.new(name=f"IPShadowMat_{name}")
+        smat.use_nodes = True
+        if hasattr(smat, "surface_render_method"):
+            try:
+                smat.surface_render_method = "BLENDED"
+            except Exception:
+                pass
+        snt = smat.node_tree
+        snt.nodes.clear()
+        sout = snt.nodes.new("ShaderNodeOutputMaterial")
+        sbsdf = snt.nodes.new("ShaderNodeBsdfPrincipled")
+        sbsdf.inputs["Base Color"].default_value = (0.01, 0.01, 0.015, 1.0)
+        sbsdf.inputs["Roughness"].default_value = 1.0
+        sbsdf.inputs["Alpha"].default_value = 0.42
+        snt.links.new(sbsdf.outputs["BSDF"], sout.inputs["Surface"])
+        sm.materials.append(smat)
+        sobj = bpy.data.objects.new(f"{name}_GroundShadow", sm)
+        sobj.parent = obj
+        bpy.context.collection.objects.link(sobj)
+
+    if face_camera is not None:
+        cns = obj.constraints.new(type="LOCKED_TRACK")
+        cns.target = face_camera
+        cns.track_axis = "TRACK_NEGATIVE_Y"
+        cns.lock_axis = "LOCK_Z"
+    return obj, mat
+
+
+def animate_3d_ip_motion(
+    obj,
+    waypoints: list,
+    fps: int = 30,
+    default_curve: str = "cinema_glide",
+    hop_amp: float = 0.05,
+):
+    """Smoothly animate a 3D talking IP actor across timed world waypoints
+    `[{"t": 0.0, "loc": (x,y,z), "scale": 1.0, "rot_z_deg": 0.0, "hop": True}, ...]`
+    using silky monotonic cinema curves (zero linear robot slide!)."""
+    if not waypoints:
+        return
+    from cinema_camera import eval_speed_curve
+
+    wps = sorted(waypoints, key=lambda w: float(w["t"]))
+    for i in range(len(wps) - 1):
+        a, b = wps[i], wps[i + 1]
+        t0, t1 = float(a["t"]), float(b["t"])
+        f0 = max(1, int(round(t0 * fps)) + 1)
+        f1 = max(f0, int(round(t1 * fps)) + 1)
+        loc0 = Vector(a.get("loc", obj.location))
+        loc1 = Vector(b.get("loc", loc0))
+        sc0 = float(a.get("scale", 1.0))
+        sc1 = float(b.get("scale", sc0))
+        rz0 = math.radians(float(a.get("rot_z_deg", 0.0)))
+        rz1 = math.radians(float(b.get("rot_z_deg", math.degrees(rz0))))
+        curve = str(b.get("curve", default_curve))
+        do_hop = bool(b.get("hop", (loc1 - loc0).length > 0.35))
+        span = max(1, f1 - f0)
+        for f in range(f0, f1 + 1):
+            u = (f - f0) / float(span)
+            e = eval_speed_curve(curve, u)
+            p = loc0.lerp(loc1, e)
+            if do_hop and hop_amp > 0.0:
+                p = Vector((p.x, p.y, p.z + abs(math.sin(u * math.pi * 2.0)) * hop_amp * math.sin(u * math.pi)))
+            s = lerp(sc0, sc1, e)
+            obj.location = p
+            obj.scale = (s, s, s)
+            obj.rotation_euler[2] = lerp(rz0, rz1, e)
+            obj.keyframe_insert("location", frame=f)
+            obj.keyframe_insert("scale", frame=f)
+            obj.keyframe_insert("rotation_euler", index=2, frame=f)
+
+
 def animate_3d_ip_hop(obj, base_loc, f_start: int, f_end: int, fps: int = 30,
                       bpm: float = 128.0, hop_amp: float = 0.09, phase: float = 0.0):
     bx, by, bz = base_loc

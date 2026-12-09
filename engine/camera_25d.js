@@ -218,16 +218,20 @@
     return (e + settle) * (amp != null ? amp : 1.0);
   }
 
+  // v8.3.0 Silky Cinema Speed-Graph Curves (strictly <= 2.82x peak, zero violent 5.8x whips, zero frame-1 jump!)
   var SPEED_CURVES = {
-    snap_settle:         function (u) { return cubicBezier(u, 0.24, 0.0, 0.14, 1.0); },
-    ease_in_out_quint:   function (u) { return cubicBezier(u, 0.83, 0.0, 0.17, 1.0); },
-    snappy_station_whip: function (u) { return cubicBezier(u, 0.72, 0.0, 0.20, 1.0); },
-    comma_push:          function (u) { return cubicBezier(u, 0.16, 0.88, 0.24, 1.0); },
-    ease_in_out_cinema:  function (u) { return cubicBezier(u, 0.44, 0.0, 0.56, 1.0); },
-    slow_in_fast_out:    function (u) { return cubicBezier(u, 0.68, 0.0, 0.90, 0.28); },
-    fast_in_slow_out:    function (u) { return cubicBezier(u, 0.12, 0.86, 0.22, 1.0); },
-    dramatic_s_surge:    function (u) { return cubicBezier(u, 0.80, 0.0, 0.18, 1.0); },
-    weighted_steadicam:  function (u) { return cubicBezier(u, 0.26, 0.08, 0.28, 1.0); },
+    cinema_glide:        function (u) { return cubicBezier(u, 0.42, 0.0, 0.30, 1.0); },
+    ease_in_out_cinema:  function (u) { return cubicBezier(u, 0.45, 0.0, 0.55, 1.0); },
+    ease_slow_to_fast:   function (u) { return cubicBezier(u, 0.50, 0.0, 0.80, 0.54); },
+    ease_fast_to_slow:   function (u) { return cubicBezier(u, 0.20, 0.46, 0.45, 1.0); },
+    snap_settle:         function (u) { return cubicBezier(u, 0.36, 0.0, 0.22, 1.0); },
+    ease_in_out_quint:   function (u) { return cubicBezier(u, 0.62, 0.0, 0.38, 1.0); },
+    snappy_station_whip: function (u) { return cubicBezier(u, 0.56, 0.0, 0.28, 1.0); },
+    comma_push:          function (u) { return cubicBezier(u, 0.28, 0.12, 0.24, 1.0); },
+    slow_in_fast_out:    function (u) { return cubicBezier(u, 0.50, 0.0, 0.80, 0.54); },
+    fast_in_slow_out:    function (u) { return cubicBezier(u, 0.20, 0.46, 0.38, 1.0); },
+    dramatic_s_surge:    function (u) { return cubicBezier(u, 0.60, 0.0, 0.32, 1.0); },
+    weighted_steadicam:  function (u) { return cubicBezier(u, 0.38, 0.0, 0.34, 1.0); },
     overshoot_settle:    function (u) {
       u = clamp01(u);
       if (u >= 0.998) return 1;
@@ -239,13 +243,13 @@
 
   function sanitizeCameraCurve(name) {
     if (!name || name === 'anticipation_burst' || name === 'overshoot_settle' || !SPEED_CURVES[name]) {
-      return 'ease_in_out_quint';
+      return 'cinema_glide';
     }
     return name;
   }
 
   function evalCurve(name, u) {
-    var fn = SPEED_CURVES[name] || SPEED_CURVES.ease_in_out_cinema;
+    var fn = SPEED_CURVES[name] || SPEED_CURVES.cinema_glide;
     return fn(clamp01(u));
   }
 
@@ -337,8 +341,8 @@
       var rollEnd = cfg.rollEnd != null ? cfg.rollEnd : 0.0;
       var arcX = cfg.arcX != null ? cfg.arcX : (s0.x + tx) * 0.5;
       var arcY = cfg.arcY != null ? cfg.arcY : (s0.y + ty) * 0.5;
-      var moveCurve = sanitizeCameraCurve(cfg.moveCurve || 'snappy_station_whip');
-      var holdCurve = sanitizeCameraCurve(cfg.holdCurve || 'comma_push');
+      var moveCurve = sanitizeCameraCurve(cfg.moveCurve || 'cinema_glide');
+      var holdCurve = sanitizeCameraCurve(cfg.holdCurve || 'ease_in_out_cinema');
       var motivatedRoll = isRollMotivated(cfg, s0, rollEnd, bankDeg);
 
       registerShot('station_hop_move', tMove0, tMove1, moveCurve, function (u) {
@@ -435,7 +439,7 @@
      */
     function addShotSizePunch(t0, t1, target, cfg) {
       cfg = cfg || {};
-      var desired = Object.assign({ shotSize: 'CLOSEUP', curve: 'ease_in_out_quint', bankDeg: 0.0 }, cfg);
+      var desired = Object.assign({ shotSize: 'CLOSEUP', curve: 'cinema_glide', bankDeg: 0.0 }, cfg);
       return addFocusZoom(t0, t1, target, desired);
     }
 
@@ -453,7 +457,7 @@
       var f1 = cfg.focusZ1 != null ? Number(cfg.focusZ1) : (cfg.focusZ != null ? Number(cfg.focusZ) : z1);
       var bankDeg = cfg.bankDeg != null ? cfg.bankDeg : 0.0;
       var rollEnd = cfg.roll1 != null ? cfg.roll1 : 0.0;
-      var curve = sanitizeCameraCurve(cfg.curve || 'dramatic_s_surge');
+      var curve = sanitizeCameraCurve(cfg.curve || 'cinema_glide');
       var bowX = cfg.bowX != null ? Number(cfg.bowX) : 0;
       var bowY = cfg.bowY != null ? Number(cfg.bowY) : 0;
       var arcX = cfg.arcX != null ? cfg.arcX : (s0.x + x1) * 0.5 + bowX;
@@ -490,7 +494,7 @@
       var f1 = cfg.focusZ1 != null ? Number(cfg.focusZ1) : (cfg.focusZ != null ? Number(cfg.focusZ) : s0.focusZ);
       var bankDeg = cfg.bankDeg != null ? cfg.bankDeg : 0.0;
       var roll1 = cfg.roll1 != null ? cfg.roll1 : 0.0;
-      var curve = sanitizeCameraCurve(cfg.curve || 'dramatic_s_surge');
+      var curve = sanitizeCameraCurve(cfg.curve || 'cinema_glide');
       var bowX = cfg.bowX != null ? Number(cfg.bowX) : 0;
       var arcX = cfg.arcX != null ? cfg.arcX : (s0.x + x1) * 0.5 + bowX;
       var arcY = cfg.arcY != null ? cfg.arcY : (s0.y + y1) * 0.5;
@@ -524,7 +528,7 @@
       var f1 = cfg.focusZ1 != null ? Number(cfg.focusZ1) : (cfg.focusZ != null ? Number(cfg.focusZ) : s0.focusZ);
       var bankDeg = cfg.bankDeg != null ? cfg.bankDeg : 0.0;
       var roll1 = cfg.roll1 != null ? cfg.roll1 : 0.0;
-      var curve = sanitizeCameraCurve(cfg.curve || 'snappy_station_whip');
+      var curve = sanitizeCameraCurve(cfg.curve || 'cinema_glide');
       var arcX = cfg.arcX != null ? cfg.arcX : (s0.x + x1) * 0.5;
       var arcY = cfg.arcY != null ? cfg.arcY : (s0.y + y1) * 0.5;
       var motivatedRoll = isRollMotivated(cfg, s0, roll1, bankDeg);
@@ -1425,24 +1429,38 @@
         }
       }
 
-      // Measure lockedHoldRatio + continuous frozen camera spans (`maxDeadHoldSec`, `longDeadHolds`)
-      var holdStep = 0.05;
+      // Measure lockedHoldRatio + continuous frozen camera spans + peak 30fps screen velocity (px/frame)
+      var holdStep = 1.0 / 30.0;
       var totalHoldSpan = 0;
       var totalSpan = Math.max(1e-4, s1 - s0);
       var prevH = evalCameraAt(s0);
       var curHoldStart = null;
       var maxDeadHoldSec = 0;
       var longDeadHolds = [];
+      var maxScreenVelPxPerFrame = 0;
       for (var th = s0 + holdStep; th <= s1 + 1e-6; th += holdStep) {
         var tPrevH = th - holdStep;
         var tCur = Math.min(s1, th);
-        var dtH = tCur - tPrevH;
+        var dtH = Math.max(1e-4, tCur - tPrevH);
         var curH = evalCameraAt(tCur);
         var hdx = Math.abs(curH.x - prevH.x);
         var hdy = Math.abs(curH.y - prevH.y);
         var hdz = Math.abs((curH.z || 0) - (prevH.z || 0));
         var hdlnZ = Math.abs(Math.log(Math.max(1e-4, curH.zoom)) - Math.log(Math.max(1e-4, prevH.zoom)));
         var hdRoll = Math.abs((curH.roll || 0) - (prevH.roll || 0));
+        // Check peak apparent screen velocity per 30fps frame (skip registered cut bridges!)
+        var inCutBridge = false;
+        for (var cb = 0; cb < cutTimes.length; cb++) {
+          if (Math.abs(tCur - cutTimes[cb].t) <= Math.max(0.15, cutTimes[cb].dur || 0.15)) {
+            inCutBridge = true;
+            break;
+          }
+        }
+        if (!inCutBridge && dtH >= 0.015) {
+          var stepPx = Math.hypot(hdx, hdy) * Math.min(curH.zoom, prevH.zoom);
+          var pxPerFrame = stepPx * ((1.0 / 30.0) / dtH);
+          if (pxPerFrame > maxScreenVelPxPerFrame) maxScreenVelPxPerFrame = pxPerFrame;
+        }
         var isZeroVel = (hdx < 0.15 && hdy < 0.15 && hdz < 0.15 && hdlnZ < 0.001 && hdRoll < 0.01);
         if (isZeroVel) {
           totalHoldSpan += dtH;
@@ -1511,6 +1529,7 @@
         lockedHoldRatio: lockedHoldRatio,
         maxDeadHoldSec: Number(maxDeadHoldSec.toFixed(2)),
         longDeadHolds: longDeadHolds,
+        maxScreenVelPxPerFrame: Number(maxScreenVelPxPerFrame.toFixed(1)),
         breathPx: Number(breathPx.toFixed(3)),
         sluggishCreepCount: 0,
         sluggishLegs: sluggishLegs,

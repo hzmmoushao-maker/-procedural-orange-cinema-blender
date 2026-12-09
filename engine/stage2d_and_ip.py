@@ -133,7 +133,7 @@ def make_mobile_preview(img_1080: Image.Image, phone_w: int = 390) -> Image.Imag
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_IP_DIR = SKILL_ROOT / "assets" / "default_ip"
 MOUTH_STATES = ("closed", "small", "open", "wide_o")
-DEFAULT_MOUTH_UPPER_LIP_RATIO = 0.3125
+DEFAULT_MOUTH_UPPER_LIP_RATIO = 0.25
 
 
 # ---------------------------------------------------------------------------
@@ -301,7 +301,14 @@ class MultiPoseIPHost:
         flip: bool = False,
         mouth_state: Optional[str] = None,
     ) -> Optional[Image.Image]:
-        mkey = mouth_state if (mouth_state in MOUTH_STATES) else "base"
+        # v8.3.0: If the pose PNG has its static mouth cleanly erased (`mouthErased: True`)
+        # and no explicit lip-sync state is supplied, default to `"closed"` so it NEVER looks mouthless!
+        eff_mouth = mouth_state
+        if eff_mouth not in MOUTH_STATES:
+            pcfg = self.mouth_anchors.get(pose_name) or {}
+            if pcfg.get("mouthEnabled") is not False and pcfg.get("mouthErased", False):
+                eff_mouth = "closed"
+        mkey = eff_mouth if (eff_mouth in MOUTH_STATES) else "base"
         key = f"{pose_name}_{'f' if flip else 'n'}_{mkey}"
         if key in self.cache:
             return self.cache[key]
@@ -441,7 +448,20 @@ class MultiPoseIPHost:
                 y_off = lerp(im.height * base_scale * 0.72, float(cur.get("y_offset", 18.0)), eu)
                 rot_deg = lerp(float(cur.get("rot0", -6.0)), float(cur.get("rot1", 0.0)), eu)
         elif mode == "slide_track":
-            base_x = lerp(float(cur.get("x0", 80.0)), float(cur.get("x1", 1320.0)), ease_sfs(mu, 3.2))
+            side = str(cur.get("side", "")).lower()
+            if "x0" in cur or "x1" in cur:
+                sx0 = float(cur.get("x0", 80.0))
+                sx1 = float(cur.get("x1", 1320.0))
+            elif side == "right":
+                sx0 = canvas_1080.width + 40.0
+                sx1 = float(cur.get("x", canvas_1080.width - im.width * base_scale - 48.0))
+            elif side == "left":
+                sx0 = -im.width * base_scale - 40.0
+                sx1 = float(cur.get("x", 48.0))
+            else:
+                sx0 = float(cur.get("x0", 80.0))
+                sx1 = float(cur.get("x1", 1320.0))
+            base_x = lerp(sx0, sx1, ease_sfs(mu, 2.35))
             enter_y = 0.0
         elif mode == "scale_push":
             base_scale = lerp(float(cur.get("scale0", 0.96)), float(cur.get("scale1", 1.18)), ease_expo(mu, 3.4))
@@ -922,16 +942,67 @@ class VideoBackgroundPlate:
         return self.frames[idx]
 
 
+def extract_video_frames_for_stage(
+    video_path: Union[Path, str],
+    out_dir: Union[Path, str],
+    clip_start_s: float = 0.0,
+    clip_end_s: Optional[float] = None,
+    fps: float = 30.0,
+    target_size: Tuple[int, int] = (1280, 720),
+    grade: str = "cinema_scrim",
+    speed: float = 1.0,
+    loop: bool = True,
+    jpeg_quality: int = 86,
+) -> dict:
+    """v8.3.0 Video-as-2.5D-Canvas Bridge: pre-extract graded real-footage frames (`f_0000.jpg`...)
+    so ANY 2.5D HTML stage (`engine/stage_video_bg.js` + `CinemaCamera25D` + `KineticType` +
+    `StageIPBridge`) can treat real footage as a first-class motion-graphics canvas surface
+    (just like `paper` and `noir`) with 100% deterministic headless-Chrome frame stepping!"""
+    out_p = Path(out_dir)
+    out_p.mkdir(parents=True, exist_ok=True)
+    plate = VideoBackgroundPlate(
+        Path(video_path),
+        target_size=target_size,
+        clip_start_s=clip_start_s,
+        clip_end_s=clip_end_s,
+        grade=grade,
+        speed=speed,
+        loop=loop,
+    )
+    dur = (
+        max(0.1, float(clip_end_s) - float(clip_start_s))
+        if clip_end_s is not None
+        else max(0.1, len(plate.frames) / max(1.0, plate.src_fps))
+    )
+    n_out = max(1, int(round(dur * float(fps))))
+    for idx in range(n_out):
+        local_t = idx / float(fps)
+        frm = plate.at_time(local_t)
+        cv2.imwrite(str(out_p / f"f_{idx:04d}.jpg"), frm, [int(cv2.IMWRITE_JPEG_QUALITY), int(jpeg_quality)])
+    meta = {
+        "source": str(video_path),
+        "fps": float(fps),
+        "count": n_out,
+        "duration_s": round(dur, 3),
+        "width": int(target_size[0]),
+        "height": int(target_size[1]),
+        "grade": grade,
+        "pattern": "f_{04d}.jpg",
+    }
+    (out_p / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return meta
+
+
 # ---------------------------------------------------------------------------
 # Designed High-Tension Cross-Scene Transitions (ONLY between DIFFERENT color families or dimensions!)
 # NEVER use these to flip between two same-color 2D slides — use CinemaCamera25D continuous camera instead!
 # ---------------------------------------------------------------------------
 def optical_whip_bridge(img_a: np.ndarray, img_b: np.ndarray, u: float,
                         axis: str = "x", direction: int = -1) -> np.ndarray:
-    """Fast optical camera whip-pan bridge (6-9 frames = 0.22-0.30s) with heavy
-    directional shutter streak blur peaking mid-whip — cross-scene / cross-dimension ONLY!"""
+    """Silky optical camera whip-pan bridge (recommended 0.40-0.55s = 12-16 frames) with
+    smooth cinema S-curve acceleration/deceleration & proportional directional shutter blur."""
     H, W = img_a.shape[:2]
-    e = ease_sfs(u, 3.8)
+    e = ease_sfs(u, 2.45)
     out = np.zeros_like(img_a)
     if axis == "x":
         shift = int(round(W * e))
@@ -982,7 +1053,7 @@ def mask_wipe_transition(
     cross-dimension (2D <-> 3D <-> Video) scene boundaries with a crisp leading accent edge!
     Shapes: 'diagonal_slash' | 'center_split' | 'accent_bar' | 'iris_zoom'."""
     H, W = img_a.shape[:2]
-    e = ease_sfs(clamp01(u), 3.6)
+    e = ease_sfs(clamp01(u), 2.35)
     acc_rgb = resolve_accent_rgb(accent)
     acc_bgr = np.array([acc_rgb[2], acc_rgb[1], acc_rgb[0]], dtype=np.uint8)
 
@@ -1025,7 +1096,7 @@ def morph_zoom_transition(
     """High-tension Match/Morph Zoom Transition (形变/匹配缩放转场) bridging cross-color or
     2D <-> 3D <-> Video scenes by scaling outgoing & incoming frames along matching optical momentum."""
     H, W = img_a.shape[:2]
-    e = ease_sfs(clamp01(u), 3.4)
+    e = ease_sfs(clamp01(u), 2.25)
     sign = 1.0 if direction == "in" else -1.0
     sc_a = 1.0 + sign * 0.28 * e
     sc_b = 1.0 - sign * 0.22 * (1.0 - e)

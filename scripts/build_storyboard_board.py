@@ -290,6 +290,9 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
                 "camera_intent": str(fr.get("camera_intent", "") or "").strip(),
                 "transition_bridge": str(fr.get("transition_bridge", "") or "").strip(),
                 "ip_interaction": str(fr.get("ip_interaction", "") or "").strip(),
+                "motion_to_next": str(fr.get("motion_to_next", "") or "").strip(),
+                "element_morph": str(fr.get("element_morph", "") or "").strip(),
+                "ease_curve": str(fr.get("ease_curve", "") or "").strip(),
             })
 
         assets_out = []
@@ -376,6 +379,7 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
             "visual_enactment": str(sc.get("visual_enactment", "") or "").strip(),
             "camera_intent": str(sc.get("camera_intent", "") or "").strip(),
             "transition_bridge": str(sc.get("transition_bridge", "") or "").strip(),
+            "bridge_to_next": str(sc.get("bridge_to_next", "") or sc.get("transition_bridge", "") or sc.get("transition_out", "")).strip(),
             "ip_interaction": str(sc.get("ip_interaction", "") or "").strip(),
             "missing_3d_preview_warning": missing_3d_preview_warn,
             "assets": assets_out,
@@ -871,6 +875,177 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
   .modal-box img {{ width: 100%; max-height: 620px; display: block; object-fit: contain; background: #090a0a; }}
   .modal-info {{ padding: 14px 18px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); }}
   .modal-top {{ display: flex; justify-content: space-between; align-items: center; }}
+
+  /* v8.3.0 Frontal-AI Style Vertical-Column Motion-Continuity Matrix (ZERO vh units!) */
+  .board-mode-bar {{
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-bottom: 12px; flex-wrap: wrap;
+  }}
+  .mode-switch {{
+    display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--line);
+  }}
+  .mode-switch button {{
+    border: 0; background: transparent; color: var(--text-2); cursor: pointer;
+    padding: 5px 13px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    transition: background .15s, color .15s;
+  }}
+  .mode-switch button.active {{
+    background: var(--accent); color: #fff;
+  }}
+  .matrix-hint {{ font-size: 12px; color: var(--text-2); }}
+  .matrix-scroll {{
+    display: flex; align-items: flex-start; gap: 14px;
+    overflow-x: auto; padding-bottom: 16px;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.22) transparent;
+  }}
+  .matrix-tokens-col {{
+    flex: 0 0 248px; width: 248px; display: flex; flex-direction: column; gap: 10px;
+    padding: 12px; border-radius: 14px;
+    background: rgba(22, 24, 28, 0.88); border: 1px solid var(--line-2);
+  }}
+  .mx-col-pill {{
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 11px; border-radius: 10px;
+    background: rgba(255,255,255,0.06); border: 1px solid var(--line-2);
+    font-size: 13px; font-weight: 700; color: var(--text);
+  }}
+  .mx-token-block {{
+    padding: 10px; border-radius: 10px; background: rgba(255,255,255,0.025);
+    border: 1px solid var(--line); display: flex; flex-direction: column; gap: 7px;
+  }}
+  .mx-token-k {{
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted);
+  }}
+  .mx-swatch-grid {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }}
+  .mx-swatch-chip {{
+    height: 24px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.16);
+  }}
+  .mx-surface-row {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }}
+  .mx-surface-box {{
+    padding: 7px 8px; border-radius: 7px; font-size: 11px; font-weight: 600;
+    border: 1px solid rgba(255,255,255,0.12); text-align: center;
+  }}
+  .mx-mini-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }}
+  .mx-mini-thumb {{
+    border-radius: 7px; overflow: hidden; border: 1px solid var(--line);
+    background: #ececeb; cursor: pointer;
+  }}
+  .mx-mini-thumb img {{ width: 100%; height: 68px; object-fit: contain; display: block; }}
+  .mx-mini-thumb span {{
+    display: block; padding: 3px 5px; font-size: 10px; color: #ddd;
+    background: #141518; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }}
+
+  .matrix-col {{
+    flex: 0 0 292px; width: 292px; display: flex; flex-direction: column; gap: 0;
+    padding: 10px; border-radius: 14px;
+    background: rgba(20, 22, 26, 0.78); border: 1px solid var(--line);
+    transition: border-color .18s, box-shadow .18s;
+  }}
+  .matrix-col.is-hook {{ border-color: rgba(0, 56, 255, 0.55); }}
+  .matrix-col.is-playing {{
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 12px 32px rgba(0,0,0,0.45);
+  }}
+  .matrix-col.hidden-by-filter {{ display: none !important; }}
+  .mx-head {{
+    display: flex; flex-direction: column; gap: 6px; padding-bottom: 9px;
+    border-bottom: 1px solid var(--line); margin-bottom: 9px;
+  }}
+  .mx-head-top {{
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }}
+  .mx-head-title {{
+    font-size: 13px; font-weight: 700; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }}
+  .mx-head-meta {{
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-family: var(--font-mono); font-size: 10.5px; color: var(--text-2);
+  }}
+  .mx-script-snip {{
+    font-size: 11px; line-height: 1.45; color: var(--text-2);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }}
+  .mx-actions {{ display: flex; gap: 5px; margin-top: 2px; }}
+  .mx-btn {{
+    font-size: 10.5px; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--line-2); background: rgba(255,255,255,0.04); color: var(--text);
+  }}
+  .mx-btn:hover {{ background: rgba(255,255,255,0.10); }}
+
+  .mx-frame-card {{
+    border-radius: 10px; overflow: hidden; cursor: pointer;
+    background: #101216; border: 1px solid var(--line);
+    transition: border-color .16s, transform .16s;
+  }}
+  .mx-frame-card:hover {{ border-color: var(--line-2); transform: translateY(-1px); }}
+  .mx-frame-card.is-active-frame {{
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }}
+  .mx-media {{
+    position: relative; aspect-ratio: 16 / 9; background: #0a0b0e; overflow: hidden;
+  }}
+  .mx-media img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+  .mx-schematic {{
+    width: 100%; height: 100%; padding: 10px; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; text-align: center; gap: 5px;
+    background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.06), rgba(8,9,12,0.95));
+  }}
+  .mx-schematic b {{ font-size: 12px; color: var(--text); line-height: 1.35; }}
+  .mx-schematic span {{ font-size: 10px; color: var(--text-2); line-height: 1.35; }}
+  .mx-frame-cap {{
+    padding: 7px 9px; display: flex; flex-direction: column; gap: 3px;
+  }}
+  .mx-frame-clause {{
+    font-size: 11.5px; font-weight: 600; color: var(--text); line-height: 1.38;
+  }}
+  .mx-frame-sub {{
+    font-size: 10.5px; color: var(--text-2); line-height: 1.38;
+  }}
+
+  /* Inter-frame vertical motion continuity connector (Frame i -> Frame i+1) */
+  .mx-connector {{
+    position: relative; margin: 0 8px; padding: 6px 9px 6px 18px;
+    border-left: 2px solid var(--accent);
+    display: flex; flex-direction: column; gap: 2px;
+  }}
+  .mx-connector::before {{
+    content: "↓"; position: absolute; left: -8px; top: 50%; transform: translateY(-50%);
+    width: 14px; height: 14px; border-radius: 999px;
+    background: var(--accent); color: #fff; font-size: 9px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; line-height: 1;
+  }}
+  .mx-conn-cam {{
+    font-size: 10.5px; font-weight: 600; color: var(--ice); line-height: 1.35;
+  }}
+  .mx-conn-morph {{
+    font-size: 10px; color: var(--text-2); line-height: 1.32;
+  }}
+  .mx-conn-ip {{
+    font-size: 10px; color: var(--gold); line-height: 1.32;
+  }}
+
+  /* Cross-scene bridge footer card connecting Column N -> Column N+1 */
+  .mx-bridge-out {{
+    margin-top: 9px; padding: 8px 10px; border-radius: 9px;
+    background: rgba(0, 56, 255, 0.10); border: 1px dashed rgba(172, 214, 232, 0.35);
+    display: flex; flex-direction: column; gap: 3px;
+  }}
+  .mx-bridge-tag {{
+    font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: var(--ice);
+    letter-spacing: .04em;
+  }}
+  .mx-bridge-desc {{ font-size: 10.5px; color: var(--text); line-height: 1.4; }}
+  .board-list-wrap {{ display: none; flex-direction: column; gap: 14px; }}
+  .board-list-wrap.active {{ display: flex; }}
+  .board-matrix-wrap {{ display: none; }}
+  .board-matrix-wrap.active {{ display: block; }}
+  .phone-mode .matrix-scroll {{ flex-direction: column; overflow-x: visible; }}
+  .phone-mode .matrix-tokens-col, .phone-mode .matrix-col {{ flex: 1 1 auto; width: 100%; }}
 </style>
 </head>
 <body>
@@ -941,7 +1116,17 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
     </div>
   </section>
 
-  <section class="view-panel active" id="view-board"></section>
+  <section class="view-panel active" id="view-board">
+    <div class="board-mode-bar">
+      <div class="mode-switch" role="tablist">
+        <button class="active" id="btnModeMatrix" onclick="setBoardLayout('matrix', this)">竖列连续矩阵 <em>MATRIX</em></button>
+        <button id="btnModeList" onclick="setBoardLayout('list', this)">分幕详情列表 <em>LIST</em></button>
+      </div>
+      <div class="matrix-hint">横向每一列 = 1 幕，列内自上而下展示 <b>帧→帧运动演变 + 缓动曲线 + IP 联动</b>，列底标注 <b>跨幕衔接桥</b></div>
+    </div>
+    <div class="board-matrix-wrap active" id="boardMatrixWrap"></div>
+    <div class="board-list-wrap" id="boardListWrap"></div>
+  </section>
   <section class="view-panel" id="view-assets"></section>
   <section class="view-panel" id="view-craft"></section>
 </main>
@@ -975,6 +1160,8 @@ def build_storyboard_html(spec: dict, base_dir: Path, thumb_w: int = 840, html_a
 
 <script>
 const BOARD_STAGE = {_safe_json(stage)};
+const SWATCHES = {_safe_json(swatches)};
+const ACCENT_HEX = {_safe_json(accent_hex)};
 const BADGES = {_safe_json(badges)};
 const STANDARDS = {_safe_json(standards)};
 const CUSTOM_IP = {_safe_json(custom_ip_out)};
@@ -1026,16 +1213,196 @@ SCENES.forEach((sc, si) => {{
   seg.innerHTML = `<span class="tl-idx">${{String(sc.idx).padStart(2, '0')}}${{sc.is_hook ? ' · HOOK' : ''}}</span><span class="tl-kind">${{esc(tm.short)}}</span>`;
   seg.onclick = () => {{
     switchView('board', document.querySelector('.nav-pills button[data-view="board"]'));
-    const card = document.getElementById(`scene_card_${{si}}`);
-    if (card) card.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+    const matActive = document.getElementById('boardMatrixWrap').classList.contains('active');
+    const targetEl = document.getElementById(matActive ? `matrix_col_${{si}}` : `scene_card_${{si}}`);
+    if (targetEl) targetEl.scrollIntoView({{ behavior: 'smooth', inline: 'center', block: 'nearest' }});
     if (VO_AUDIO_URL) seekToScene(si);
     openDrawer(si);
   }};
   ribbon.appendChild(seg);
 }});
 
-// 2. Render Visual-First Storyboard Rows
-const boardRoot = document.getElementById('view-board');
+// 2A. Render Frontal-AI Style Vertical-Column Motion-Continuity Matrix (DEFAULT!)
+const matrixRoot = document.getElementById('boardMatrixWrap');
+const matrixScroll = document.createElement('div');
+matrixScroll.className = 'matrix-scroll';
+
+// Leftmost Pinned Column: UI Elements & Tokens (Swatches, Surfaces, Typography, Custom IP, 2D Props)
+const tokCol = document.createElement('aside');
+tokCol.className = 'matrix-tokens-col';
+const ipMiniHtml = (CUSTOM_IP && CUSTOM_IP.poses && CUSTOM_IP.poses.length)
+  ? CUSTOM_IP.poses.slice(0, 4).map((p, idx) => `
+      <div class="mx-mini-thumb" onclick="openIpModal(${{idx}})" title="${{esc(p.name)}}">
+        ${{p.img ? `<img src="${{p.img}}" alt="${{esc(p.name)}}" />` : '<div style="height:68px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#555;">待生成</div>'}}
+        <span>${{esc(p.name)}}</span>
+      </div>
+    `).join('')
+  : '<div class="sc-time">默认白毛宿主 (11 基础态)</div>';
+const propMiniHtml = (PROPS_2D && PROPS_2D.length)
+  ? PROPS_2D.slice(0, 4).map((p, idx) => `
+      <div class="mx-mini-thumb" onclick="openPropModal(${{idx}})" title="${{esc(p.name)}}">
+        ${{p.img ? `<img src="${{p.img}}" alt="${{esc(p.name)}}" />` : '<div style="height:68px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#555;">待生成</div>'}}
+        <span>${{esc(p.name)}}</span>
+      </div>
+    `).join('')
+  : '<div class="sc-time">按幕内道具生成</div>';
+const qaLipHtml = (CUSTOM_IP && CUSTOM_IP.qa_lipsync_img)
+  ? `<div class="mx-mini-thumb" style="margin-top:4px;" onclick="openRawModal('4-STATE LIP-SYNC QA', '双目定位 + 透明嘴型 4 态校准复核', 'DETECT / closed / small / open / wide_o', CUSTOM_IP.qa_lipsync_img)">
+       <img src="${{CUSTOM_IP.qa_lipsync_img}}" style="height:76px;object-fit:cover;" alt="Lip-Sync QA" />
+       <span>4 态嘴型校准 QA（点击放大）</span>
+     </div>`
+  : '';
+tokCol.innerHTML = `
+  <div class="mx-col-pill"><span>UI Elements &amp; Tokens</span><span class="mx-token-k">SYS</span></div>
+  <div class="mx-token-block">
+    <div class="mx-token-k">PALETTE · 75/15/10 色彩系统</div>
+    <div class="mx-swatch-grid">
+      ${{(SWATCHES || []).map(c => `<div class="mx-swatch-chip" style="background:${{esc(c)}}" title="${{esc(c)}}"></div>`).join('')}}
+    </div>
+    <div class="mx-surface-row">
+      <div class="mx-surface-box" style="background:#ECECEB;color:#0C0D10;">纸白 PAPER</div>
+      <div class="mx-surface-box" style="background:#08090C;color:#FFFFFF;">暗黑 NOIR</div>
+      <div class="mx-surface-box" style="background:#181C24;color:#D4D8DF;">3D 微体素</div>
+      <div class="mx-surface-box" style="background:${{esc(ACCENT_HEX)}};color:#FFFFFF;">主强调色</div>
+    </div>
+  </div>
+  <div class="mx-token-block">
+    <div class="mx-token-k">CAMERA CURVES · 丝滑缓动基准</div>
+    <div class="mx-frame-sub">默认 <b style="color:var(--ice)">cinema_glide</b> (v_peak ≤ 2.4x)<br/>先慢后快 <b style="color:var(--ice)">ease_slow_to_fast</b><br/>先快后慢 <b style="color:var(--ice)">ease_fast_to_slow</b><br/>零 5.8x 硬甩 · 零静止 PPT</div>
+  </div>
+  <div class="mx-token-block">
+    <div class="mx-token-k">CUSTOM IP · 宿主与嘴型校准</div>
+    <div class="mx-mini-grid">${{ipMiniHtml}}</div>
+    ${{qaLipHtml}}
+  </div>
+  <div class="mx-token-block">
+    <div class="mx-token-k">2D PROPS · 实体视觉道具 (${{(PROPS_2D || []).length}})</div>
+    <div class="mx-mini-grid">${{propMiniHtml}}</div>
+  </div>
+`;
+matrixScroll.appendChild(tokCol);
+
+// Right Vertical Scene Columns (1 Column = 1 Scene, Top-to-Bottom Sequential Beats + Connectors!)
+SCENES.forEach((sc, si) => {{
+  const tm = TYPE_META[sc.scene_type] || TYPE_META['2d_noir'];
+  const col = document.createElement('section');
+  col.id = `matrix_col_${{si}}`;
+  col.className = `matrix-col${{sc.is_hook ? ' is-hook' : ''}}`;
+  col.dataset.sceneType = sc.scene_type;
+
+  const isAi = sc.scene_type === 'video_ai';
+  let framesList = sc.frames && sc.frames.length ? sc.frames.slice() : [];
+  // For AI scenes with Start+End frames and no explicit frame list, synthesize 2 sequential cards!
+  if (isAi && sc.video_plan && (!framesList.length || (framesList.length === 1 && sc.video_plan.end_frame_img_uri))) {{
+    const v = sc.video_plan;
+    framesList = [
+      {{
+        id: 'START · 爆发前',
+        t: fmtTime(sc.t0_s),
+        t_s: sc.t0_s,
+        img: v.ref_frame_img_uri || '',
+        shot_size: 'START FRAME',
+        clause: sc.title || '首帧蓄势态（高潮前）',
+        visual_enactment: sc.visual_enactment || '首帧建立冲突张力，不剧透最终结果',
+        camera_intent: v.flow_prompt ? v.flow_prompt.slice(0, 90) : (sc.camera_intent || '单向推进运镜'),
+        motion_to_next: 'Flow Frames-to-Video 首尾帧连续演化 + 单一推进动态运镜',
+        element_morph: '爆发前蓄势状态 → 触发核心动作 → 高潮结果态',
+        ip_interaction: sc.ip_interaction || '',
+        _isAiPair: 'start',
+      }},
+      {{
+        id: 'END · 爆发后',
+        t: fmtTime(sc.t1_s),
+        t_s: sc.t1_s,
+        img: v.end_frame_img_uri || '',
+        shot_size: 'END FRAME',
+        clause: '尾帧高潮态（动作完成）',
+        visual_enactment: '动作爆发完成，构图自然衔接到下一幕入口',
+        camera_intent: sc.bridge_to_next || sc.transition_out || '',
+        motion_to_next: '',
+        element_morph: '',
+        ip_interaction: '',
+        _isAiPair: 'end',
+      }},
+    ];
+  }}
+
+  let stackHtml = '';
+  if (sc.missing_3d_preview_warning) {{
+    stackHtml += `<div class="warn-banner" style="margin-bottom:8px;font-size:10.5px;">${{esc(sc.missing_3d_preview_warning)}}</div>`;
+  }}
+  if (isAi && sc.video_plan && sc.video_plan.static_cam_warning) {{
+    stackHtml += `<div class="warn-banner" style="margin-bottom:8px;font-size:10.5px;">${{esc(sc.video_plan.static_cam_warning)}}</div>`;
+  }}
+
+  framesList.forEach((fr, fi) => {{
+    const clickJs = fr._isAiPair
+      ? `openRefPlateModal(${{si}}, '${{fr._isAiPair}}')`
+      : `openModal(${{si}}, ${{fi}})`;
+    const mediaInner = fr.img
+      ? `<img src="${{fr.img}}" alt="${{esc(fr.id)}}" />`
+      : `<div class="mx-schematic"><b>${{esc(fr.clause || fr.id)}}</b><span>${{esc(fr.visual_enactment || sc.visual_enactment || 'Step 2 将渲染 16:9 实景帧')}}</span></div>`;
+    stackHtml += `
+      <div class="mx-frame-card" id="mx_frame_${{si}}_${{fi}}" onclick="${{clickJs}}">
+        <div class="mx-media">
+          ${{mediaInner}}
+          ${{fr.shot_size ? `<span class="kf-shot-tag">${{esc(fr.shot_size)}}</span>` : ''}}
+          <span class="kf-t-tag">${{esc(fr.t)}}</span>
+        </div>
+        <div class="mx-frame-cap">
+          <div class="mx-frame-clause">${{esc(fr.clause || fr.id)}}</div>
+          ${{fr.visual_enactment ? `<div class="mx-frame-sub">${{esc(fr.visual_enactment)}}</div>` : ''}}
+        </div>
+      </div>
+    `;
+    // Inter-frame continuity arrow & curve annotation between Frame fi -> Frame fi+1
+    if (fi < framesList.length - 1) {{
+      const nextFr = framesList[fi + 1];
+      const camMove = fr.motion_to_next || nextFr.camera_intent || fr.camera_intent || nextFr.motion || fr.motion || 'cinema_glide 连续运镜衔接';
+      const curveTag = fr.ease_curve || nextFr.ease_curve ? ` [${{fr.ease_curve || nextFr.ease_curve}}]` : '';
+      const morphText = fr.element_morph || nextFr.visual_enactment || '';
+      const ipText = fr.ip_interaction || nextFr.ip_interaction || '';
+      stackHtml += `
+        <div class="mx-connector">
+          <div class="mx-conn-cam">${{esc(camMove)}}${{esc(curveTag)}}</div>
+          ${{morphText ? `<div class="mx-conn-morph">演变：${{esc(morphText)}}</div>` : ''}}
+          ${{ipText ? `<div class="mx-conn-ip">IP：${{esc(ipText)}}</div>` : ''}}
+        </div>
+      `;
+    }}
+  }});
+
+  const nextSc = SCENES[si + 1] || null;
+  const bridgeTitle = nextSc ? `↪ 跨幕衔接 → ${{String(nextSc.idx).padStart(2, '0')}} ${{nextSc.title}}` : '■ 全片收束定格';
+  const bridgeBody = sc.bridge_to_next || sc.transition_bridge || sc.transition_out || '丝滑电影转场桥';
+
+  col.innerHTML = `
+    <div class="mx-head">
+      <div class="mx-head-top">
+        <div class="mx-head-title"><i class="dot ${{sc.is_hook ? 'dot-accent' : tm.dot}}" style="margin-right:6px;"></i>${{String(sc.idx).padStart(2, '0')}} — ${{esc(sc.title)}}</div>
+      </div>
+      <div class="mx-head-meta">
+        <span>${{esc(tm.short)}}${{sc.is_hook ? ' · HOOK' : ''}}</span>
+        <span>${{esc(sc.time)}}</span>
+      </div>
+      ${{sc.script_text ? `<div class="mx-script-snip">${{esc(sc.script_text)}}</div>` : ''}}
+      <div class="mx-actions">
+        ${{VO_AUDIO_URL ? `<button class="mx-btn" onclick="seekToScene(${{si}})">▶ 试听本幕</button>` : ''}}
+        <button class="mx-btn" onclick="openDrawer(${{si}})">完整文案与参数 →</button>
+      </div>
+    </div>
+    ${{stackHtml}}
+    <div class="mx-bridge-out">
+      <div class="mx-bridge-tag">${{esc(bridgeTitle)}}</div>
+      <div class="mx-bridge-desc">${{esc(bridgeBody)}}</div>
+    </div>
+  `;
+  matrixScroll.appendChild(col);
+}});
+matrixRoot.appendChild(matrixScroll);
+
+// 2B. Render Classic Scene-Row Detail List (toggleable via `LIST` button!)
+const boardRoot = document.getElementById('boardListWrap');
 SCENES.forEach((sc, si) => {{
   const tm = TYPE_META[sc.scene_type] || TYPE_META['2d_noir'];
   const card = document.createElement('article');
@@ -1361,8 +1728,14 @@ function syncVoUi(tOverride) {{
   voSeek.value = String(Math.min(dur, Math.max(0, t)));
   voTimeReadout.textContent = `${{fmtTime(t)}} / ${{fmtTime(dur)}}`;
 
-  const {{ si, sc, fr }} = findActiveSceneAndBeat(t);
+  const {{ si, sc, fi, fr }} = findActiveSceneAndBeat(t);
   document.querySelectorAll('.scene-card').forEach((el, idx) => el.classList.toggle('is-playing', idx === si));
+  document.querySelectorAll('.matrix-col').forEach((el, idx) => el.classList.toggle('is-playing', idx === si));
+  document.querySelectorAll('.mx-frame-card').forEach(el => el.classList.remove('is-active-frame'));
+  if (fi >= 0) {{
+    const actFrame = document.getElementById(`mx_frame_${{si}}_${{fi}}`);
+    if (actFrame) actFrame.classList.add('is-active-frame');
+  }}
   document.querySelectorAll('.tl-seg').forEach((el, idx) => el.classList.toggle('is-playing', idx === si));
 
   if (!sc) return;
@@ -1584,10 +1957,19 @@ function switchView(viewId, btn) {{
   if (target) target.classList.add('active');
 }}
 
+function setBoardLayout(mode, btn) {{
+  document.querySelectorAll('.mode-switch button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const mat = document.getElementById('boardMatrixWrap');
+  const lst = document.getElementById('boardListWrap');
+  if (mat) mat.classList.toggle('active', mode === 'matrix');
+  if (lst) lst.classList.toggle('active', mode === 'list');
+}}
+
 function setFilter(f, btn) {{
   document.querySelectorAll('.f-chip[data-filter]').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  document.querySelectorAll('.scene-card').forEach(r => {{
+  document.querySelectorAll('.scene-card, .matrix-col').forEach(r => {{
     const st = r.dataset.sceneType || '';
     const match = f === 'all'
       || (f === '3d' && (st === '3d_plan' || st === '3d_rendered'))
